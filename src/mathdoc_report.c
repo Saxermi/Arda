@@ -1,7 +1,7 @@
 #include "mathdoc_report.h"
 #include "metadata.h"
 
-typedef enum { MARKDOWN, JSON, HTML, LATEX } Format;
+typedef enum { MARKDOWN, JSON, HTML, LATEX, MATHML } Format;
 typedef struct {
     Val record;
     Format format;
@@ -128,6 +128,8 @@ static bool render(RecordOutput *out, const Report *report) {
     Val record = report->record;
     if (format == JSON)
         return metadata_json(out, record) && record_text(out, "\n");
+    if (format == MATHML)
+        return record_text(out, record.o->as.str.s) && record_text(out, "\n");
     const char *title = get(record, "title").o->as.str.s;
     if (format == MARKDOWN) {
         if (!record_text(out, "# Arda scientific report\n\n    ") || !escaped(out, title, format) ||
@@ -172,12 +174,12 @@ Val mathdoc_export(VM *v, int argc, Val *args) {
         vmerror_kind(v, "arity",
                      "mathdoc.export expects target, path, format and optional options");
     const char *file = asstr(v, args[1]), *kind = asstr(v, args[2]);
-    const char *const formats[] = {"markdown", "json", "html", "latex"};
-    _Static_assert(sizeof formats / sizeof *formats == LATEX + 1, "report formats");
+    const char *const formats[] = {"markdown", "json", "html", "latex", "mathml"};
+    _Static_assert(sizeof formats / sizeof *formats == MATHML + 1, "report formats");
     int format = 0;
-    while (format <= LATEX && strcmp(kind, formats[format]))
+    while (format <= MATHML && strcmp(kind, formats[format]))
         format++;
-    if (format > LATEX)
+    if (format > MATHML)
         vmerror_kind(v, "domain", "unknown AMDE report format");
     Val options = argc == 4 ? args[3] : nil();
     if (options.t != V_NIL && !isobj(options, O_MAP))
@@ -207,15 +209,26 @@ Val mathdoc_export(VM *v, int argc, Val *args) {
                 vmerror_kind(v, "domain", "unknown or invalid AMDE export option: %s", entry.key);
         }
     }
-    Obj *record = newobj(v, O_MAP), *observed = newobj(v, O_MAP);
-    field(v, record, "version", integer(1));
-    field(v, record, "title", title);
-    field(v, record, "static", mathdoc_describe(v, args[0], level));
-    field(v, record, "units_declared", units);
-    field(v, observed, "verification", verification);
-    field(v, observed, "trace", trace);
-    field(v, record, "observed", objval(observed));
-    Report report = {.record = objval(record), .format = (Format)format, .limit = limit};
+    Val value;
+    if (format == MATHML) {
+        if (level.t != V_INT || level.i != 0 || units.t != V_NIL || verification.t != V_NIL ||
+            trace.t != V_NIL)
+            vmerror_kind(v, "domain", "MathML exports the static formula only");
+        value = mathdoc_mathml(v, args[0]);
+        if (value.t == V_NIL)
+            vmerror_kind(v, "unavailable", "MathML formula is unavailable for this callable");
+    } else {
+        Obj *record = newobj(v, O_MAP), *observed = newobj(v, O_MAP);
+        field(v, record, "version", integer(1));
+        field(v, record, "title", title);
+        field(v, record, "static", mathdoc_describe(v, args[0], level));
+        field(v, record, "units_declared", units);
+        field(v, observed, "verification", verification);
+        field(v, observed, "trace", trace);
+        field(v, record, "observed", objval(observed));
+        value = objval(record);
+    }
+    Report report = {.record = value, .format = (Format)format, .limit = limit};
     RecordOutput count = {.fd = -1, .limit = limit};
     if (!render(&count, &report))
         record_error(v, "AMDE export", errno);

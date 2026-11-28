@@ -355,6 +355,139 @@ static void put(Writer *w, const char *s) {
     w->used += n;
 }
 
+static void xml_value(Writer *w, const char *value) {
+    for (const char *s = value; *s && !w->failed;) {
+        int width = utf8width(s);
+        if (!width || ((unsigned char)*s < 32 && *s != '\t' && *s != '\n' && *s != '\r') ||
+            (width == 3 && (unsigned char)s[0] == 0xef && (unsigned char)s[1] == 0xbf &&
+             (unsigned char)s[2] >= 0xbe)) {
+            w->failed = 1;
+            return;
+        }
+        char ch[5] = {0};
+        memcpy(ch, s, (size_t)width);
+        put(w, *s == '&' ? "&amp;" : *s == '<' ? "&lt;" : *s == '>' ? "&gt;" : ch);
+        s += width;
+    }
+}
+
+static void xml_identifier(Writer *w, const char *name) {
+    put(w, "<mi>");
+    xml_value(w, name);
+    put(w, "</mi>");
+}
+
+static void mathml_expr(Writer *w, const MathIR *ir, int index, int depth) {
+    if (w->failed)
+        return;
+    if (depth > MAX_DEPTH || index < 0 || index >= ir->count) {
+        w->failed = 1;
+        return;
+    }
+    const MathNode *n = ir->nodes + index;
+    switch (n->kind) {
+    case MI_INT:
+    case MI_REAL: {
+        char number[64];
+        if (n->kind == MI_INT)
+            snprintf(number, sizeof number, "%" PRId64, n->integer);
+        else
+            snprintf(number, sizeof number, "%.*g", DBL_DECIMAL_DIG, n->real);
+        put(w, "<mn>");
+        xml_value(w, number);
+        put(w, "</mn>");
+        break;
+    }
+    case MI_PARAM:
+    case MI_EXTERNAL:
+    case MI_LOCAL:
+    case MI_INDEX:
+    case MI_STATE:
+        xml_identifier(w, n->name);
+        break;
+    case MI_SUBSCRIPT:
+    case MI_DIV:
+        put(w, n->kind == MI_DIV ? "<mfrac>" : "<msub>");
+        mathml_expr(w, ir, n->a, depth + 1);
+        mathml_expr(w, ir, n->b, depth + 1);
+        put(w, n->kind == MI_DIV ? "</mfrac>" : "</msub>");
+        break;
+    case MI_NEG:
+        put(w, "<mrow><mo>−</mo>");
+        mathml_expr(w, ir, n->a, depth + 1);
+        put(w, "</mrow>");
+        break;
+    case MI_ADD:
+    case MI_SUB:
+    case MI_MUL:
+        put(w, "<mrow><mo>(</mo>");
+        mathml_expr(w, ir, n->a, depth + 1);
+        put(w, n->kind == MI_ADD ? "<mo>+</mo>" : n->kind == MI_SUB ? "<mo>−</mo>" : "<mo>×</mo>");
+        mathml_expr(w, ir, n->b, depth + 1);
+        put(w, "<mo>)</mo></mrow>");
+        break;
+    case MI_CALL:
+        put(w, "<mrow>");
+        if (n->b >= 0) {
+            xml_identifier(w, ir->nodes[n->b].name);
+            put(w, "<mo>.</mo>");
+        }
+        xml_identifier(w, n->name);
+        put(w, "<mo>(</mo>");
+        for (int arg = n->a; arg >= 0 && !w->failed; arg = ir->nodes[arg].next) {
+            if (arg != n->a)
+                put(w, "<mo>,</mo>");
+            mathml_expr(w, ir, arg, depth + 1);
+        }
+        put(w, "<mo>)</mo></mrow>");
+        break;
+    default:
+        w->failed = 1;
+        break;
+    }
+}
+
+int mathir_mathml(const Proto *p, char *out, size_t size) {
+    const MathIR *ir = p->mathir;
+    if (!ir || !size)
+        return 0;
+    Writer w = {.out = out, .size = size};
+    put(&w, "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mtable>");
+    for (int i = 0; i < ir->count; i++) {
+        const MathNode *n = ir->nodes + i;
+        if (n->kind == MI_BIND) {
+            put(&w, "<mtr><mtd>");
+            xml_identifier(&w, n->name);
+            put(&w, "<mo>←</mo>");
+            mathml_expr(&w, ir, n->a, 0);
+            put(&w, "</mtd></mtr>");
+        }
+    }
+    if (ir->loop) {
+        const MathLoop *loop = ir->loop;
+        put(&w, "<mtr><mtd><mtext>for </mtext>");
+        xml_identifier(&w, ir->nodes[loop->index].name);
+        put(&w, "<mo>∈</mo><mi>range</mi><mo>(</mo>");
+        mathml_expr(&w, ir, loop->start, 0);
+        put(&w, "<mo>,</mo>");
+        mathml_expr(&w, ir, loop->stop, 0);
+        put(&w, "<mo>,</mo>");
+        mathml_expr(&w, ir, loop->step, 0);
+        put(&w, "<mo>)</mo></mtd></mtr><mtr><mtd>");
+        xml_identifier(&w, ir->nodes[loop->accumulator].name);
+        put(&w, "<mo>←</mo>");
+        mathml_expr(&w, ir, loop->update, 0);
+        put(&w, "</mtd></mtr>");
+    }
+    put(&w, "<mtr><mtd><mtext>return </mtext>");
+    if (ir->loop)
+        xml_identifier(&w, ir->nodes[ir->loop->accumulator].name);
+    else
+        mathml_expr(&w, ir, ir->result, 0);
+    put(&w, "</mtd></mtr></mtable></math>");
+    return !w.failed;
+}
+
 /* Identifiers are validated UTF-8 by the lexer. Use only safe ASCII LaTeX
  * syntax: underscores are escaped; non-ASCII code points are explicit U+hex
  * tokens so the output does not depend on a particular TeX font or engine. */

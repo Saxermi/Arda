@@ -267,6 +267,7 @@ MathIR *mathir_extract(const Node *function);
 int mathir_has_loop(const Proto *p);
 bool mathir_calls_builtin(const Proto *p, const char *name);
 int mathir_tex(const Proto *p, int level, char *out, size_t size);
+int mathir_mathml(const Proto *p, char *out, size_t size);
 const char *mathir_assumptions(const Proto *p);
 const char *mathir_algorithm(const Proto *p);
 #define MATHIR_TEX_LIMIT 8192
@@ -322,7 +323,10 @@ typedef enum {
     O_LAZY_NODE,
     O_LAZY_PLAN,
     O_LAZY_RUN,
-    O_STRUCTURED_PLAN
+    O_STRUCTURED_PLAN,
+    O_HOST_FOREIGN,
+    O_MPI_COMM,
+    O_MPI_REQUEST
 } OType;
 
 typedef struct {
@@ -330,6 +334,8 @@ typedef struct {
     void *allocation;
     size_t bytes, allocation_bytes, alignment;
     void (*release)(void *, size_t);
+    void (*release_external)(void *);
+    void *external_context;
     uint64_t version;
     struct ADOffloadPlan *offload;
     int spill_fd;
@@ -580,6 +586,12 @@ typedef struct VM {
     int sparse_active;
     Proto **programs;
     int np, pcap;
+    struct HostRoot *host_roots;
+    struct ArdaMPI *mpi;
+    bool mpi_allowed;
+    Val host_result;
+    bool embedded;
+    char host_error_code[128];
     jmp_buf trap;
     char error[1024];
     const char *error_code;
@@ -678,6 +690,7 @@ Obj *dense_matmul(VM *v, Obj *a, Obj *b);
 void dense_matmul_into(VM *v, int m, int k, int n, const double *x, const double *y, double *z);
 #define ARDA_MAX_ELEMENTS 16000000u
 Obj *buffer_new(VM *v, size_t bytes);
+Obj *buffer_borrow(VM *v, const void *data, size_t bytes, void (*release)(void *), void *context);
 void tensor_bump_version(VM *v, Obj *buffer);
 size_t tensor_memory_available(VM *v);
 size_t tensor_pool_trim(VM *v);

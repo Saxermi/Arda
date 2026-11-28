@@ -1,6 +1,7 @@
 #include "arda.h"
+#include "mpi_runtime.h"
 
-#define ARDA_VERSION "0.22.4"
+#include "../include/arda.h"
 
 static volatile sig_atomic_t interrupted;
 
@@ -106,6 +107,7 @@ int main(int argc, char **argv) {
     }
     VM *v = mem(sizeof *v);
     vm_init(v, stress);
+    v->mpi_allowed = path && mode == 0;
     v->instruction_limit = instructions;
     v->no_file_io = no_file_io;
     v->stack_limit = (int)stack;
@@ -200,6 +202,7 @@ int main(int argc, char **argv) {
                 " max_objects=%zu peak_managed_bytes=%zu\n",
                 profile.sweeps, profile.total_ns, profile.max_ns, profile.max_objects,
                 profile.peak_bytes);
+    status = mpi_shutdown(v, status);
     vm_destroy(v);
     free(v);
     return status;

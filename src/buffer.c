@@ -61,16 +61,20 @@ void tensor_workspace_release(VM *v, unsigned char *memory) {
 }
 
 void tensor_buffer_release(VM *v, Buffer *buffer) {
-    if (!buffer->release)
+    if (!buffer->release && !buffer->release_external)
         return;
     TensorMemory *m = &v->tensor_memory;
     if (buffer->mapped)
         m->mapped -= buffer->allocation_bytes;
     else
         m->heap -= buffer->bytes;
-    buffer->release(buffer->allocation, buffer->allocation_bytes);
+    if (buffer->release_external)
+        buffer->release_external(buffer->external_context);
+    else
+        buffer->release(buffer->allocation, buffer->allocation_bytes);
     offload_file_release(buffer);
     buffer->release = NULL;
+    buffer->release_external = NULL;
 }
 
 /* The caller owns a private heap buffer that no live tensor will read again. */
@@ -86,7 +90,7 @@ void tensor_bump_version(VM *v, Obj *buffer) {
     buffer->as.buffer.version++;
 }
 
-Obj *buffer_new(VM *v, size_t bytes) {
+static void check_capacity(VM *v, size_t bytes) {
     if (bytes > PTRDIFF_MAX)
         vmerror(v, "tensor buffer exceeds addressable size");
     size_t available = tensor_memory_available(v);
@@ -95,6 +99,10 @@ Obj *buffer_new(VM *v, size_t bytes) {
     TensorMemory *m = &v->tensor_memory;
     if (m->cached > available - bytes)
         tensor_pool_trim(v);
+}
+
+Obj *buffer_new(VM *v, size_t bytes) {
+    check_capacity(v, bytes);
     Obj *buffer = newobj(v, O_BUFFER);
     void *data = mem(bytes);
     buffer->as.buffer = (Buffer){.data = data,
@@ -104,7 +112,21 @@ Obj *buffer_new(VM *v, size_t bytes) {
                                  .alignment = _Alignof(max_align_t),
                                  .release = free_buffer};
     account(v, buffer, 0, bytes);
-    m->heap += bytes;
-    update_peak(m);
+    v->tensor_memory.heap += bytes;
+    update_peak(&v->tensor_memory);
+    return buffer;
+}
+
+Obj *buffer_borrow(VM *v, const void *data, size_t bytes, void (*release)(void *), void *context) {
+    check_capacity(v, bytes);
+    Obj *buffer = newobj(v, O_BUFFER);
+    buffer->as.buffer = (Buffer){.data = (unsigned char *)data,
+                                 .bytes = bytes,
+                                 .alignment = 1,
+                                 .readonly = true,
+                                 .release_external = release,
+                                 .external_context = context};
+    v->tensor_memory.heap += bytes;
+    update_peak(&v->tensor_memory);
     return buffer;
 }

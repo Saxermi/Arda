@@ -2,6 +2,29 @@
 
 All notable changes to Arda are recorded here. Planned features are documented in [ROADMAP.md](ROADMAP.md), not listed as implemented.
 
+## 0.23.4 — Mathematical metadata interchange (development)
+
+- Export structural MathML for supported MathIR and native formulas.
+- Add schema-versioned provenance and host registration of descriptions for foreign functions.
+
+## 0.23.3 — MPI foundations (development)
+
+- Add optional `MPI=1` execution with communicators, typed messages, GC-safe asynchronous requests and collective operations.
+- Check collective signatures and local tensor budgets across participating ranks before transferring numeric data.
+
+## 0.23.2 — Model tensor exchange (development)
+
+- Inspect and load named tensors from little-endian GGUF v3 and SafeTensors files with checked headers, shapes, encodings and extents.
+
+## 0.23.1 — Foreign calls and Python interoperability (development)
+
+- Add an optional libffi build for host-registered scalar functions with fixed signatures.
+- Add a Python adapter for independent VMs, pinned read-only NumPy views and native SciPy CSR exchange.
+
+## 0.23.0 — C embedding (development)
+
+- Build `libarda.a` and `libarda.so` with an opaque versioned host API for evaluation, calls, structured errors, GC roots and buffer leases. [Host API and limits](docs/EARENDIL_INTEROP.md)
+
 ## 0.22.4 — Contracts and mathematical introspection (development)
 
 - Add explicit `contract.require`, `contract.ensure` and `contract.assume` checks.

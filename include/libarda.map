@@ -1,0 +1,4 @@
+ARDA_1 {
+    global: arda_*;
+    local: *;
+};
