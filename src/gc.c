@@ -1,3 +1,5 @@
+#include "dist.h"
+#include "device.h"
 #include "lazy_graph.h"
 #include "compute_structured.h"
 #include "autodiff.h"
@@ -238,6 +240,15 @@ static void trace(VM *v, Obj *o) {
     case O_MPI_REQUEST:
         mpi_trace(v, o);
         break;
+    case O_DEVICE_BUFFER:
+    case O_DEVICE_EVENT:
+    case O_DEVICE_CSR:
+        device_trace(v, o);
+        break;
+    case O_DIST_SHARD:
+    case O_DIST_MATRIX:
+        dist_trace(v, o);
+        break;
     case O_SYMBOLIC:
         sym_trace(v, o);
         break;
@@ -356,6 +367,8 @@ static void roots(VM *v) {
         markval(v, root->value);
     if (v->mpi)
         mpi_mark_roots(v);
+    if (v->devices)
+        device_mark_roots(v);
     marktable(v, &v->modules);
     for (int i = 0; i < v->sp; i++)
         markval(v, v->stack[i]);
@@ -374,6 +387,11 @@ static void roots(VM *v) {
 
 static void release(VM *v, Obj *o) {
     switch (o->type) {
+    case O_DEVICE_BUFFER:
+    case O_DEVICE_EVENT:
+    case O_DEVICE_CSR:
+        device_release(v, o);
+        break;
     case O_LAZY_NODE:
         graph_release_object(o);
         break;

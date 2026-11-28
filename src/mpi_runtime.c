@@ -19,11 +19,15 @@ enum {
     BARRIER,
     SPLIT,
     CLOSE,
+    TEST,
+    DUPLICATE,
+    GROUP,
     MPI_CALL_COUNT
 };
-static const char *const names[] = {
-    "available", "init",    "rank",   "size",   "send",      "recv",    "isend", "irecv", "wait",
-    "broadcast", "scatter", "gather", "reduce", "allreduce", "barrier", "split", "close"};
+static const char *const names[] = {"available", "init",   "rank",   "size",      "send",
+                                    "recv",      "isend",  "irecv",  "wait",      "broadcast",
+                                    "scatter",   "gather", "reduce", "allreduce", "barrier",
+                                    "split",     "close",  "test",   "duplicate", "group"};
 _Static_assert(sizeof names / sizeof *names == MPI_CALL_COUNT, "MPI dispatch count");
 
 Obj *mpi_module(VM *v) {
@@ -36,12 +40,19 @@ Obj *mpi_module(VM *v) {
 enum { MAX_COMMS = 128, MAX_REQUESTS = 1024 };
 enum { SCALAR_I64, SCALAR_F64, VECTOR_F64 };
 enum { OP_SUM, OP_MIN, OP_MAX };
-enum { VALID, BAD_ARGUMENT, BUDGET, PENDING, OVERFLOW };
+enum {
+    VALID = MPI_ARDA_VALID,
+    BAD_ARGUMENT = MPI_ARDA_ARGUMENT,
+    BUDGET = MPI_ARDA_BUDGET,
+    PENDING = MPI_ARDA_STATE,
+    OVERFLOW = MPI_ARDA_OVERFLOW
+};
 
 typedef struct {
     MPI_Comm handle;
     Obj *next;
     int rank, size, pending;
+    int64_t plans;
 } Communicator;
 
 typedef struct {
@@ -73,7 +84,7 @@ static Request *req_data(Obj *o) {
     return (Request *)(o + 1);
 }
 
-static void checked(VM *v, int status, const char *operation) {
+void mpi_checked(VM *v, int status, const char *operation) {
     if (status != MPI_SUCCESS) {
         char message[MPI_MAX_ERROR_STRING];
         int length;
@@ -98,14 +109,27 @@ static Obj *comm_object(VM *v, Val value) {
     return value.o;
 }
 
+MpiView mpi_view(VM *v, Val value) {
+    Obj *object = comm_object(v, value);
+    Communicator *c = comm_data(object);
+    return (MpiView){object, c->handle, c->rank, c->size};
+}
+
+int64_t mpi_next_plan(VM *v, MpiView view) {
+    Communicator *c = comm_data(view.object);
+    if (c->plans == INT64_MAX)
+        vmerror_kind(v, "limit", "MPI plan identifiers exhausted");
+    return ++c->plans;
+}
+
 static Obj *new_comm(VM *v, MPI_Comm handle) {
-    checked(v, MPI_Comm_set_errhandler(handle, MPI_ERRORS_RETURN),
-            "MPI communicator error handler");
+    mpi_checked(v, MPI_Comm_set_errhandler(handle, MPI_ERRORS_RETURN),
+                "MPI communicator error handler");
     Obj *object = newobj_extra(v, O_MPI_COMM, sizeof(Communicator));
     Communicator *c = comm_data(object);
     *c = (Communicator){.handle = handle};
-    checked(v, MPI_Comm_rank(handle, &c->rank), "MPI_Comm_rank");
-    checked(v, MPI_Comm_size(handle, &c->size), "MPI_Comm_size");
+    mpi_checked(v, MPI_Comm_rank(handle, &c->rank), "MPI_Comm_rank");
+    mpi_checked(v, MPI_Comm_size(handle, &c->size), "MPI_Comm_size");
     c->next = v->mpi->comms;
     v->mpi->comms = object;
     v->mpi->comm_count++;
@@ -137,9 +161,10 @@ static Val init(VM *v) {
     v->mpi = state;
     if (provided < MPI_THREAD_FUNNELED)
         vmerror_kind(v, "backend", "MPI_THREAD_FUNNELED unavailable");
-    checked(v, MPI_Comm_set_errhandler(MPI_COMM_SELF, MPI_ERRORS_RETURN), "MPI self error handler");
+    mpi_checked(v, MPI_Comm_set_errhandler(MPI_COMM_SELF, MPI_ERRORS_RETURN),
+                "MPI self error handler");
     int *bound, found;
-    checked(v, MPI_Comm_get_attr(MPI_COMM_WORLD, MPI_TAG_UB, &bound, &found), "MPI tag bound");
+    mpi_checked(v, MPI_Comm_get_attr(MPI_COMM_WORLD, MPI_TAG_UB, &bound, &found), "MPI tag bound");
     state->tag_bound = found ? *bound : 32767;
     state->world = new_comm(v, MPI_COMM_WORLD);
     return objval(state->world);
@@ -230,8 +255,8 @@ static Val message(VM *v, int method, Obj *comm, int argc, Val *a) {
     if (async && v->mpi->request_count == MAX_REQUESTS)
         vmerror_kind(v, "limit", "too many pending MPI requests");
     if (method == SEND) {
-        checked(v, MPI_Send(data(&p.tensor), p.count, MPI_DOUBLE, peer, tag, c->handle),
-                "MPI_Send");
+        mpi_checked(v, MPI_Send(data(&p.tensor), p.count, MPI_DOUBLE, peer, tag, c->handle),
+                    "MPI_Send");
         return nil();
     }
     if (!space(v, p.count))
@@ -244,7 +269,7 @@ static Val message(VM *v, int method, Obj *comm, int argc, Val *a) {
         bool valid = result == MPI_SUCCESS && count_matches(&status, p.count);
         if (!valid)
             tensor_buffer_discard(v, buf->as.tensor.buffer);
-        checked(v, result, "MPI_Recv");
+        mpi_checked(v, result, "MPI_Recv");
         if (!valid)
             vmerror_kind(v, "mpi_count", "received element count differs from the requested count");
         return objval(buf);
@@ -267,18 +292,20 @@ static Val message(VM *v, int method, Obj *comm, int argc, Val *a) {
         link_request(v, object);
     else
         tensor_buffer_discard(v, buf->as.tensor.buffer);
-    checked(v, result, receiving ? "MPI_Irecv" : "MPI_Isend");
+    mpi_checked(v, result, receiving ? "MPI_Irecv" : "MPI_Isend");
     return objval(object);
 }
 
-static Val wait_request(VM *v, Val value) {
+static Val finish_request(VM *v, Val value, bool poll) {
     session(v);
     if (!isobj(value, O_MPI_REQUEST))
         vmerror_kind(v, "type", "expected an MPI request");
     Request *r = req_data(value.o);
     if (r->active) {
         MPI_Status status;
-        int result = MPI_Wait(&r->handle, &status);
+        int complete;
+        int result =
+            poll ? MPI_Test(&r->handle, &complete, &status) : MPI_Wait(&r->handle, &status);
         if (r->handle == MPI_REQUEST_NULL) {
             unlink_request(v, r);
             r->failed = result != MPI_SUCCESS || (r->receive && !count_matches(&status, r->count));
@@ -287,34 +314,58 @@ static Val wait_request(VM *v, Val value) {
                 r->vector = NULL;
             }
         }
-        checked(v, result, "MPI_Wait");
+        mpi_checked(v, result, poll ? "MPI_Test" : "MPI_Wait");
     }
     if (r->failed)
         vmerror_kind(v, "mpi_count", "MPI receive failed or returned a different element count");
-    return r->vector ? objval(r->vector) : nil();
+    Val result = r->vector && !r->active ? objval(r->vector) : nil();
+    if (!poll)
+        return result;
+    Obj *report = newobj(v, O_MAP);
+    tableset(v, report, &report->as.map.tab, "complete", boolean(!r->active));
+    tableset(v, report, &report->as.map.tab, "value", result);
+    return objval(report);
 }
 
 /* All language collectives share one fixed preflight signature on a given
  * communicator. Peers see validation errors before any payload collective. */
-static void agree(VM *v, Communicator *c, int method, int kind, int count, int root, int op,
-                  int error) {
-    int args[] = {method, kind, count, root, op, -method, -kind, -count, -root, -op, error};
-    int result[sizeof args / sizeof *args];
-    checked(
-        v,
-        MPI_Allreduce(args, result, (int)(sizeof args / sizeof *args), MPI_INT, MPI_MAX, c->handle),
-        "MPI collective preflight");
-    if (result[10] == OVERFLOW)
-        vmerror_kind(v, "overflow", "MPI Int64 sum is out of range");
-    if (result[10] == PENDING)
-        vmerror_kind(v, "mpi_state", "invalid communicator state for collective");
-    if (result[10] == BUDGET)
-        vmerror_kind(v, "memory_budget", "at least one rank cannot allocate its collective result");
-    if (result[10] == BAD_ARGUMENT)
-        vmerror_kind(v, "mpi_argument", "at least one rank supplied invalid collective arguments");
+int mpi_preflight(VM *v, MpiView view, int method, int64_t kind, int64_t count, int64_t root,
+                  int64_t op, int error) {
+    int64_t args[] = {method, kind, count, root, op, -method, -kind, -count, -root, -op, error};
+    int64_t result[sizeof args / sizeof *args];
+    mpi_checked(v,
+                MPI_Allreduce(args, result, (int)(sizeof args / sizeof *args), MPI_INT64_T, MPI_MAX,
+                              view.comm),
+                "MPI collective preflight");
+    if (result[10])
+        return (int)result[10];
     for (int i = 0; i < 5; i++)
         if (result[i] != -result[i + 5])
-            vmerror_kind(v, "mpi_mismatch", "collective arguments differ across ranks");
+            return MPI_ARDA_MISMATCH;
+    return VALID;
+}
+
+void mpi_validate(VM *v, int error) {
+    if (error == OVERFLOW)
+        vmerror_kind(v, "overflow", "MPI Int64 sum is out of range");
+    if (error == PENDING)
+        vmerror_kind(v, "mpi_state", "invalid communicator state for collective");
+    if (error == BUDGET)
+        vmerror_kind(v, "memory_budget", "at least one rank cannot allocate its collective result");
+    if (error == BAD_ARGUMENT)
+        vmerror_kind(v, "mpi_argument", "at least one rank supplied invalid collective arguments");
+    if (error == MPI_ARDA_MISMATCH)
+        vmerror_kind(v, "mpi_mismatch", "collective arguments differ across ranks");
+}
+
+void mpi_agree(VM *v, MpiView view, int method, int64_t kind, int64_t count, int64_t root,
+               int64_t op, int error) {
+    mpi_validate(v, mpi_preflight(v, view, method, kind, count, root, op, error));
+}
+
+static void agree(VM *v, Communicator *c, int method, int kind, int count, int root, int op,
+                  int error) {
+    mpi_agree(v, (MpiView){.comm = c->handle}, method, kind, count, root, op, error);
 }
 
 static int operation(Val value) {
@@ -333,7 +384,7 @@ static Val sum_integer(VM *v, Communicator *c, int64_t value, int root, bool eve
     int64_t parts[] = {value / base, value % base}, total[2] = {0};
     int status = every ? MPI_Allreduce(parts, total, 2, MPI_INT64_T, MPI_SUM, c->handle)
                        : MPI_Reduce(parts, total, 2, MPI_INT64_T, MPI_SUM, root, c->handle);
-    checked(v, status, "MPI Int64 sum");
+    mpi_checked(v, status, "MPI Int64 sum");
     int64_t hi = total[0] + total[1] / base, lo = total[1] % base;
     if (lo < 0) {
         hi--;
@@ -378,7 +429,7 @@ static Val numeric_collective(VM *v, int method, Communicator *c, Val *a) {
     }
     if (status != MPI_SUCCESS && out)
         tensor_buffer_discard(v, out->as.tensor.buffer);
-    checked(v, status, names[method]);
+    mpi_checked(v, status, names[method]);
     if (!every && c->rank != root)
         return nil();
     if (out)
@@ -413,7 +464,7 @@ static Val distribute(VM *v, int method, Communicator *c, Val *a) {
                 : MPI_Gather(input, count, MPI_DOUBLE, target, count, MPI_DOUBLE, root, c->handle);
     if (status != MPI_SUCCESS && out)
         tensor_buffer_discard(v, out->as.tensor.buffer);
-    checked(v, status, names[method]);
+    mpi_checked(v, status, names[method]);
     return out ? objval(out) : nil();
 }
 
@@ -426,14 +477,55 @@ static Val split(VM *v, Communicator *c, Val color_value, Val key_value) {
         error = PENDING;
     agree(v, c, SPLIT, 0, 0, 0, 0, error);
     MPI_Comm next;
-    checked(v, MPI_Comm_split(c->handle, color, key, &next), "MPI_Comm_split");
+    mpi_checked(v, MPI_Comm_split(c->handle, color, key, &next), "MPI_Comm_split");
     return next == MPI_COMM_NULL ? nil() : objval(new_comm(v, next));
+}
+
+static Val subgroup(VM *v, Communicator *c, Val ranks) {
+    int count = isobj(ranks, O_LIST) ? ranks.o->as.list.n : -1;
+    int error = count < 0 || count > c->size ? BAD_ARGUMENT : VALID;
+    int key = MPI_UNDEFINED;
+    for (int i = 0; !error && i < count; i++) {
+        int rank;
+        if (!bounded(ranks.o->as.list.a[i], 0, c->size - 1, &rank))
+            error = BAD_ARGUMENT;
+        else if (rank == c->rank) {
+            if (key != MPI_UNDEFINED)
+                error = BAD_ARGUMENT;
+            else
+                key = i;
+        }
+    }
+    if (!error && key != MPI_UNDEFINED && v->mpi->comm_count == MAX_COMMS)
+        error = PENDING;
+    agree(v, c, GROUP, 0, count, 0, 0, error);
+    // Prove that all ranks supplied the same ordered list in bounded chunks.
+    for (int start = 0; start < count;) {
+        int amount = count - start < 64 ? count - start : 64;
+        int local[128], global[128];
+        for (int j = 0; j < amount; j++) {
+            local[j] = (int)ranks.o->as.list.a[start + j].i;
+            local[amount + j] = -local[j];
+        }
+        mpi_checked(v, MPI_Allreduce(local, global, 2 * amount, MPI_INT, MPI_MAX, c->handle),
+                    "MPI group agreement");
+        for (int j = 0; j < amount; j++)
+            if (global[j] != -global[j + amount])
+                vmerror_kind(v, "mpi_mismatch", "MPI group rank lists differ");
+        start += amount;
+    }
+    MPI_Comm child;
+    mpi_checked(v,
+                MPI_Comm_split(c->handle, key == MPI_UNDEFINED ? MPI_UNDEFINED : 0,
+                               key == MPI_UNDEFINED ? 0 : key, &child),
+                "MPI group split");
+    return child == MPI_COMM_NULL ? nil() : objval(new_comm(v, child));
 }
 
 static Val close_comm(VM *v, Obj *object, Communicator *c) {
     int error = object == v->mpi->world || c->pending ? PENDING : VALID;
     agree(v, c, CLOSE, 0, 0, 0, 0, error);
-    checked(v, MPI_Comm_free(&c->handle), "MPI_Comm_free");
+    mpi_checked(v, MPI_Comm_free(&c->handle), "MPI_Comm_free");
     Obj **link = &v->mpi->comms;
     while (*link != object)
         link = &comm_data(*link)->next;
@@ -491,7 +583,7 @@ int mpi_shutdown(VM *v, int status) {
 
 Val mpi_call(VM *v, int id, int argc, Val *a) {
     int method = id - MPI_BASE;
-    static const int minimum[] = {0, 0, 1, 1, 3, 3, 3, 3, 1, 3, 4, 3, 4, 3, 1, 3, 1};
+    static const int minimum[] = {0, 0, 1, 1, 3, 3, 3, 3, 1, 3, 4, 3, 4, 3, 1, 3, 1, 1, 1, 2};
     _Static_assert(sizeof minimum / sizeof *minimum == MPI_CALL_COUNT, "MPI arity table");
     if (method < 0 || method >= MPI_CALL_COUNT || argc < minimum[method] ||
         argc > minimum[method] + (method >= SEND && method <= IRECV))
@@ -501,8 +593,8 @@ Val mpi_call(VM *v, int id, int argc, Val *a) {
         return boolean(true);
     if (method == INIT)
         return init(v);
-    if (method == WAIT)
-        return wait_request(v, a[0]);
+    if (method == WAIT || method == TEST)
+        return finish_request(v, a[0], method == TEST);
     Obj *object = comm_object(v, a[0]);
     Communicator *c = comm_data(object);
     switch (method) {
@@ -524,10 +616,18 @@ Val mpi_call(VM *v, int id, int argc, Val *a) {
         return distribute(v, method, c, a);
     case BARRIER:
         agree(v, c, BARRIER, 0, 0, 0, 0, VALID);
-        checked(v, MPI_Barrier(c->handle), "MPI_Barrier");
+        mpi_checked(v, MPI_Barrier(c->handle), "MPI_Barrier");
         return nil();
     case SPLIT:
         return split(v, c, a[1], a[2]);
+    case DUPLICATE: {
+        agree(v, c, DUPLICATE, 0, 0, 0, 0, v->mpi->comm_count == MAX_COMMS ? PENDING : VALID);
+        MPI_Comm next;
+        mpi_checked(v, MPI_Comm_dup(c->handle, &next), "MPI_Comm_dup");
+        return objval(new_comm(v, next));
+    }
+    case GROUP:
+        return subgroup(v, c, a[1]);
     case CLOSE:
         return close_comm(v, object, c);
     default:

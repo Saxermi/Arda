@@ -1,4 +1,6 @@
 #include "experiment.h"
+#include "dist.h"
+#include "device.h"
 #include "lazy_graph.h"
 #include "model_internal.h"
 #include "mpi_runtime.h"
@@ -80,8 +82,13 @@ static const char *typename(Val v) {
                                   "mpi_communicator",
                                   "mpi_request",
                                   "ir_program",
-                                  "symbolic"};
-        _Static_assert(sizeof n / sizeof *n == O_SYMBOLIC + 1, "object type names");
+                                  "symbolic",
+                                  "dist_shard",
+                                  "dist_matrix",
+                                  "device_buffer",
+                                  "device_csr",
+                                  "device_event"};
+        _Static_assert(sizeof n / sizeof *n == O_DEVICE_EVENT + 1, "object type names");
         return n[v.o->type];
     }
     }
@@ -232,6 +239,10 @@ int64_t range_element(const Obj *range, uint64_t index) {
 }
 
 Val native_call(VM *v, int id, int argc, Val *a) {
+    if (id >= DIST_BASE)
+        return dist_call(v, id, argc, a);
+    if (id >= DEVICE_BASE)
+        return device_call(v, id, argc, a);
     if (id >= SYM_BASE)
         return sym_call(v, id, argc, a);
     if (id >= IR_BASE)
@@ -656,6 +667,10 @@ Obj *named_native_module(VM *v, const char *name, const char *const *names, size
 }
 
 Obj *native_module(VM *v, const char *name) {
+    if (!strcmp(name, "device"))
+        return device_module(v);
+    if (!strcmp(name, "dist"))
+        return dist_module(v);
     if (!strcmp(name, "sym"))
         return sym_module(v);
     if (!strcmp(name, "ir"))

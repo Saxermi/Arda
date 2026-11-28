@@ -38,6 +38,15 @@ LLVM 19.1.7 is licensed under Apache 2.0 with LLVM exceptions. Preserve the
 applicable upstream notices when redistributing the library.
 [LLVM 19.1.7 license](https://github.com/llvm/llvm-project/blob/llvmorg-19.1.7/llvm/LICENSE.TXT)
 
+The optional `OPENCL=1` build links an installed OpenCL ICD loader. The
+Khronos OpenCL headers use Apache 2.0. The Debian ocl-icd loader used in
+validation uses BSD 2-Clause. PoCL 6.0 is used as a CPU OpenCL test
+provider and has an MIT-licensed core with component-specific notices.
+Arda ships original kernel sources. [Khronos headers](https://github.com/KhronosGroup/OpenCL-Headers/blob/v2025.07.22/LICENSE) · [ocl-icd](https://github.com/OCL-dev/ocl-icd) · [PoCL license](https://github.com/pocl/pocl/blob/v6.0/LICENSE)
+
+The additional MPI validation provider is MPICH 4.2.1. Its redistribution
+terms and component notices accompany the provider. [MPICH copyright](https://github.com/pmodels/mpich/blob/v4.2.1/COPYRIGHT)
+
 ## Local development and comparison tools
 
 | Component | Use | License source |

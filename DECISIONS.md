@@ -2,6 +2,17 @@
 
 Record the question, evidence, decision or recommendation, and when to revisit it. Use **Proposed** while a decision is open and **Accepted** once it is agreed. Link to the benchmark or roadmap that supports each entry.
 
+## 2026-11-28 — Explicit devices and row-distributed numerical kernels
+
+**Status** — Implemented in 0.25.0–0.25.5 and open to owner revision
+
+- **Device provider and ownership.** Use the portable CPU backend as reference and an opt-in OpenCL provider for device buffers and kernels. OpenCL covers GPUs from several vendors and supports a CPU test provider. An explicit upload snapshot costs host RAM and a copy while ensuring the submitted data remain stable. CUDA could unlock tuned NVIDIA libraries and would narrow the first provider's hardware range. A pinned-host-buffer API could avoid snapshot copies and would need an explicit promise forbidding writes until completion.
+- **Hybrid scheduling.** Partition an AXPY range explicitly and bound the OpenCL side to two reusable slots. This overlaps host arithmetic with submitted device work and exposes transfer and wait costs. The caller chooses placement and tile size. An ACE-selected fraction would save manual tuning and would need measured transfer rates, launch overhead and workload-specific calibration.
+- **Distribution and communication.** Use balanced row ranges, Int64 global indices and per-rank compact CSR. Precompute each unique ghost and use a nonblocking all-to-all-v exchange for values. This can overlap local-only rows and avoids gathering full vectors. Per-peer metadata grows with communicator size. A graph communicator and neighborhood collectives could reduce that metadata at the cost of another communicator lifecycle and scaling study.
+- **Solver and preconditioner.** Provide CG and bounded local block-Jacobi PCG, and verify success with the recomputed global residual. Local factors trade setup and memory for convergence behavior that depends on the matrix and partition. Algebraic multigrid or PETSc can add stronger global coupling for difficult systems and additional backend and verification costs.
+
+[Device and distributed contracts, validation and measurements](docs/ANCALAGON_HPC.md)
+
 ## 2026-11-28 — Optional native codegen, symbolic domains and parallel regions
 
 **Status** — Implemented in 0.24.2–0.24.3 and open to owner revision

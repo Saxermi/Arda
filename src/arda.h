@@ -328,7 +328,12 @@ typedef enum {
     O_MPI_COMM,
     O_MPI_REQUEST,
     O_IR_PROGRAM,
-    O_SYMBOLIC
+    O_SYMBOLIC,
+    O_DIST_SHARD,
+    O_DIST_MATRIX,
+    O_DEVICE_BUFFER,
+    O_DEVICE_CSR,
+    O_DEVICE_EVENT
 } OType;
 
 typedef struct {
@@ -590,6 +595,7 @@ typedef struct VM {
     int np, pcap;
     struct HostRoot *host_roots;
     struct ArdaMPI *mpi;
+    struct ArdaDevices *devices;
     struct IrCache *ir_cache;
     bool mpi_allowed;
     Val host_result;

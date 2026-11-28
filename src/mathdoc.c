@@ -1,4 +1,6 @@
 #include "analysis.h"
+#include "device.h"
+#include "dist.h"
 #include "lazy_graph.h"
 #include "compute_structured.h"
 #include "compute_plan.h"
@@ -300,6 +302,52 @@ static const MathDescriptor registry[] = {
         .complexity = "Seven right-hand-side evaluations per attempted step. Retained dense "
                       "output stores data per accepted step.",
     },
+    {
+        .family = DEVICE_BASE,
+        .name = "hybrid_axpy",
+        .tex = {"z=y+\\alpha x", NULL},
+        .algorithm = "Partitions the AXPY range explicitly and pipelines two device slots while "
+                     "the host computes its assigned range.",
+        .assumptions =
+            "Same-length packed Float32 or Float64 vectors, a finite scale, and explicit "
+            "device placement with matching dtype capability.",
+        .complexity = "O(N) work, at most six tiles of device workspace and three transfers per "
+                      "offloaded element.",
+    },
+    {
+        .family = DIST_BASE,
+        .name = "spmv",
+        .tex = {"y=Ax", "y_i=\\sum_j A_{ij}x_j"},
+        .algorithm =
+            "Applies local CSR rows with a reusable, deduplicated halo exchange. Local rows "
+            "without ghosts can execute while values are in flight.",
+        .assumptions = "Balanced row ownership, sorted local CSR with global column indices, and a "
+                       "matching distributed Float64 vector on the same communicator.",
+        .complexity =
+            "O(local nonzeros) arithmetic with communication proportional to requested and "
+            "sent halo values per rank.",
+    },
+    {
+        .family = DIST_BASE,
+        .name = "pcg",
+        .tex = {"Ax=b", "r=b-Ax"},
+        .algorithm = "Distributed CG or block-Jacobi PCG with local Cholesky and an independently "
+                     "recomputed global residual before reporting convergence.",
+        .assumptions = "A real symmetric positive definite system, distributed finite Float64 "
+                       "right-hand side, matching communicator and shared solver options.",
+        .complexity = "Per iteration, O(local nonzeros plus local rows times the block width), a "
+                      "halo value exchange and global scalar reductions.",
+    },
+    {
+        .family = DIST_BASE,
+        .name = "poisson",
+        .tex = {"-\\Delta_h u=f", "4u_{i,j}-u_{i-1,j}-u_{i+1,j}-u_{i,j-1}-u_{i,j+1}=f_{i,j}"},
+        .algorithm =
+            "Builds owned rows of a two-dimensional five-point discrete negative Laplacian.",
+        .assumptions = "Unit grid spacing, positive rectangular dimensions and zero exterior "
+                       "Dirichlet values.",
+        .complexity = "O(local rows) work and local CSR storage, plus halo plan construction.",
+    },
 };
 
 static const MathDescriptor *descriptor_for(Val target) {
@@ -332,6 +380,12 @@ static const MathDescriptor *descriptor_for(Val target) {
             break;
         case FEM_BASE:
             name = fem_name(id);
+            break;
+        case DEVICE_BASE:
+            name = device_name(id);
+            break;
+        case DIST_BASE:
+            name = dist_name(id);
             break;
         default:
             return NULL;
