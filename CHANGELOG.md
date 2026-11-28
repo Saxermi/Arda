@@ -2,6 +2,19 @@
 
 All notable changes to Arda are recorded here. Planned features are documented in [ROADMAP.md](ROADMAP.md), not listed as implemented.
 
+## 0.25.8 — HPC acceptance tools (development)
+
+- Add a Slurm example and a reproducible strong/weak scaling runner for SpMV, halo traffic, load balance and checkpoint I/O. Document single-host results and the outstanding hardware checks. [HPC acceptance](docs/ANCALAGON_HPC.md#0258-cluster-acceptance)
+
+## 0.25.7 — ACE-HPC planning and reports (development)
+
+- Inspect current MPI placement and halo traffic, check incremental workspace per rank and shared-memory group, and select local or distributed SpMV for the assigned ranks.
+- Add an opt-in measured run report, a bounded ring profile and strong/weak efficiency calculations from supplied timings.
+
+## 0.25.6 — Distributed checkpoint and restart (development)
+
+- Stream each dense Float64 shard with a SHA-256 digest, publish a single generation manifest after coordinated success, and restart on the same logical partition.
+
 ## 0.25.5 — Distributed sparse solvers (development)
 
 - Add distributed SpMV, CG and block-Jacobi PCG with independent global residual verification and partitioned Dirichlet Poisson assembly.

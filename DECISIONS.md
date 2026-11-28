@@ -2,6 +2,15 @@
 
 Record the question, evidence, decision or recommendation, and when to revisit it. Use **Proposed** while a decision is open and **Accepted** once it is agreed. Link to the benchmark or roadmap that supports each entry.
 
+## 2026-11-28 — Distributed checkpoint publication and explicit HPC plans
+
+**Status** — Implemented in 0.25.6–0.25.8 and open to owner revision
+
+- **Checkpoints.** Publish a small manifest by atomic rename after independent, checksummed rank writes. The shared filesystem and the existing Arda file support suffice. Immutable generations let in-flight readers finish and leave the previous manifest intact when a write fails. Each checkpoint creates a file per rank, and old generations consume space until the caller retires them. Collective MPI-IO or parallel HDF5 could reduce file counts and improve striping, with new layout, publication and cluster validation work.
+- **ACE-HPC.** Plan SpMV for the existing communicator. Report the exact planned payload separately from measured wait time. Check incremental workspace against rank and shared-memory group limits and use the local path when the matrix has no halo exchanges. Explicit calls keep topology discovery and profiling out of the existing solver. An allocation-aware automatic tuner could choose layouts for future launches and would require a scheduler contract, model calibration and evidence from real nodes.
+
+[Checkpoint and ACE-HPC contracts](docs/ANCALAGON_HPC.md#0256-checkpoint-and-restart)
+
 ## 2026-11-28 — Explicit devices and row-distributed numerical kernels
 
 **Status** — Implemented in 0.25.0–0.25.5 and open to owner revision

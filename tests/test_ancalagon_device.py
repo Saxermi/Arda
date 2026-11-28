@@ -89,6 +89,20 @@ class AncalagonDeviceTests(unittest.TestCase):
         print(mathdoc.getTex(dist.pcg,0),type(mathdoc.getMathML(dist.poisson)))
         """, "registry registry\nAx=b string", stress=True)
 
+    def test_missing_gpu_reports_error_and_cpu_remains_available(self):
+        actual = self.run_code("""
+        import device as d
+        if d.available("opencl"):
+            print("gpu present")
+        else:
+            try:
+                d.alloc("opencl",[1],"float32")
+            catch err:
+                print(err["code"])
+            print(d.available("cpu"))
+        """, stress=True)
+        self.assertIn(actual, ("gpu present\n", "device_unavailable\nnae\n"))
+
     def test_opencl_transfers_kernels_double_buffering_and_pending_gc(self):
         available = self.run_code('import device as d\nprint(d.available("opencl_cpu"))')
         if available.strip() != "nae":

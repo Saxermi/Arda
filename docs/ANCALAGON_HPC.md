@@ -1,6 +1,6 @@
 # Ancalagon device and distributed HPC
 
-Arda 0.25.0–0.25.5 adds explicit devices and MPI-distributed numerical
+Arda 0.25.0–0.25.8 adds explicit devices and MPI-distributed numerical
 operations. CPU devices use the existing tensor budget. Optional OpenCL
 has its own device allocation budget. MPI operations use a standalone
 Arda process on each rank.
@@ -245,3 +245,105 @@ MPIEXEC_FLAGS="--oversubscribe --bind-to none" python3 benchmarks/ancalagon.py p
 ```
 
 [Benchmark runner](../benchmarks/ancalagon.py)
+
+## 0.25.6 Checkpoint and restart
+
+`dist.checkpoint(comm, path, shard[, rank_byte_limit])` saves a row-distributed
+dense Float64 tensor of rank one through eight. It returns the bytes written
+by the calling rank, including shard framing. `dist.restart(comm, path[, rank_byte_limit])`
+returns a new shard on the same logical partition. All ranks call with the
+same path on a shared filesystem. Optional limits apply independently to
+each shard. Restart also checks the VM's tensor budget before allocation.
+
+Each rank streams its own little-endian payload using fixed-size buffers.
+Rank 0 creates a fresh sibling directory and publishes a small manifest by
+atomic rename only after all ranks close their shards successfully. The
+manifest records the generation, global shape and rank count. Restart checks
+the SHA-256 of the manifest and each rank's shard, and validates the shard's
+generation, logical rank and length. An error on any rank is reported by
+all participants. Rank 0 coordinates the publication and stores its own shard.
+
+Shards are immutable after publication. Keep old generation directories
+while readers may still use them. Interrupted jobs can leave unpublished
+directories for offline cleanup. Use a shared filesystem with POSIX rename
+and file and directory sync semantics. A restart requires the original
+communicator size and row distribution. The checkpoint holds application
+tensors, so a restarted solver can reconstruct its operator and inputs.
+[Example](../examples/distributed_checkpoint.arda) · [POSIX rename](https://pubs.opengroup.org/onlinepubs/9799919799/functions/rename.html) · [POSIX fsync](https://pubs.opengroup.org/onlinepubs/9799919799/functions/fsync.html)
+
+## 0.25.7 ACE-HPC plans and measurements
+
+| Call | Result |
+| --- | --- |
+| `dist.getTopology(comm)` | Observed MPI rank count and shared-memory group, local CPU topology and one SpMV kernel thread per rank. |
+| `dist.getPartition(shard_or_matrix)` | Local row interval and global shape or matrix column count. |
+| `dist.getCommunication(comm, matrix)` | Planned Float64 halo payload and peer counts per rank, global sent payload, and NNZ balance measured as mean divided by maximum. |
+| `dist.plan_spmv(comm, matrix[, limits])` | Incremental output plus halo workspace per rank and shared-memory group, collective admission, and the selected local or distributed path. |
+| `dist.run_spmv(comm, matrix, vector[, limits])` | Rechecks admission and returns `x`, maximum rank kernel time and maximum rank `MPI_Wait` time. |
+| `dist.profile(comm[, repeats])` | Maximum rank mean time for 0- and 4,096-byte exchanges in a ring on the current layout. The bandwidth estimate is `4096 / (full - empty)` when the difference is positive. |
+| `dist.getScaling(t1, tp, ranks[, mode])` and `dist.getEfficiency(t1, tp, ranks[, mode])` | Derived timing ratios. Strong scaling reports `t1/tp` speedup and `t1/(ranks*tp)` efficiency. Weak scaling reports `ranks*t1/tp` effective speedup and `t1/tp` efficiency. |
+
+The rank and node `limits` fields are `rank_bytes` and `node_bytes`. They
+cover workspace added by this run. The rank also needs enough space in its
+current VM tensor budget. Placement comes from the process launcher and
+the MPI communicator. The local kernel is selected when all rows can be
+evaluated from their own rank's vector shard. Planned traffic covers
+user payload bytes. Measured wait time reflects the part of the halo
+exchange still pending after local work. Reports contain scalar summaries.
+[MPI 4.1 standard](https://www.mpi-forum.org/docs/mpi-4.1/mpi41-report.pdf)
+
+## 0.25.8 Cluster acceptance
+
+The CPU-only MPI build exercises the required distributed path. On the cloud host, Open MPI
+and MPICH exercise the same 20 multi-process tests, including cold-process
+restart, empty shards, corrupt data, failed publication, rank-local budget
+failure, and local and remote SpMV plans. The Open MPI sanitizer build runs
+the same suite with provider leak detection disabled.
+
+The scaling runner keeps the grid fixed in strong mode and multiplies
+its height by the rank count in weak mode. It verifies the Poisson
+boundary sum and checkpoint reload, and reports halo payload, maximum rank
+wait, NNZ balance, local launcher RSS and checkpoint throughput. The I/O
+sample includes publication and checksum work. Restart immediately follows
+write, so caches may still hold the data.
+
+```sh
+make MPI=1
+python3 benchmarks/ancalagon.py cluster --scaling strong --grid 256 --ranks 4
+python3 benchmarks/ancalagon.py cluster --scaling weak --grid 256 --ranks 4
+sbatch examples/slurm/ancalagon.sbatch
+```
+
+Submit from a directory shared by all Slurm tasks, or set `ARDA_SHARED_WORK`
+to a shared work location and keep the binary and source directory visible
+on every node. Select a compatible Slurm MPI plugin with `SLURM_MPI_TYPE`.
+The batch example sets `--min-nodes` for each step so an unintended
+single-host launch fails the multi-node check.
+Two physical nodes are required for the multi-node acceptance in 0.28.5.
+The GPU accuracy, transfer, energy and thermal runs requiring physical
+hardware are tracked in pre-1.0 acceptance. The independent NumPy device
+test also runs on `opencl` when a GPU is available.
+[Slurm example](../examples/slurm/ancalagon.sbatch) · [Slurm MPI guide](https://slurm.schedmd.com/mpi_guide.html) · [Hardware acceptance](../ROADMAP.md#physische-laptop-tests-vor-10)
+
+### Single-host scaling results
+
+Open MPI 5.0.7 and GCC 14.2 `-O2` ran on the cloud Xeon Platinum 8573C, with
+CPU affinity restricted to two logical CPUs and oversubscription allowed.
+SpMV and wait times are medians of seven samples after two warmups. Each
+checkpoint and subsequent restart is one sample on the cloud overlay
+filesystem. The rate denominator includes synchronization and checksums.
+
+| Mode | Ranks | Grid | SpMV (ms) | Halo wait (ms) | Global halo bytes | Efficiency | Checkpoint / restart (MiB/s) |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| Strong | 1 | 256 × 256 | 0.437 | 0.000 | 0 | 100% | 97.8 / 206.7 |
+| Strong | 2 | 256 × 256 | 0.445 | 0.013 | 4,096 | 49.1% | 112.4 / 230.2 |
+| Strong | 4 | 256 × 256 | 0.621 | 0.446 | 12,288 | 17.6% | 105.2 / 136.7 |
+| Weak | 1 | 256 × 256 | 0.436 | 0.000 | 0 | 100% | 97.3 / 212.5 |
+| Weak | 2 | 256 × 512 | 0.861 | 0.005 | 4,096 | 50.6% | 133.9 / 238.2 |
+| Weak | 4 | 256 × 1024 | 2.602 | 1.784 | 12,288 | 16.7% | 135.3 / 169.3 |
+
+Average NNZ count divided by the largest rank's NNZ count was at least
+99.84% in these runs. With two CPUs of quota, the four-rank runs spent a
+larger fraction of kernel time waiting for the halo exchange. These
+results describe contention and I/O on this single host.
+[Benchmark implementation](../benchmarks/ancalagon.py)

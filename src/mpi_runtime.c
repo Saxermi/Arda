@@ -331,7 +331,7 @@ static Val finish_request(VM *v, Val value, bool poll) {
  * communicator. Peers see validation errors before any payload collective. */
 int mpi_preflight(VM *v, MpiView view, int method, int64_t kind, int64_t count, int64_t root,
                   int64_t op, int error) {
-    int64_t args[] = {method, kind, count, root, op, -method, -kind, -count, -root, -op, error};
+    int64_t args[] = {method, kind, count, root, op, ~method, ~kind, ~count, ~root, ~op, error};
     int64_t result[sizeof args / sizeof *args];
     mpi_checked(v,
                 MPI_Allreduce(args, result, (int)(sizeof args / sizeof *args), MPI_INT64_T, MPI_MAX,
@@ -340,7 +340,7 @@ int mpi_preflight(VM *v, MpiView view, int method, int64_t kind, int64_t count, 
     if (result[10])
         return (int)result[10];
     for (int i = 0; i < 5; i++)
-        if (result[i] != -result[i + 5])
+        if (result[i] != ~result[i + 5])
             return MPI_ARDA_MISMATCH;
     return VALID;
 }

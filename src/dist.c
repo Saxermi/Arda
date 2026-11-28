@@ -1,5 +1,6 @@
 #include "dist.h"
-#include "mpi_runtime.h"
+#include "dist_checkpoint.h"
+#include "compute_topology.h"
 #include "typed_tensor.h"
 
 enum {
@@ -16,6 +17,16 @@ enum {
     SPMV,
     PCG,
     TENSOR,
+    CHECKPOINT,
+    RESTART,
+    TOPOLOGY,
+    COMMUNICATION,
+    GET_PARTITION,
+    SCALING,
+    EFFICIENCY,
+    PLAN_SPMV,
+    RUN_SPMV,
+    PROFILE,
     TENSOR_SHAPE,
     HALO_STORAGE,
     HALO_COUNTS,
@@ -23,9 +34,29 @@ enum {
     PCG_OPTIONS,
     PCG_STORAGE
 };
-static const char *const names[] = {"available", "partition", "vector", "dense", "csr",
-                                    "poisson",   "local",     "info",   "sum",   "norm",
-                                    "spmv",      "pcg",       "tensor"};
+static const char *const names[] = {"available",
+                                    "partition",
+                                    "vector",
+                                    "dense",
+                                    "csr",
+                                    "poisson",
+                                    "local",
+                                    "info",
+                                    "sum",
+                                    "norm",
+                                    "spmv",
+                                    "pcg",
+                                    "tensor",
+                                    "checkpoint",
+                                    "restart",
+                                    "getTopology",
+                                    "getCommunication",
+                                    "getPartition",
+                                    "getScaling",
+                                    "getEfficiency",
+                                    "plan_spmv",
+                                    "run_spmv",
+                                    "profile"};
 
 const char *dist_name(int id) {
     int method = id - DIST_BASE;
@@ -36,11 +67,34 @@ Obj *dist_module(VM *v) {
     return named_native_module(v, "dist", names, sizeof names / sizeof *names, DIST_BASE);
 }
 
+static void field(VM *v, Obj *map, const char *name, Val value) {
+    tableset(v, map, &map->as.map.tab, name, value);
+}
+
+static Val scaling(VM *v, int op, Val *a, Val mode) {
+    double baseline = asnum(v, a[0]), parallel = asnum(v, a[1]);
+    const char *kind = mode.t == V_NIL ? "strong" : asstr(v, mode);
+    bool weak = !strcmp(kind, "weak");
+    if (a[2].t != V_INT || a[2].i < 1 || !isfinite(baseline) || baseline <= 0 ||
+        !isfinite(parallel) || parallel <= 0 || (!weak && strcmp(kind, "strong")))
+        vmerror_kind(v, "domain",
+                     "scaling requires positive times and ranks, and strong or weak mode");
+    double ratio = baseline / parallel;
+    double speedup = weak ? ratio * a[2].i : ratio;
+    double efficiency = weak ? ratio : ratio / a[2].i;
+    if (!isfinite(speedup))
+        vmerror_kind(v, "overflow", "scaling speedup exceeds Float64 range");
+    Obj *report = newobj(v, O_MAP);
+    field(v, report, "source", objval(string(v, "derived_from_timings")));
+    field(v, report, "mode", objval(string(v, kind)));
+    field(v, report, "ranks", a[2]);
+    if (op == SCALING)
+        field(v, report, "speedup", number(speedup));
+    field(v, report, "efficiency", number(efficiency));
+    return objval(report);
+}
+
 #ifdef ARDA_MPI
-typedef struct {
-    int64_t total, start;
-    int64_t length;
-} Partition;
 typedef struct {
     Obj *comm, *local;
     Partition rows;
@@ -56,10 +110,6 @@ typedef struct {
     int *want, *want_offset, *give, *give_offset;
 } Matrix;
 
-static void field(VM *v, Obj *map, const char *name, Val value) {
-    tableset(v, map, &map->as.map.tab, name, value);
-}
-
 static void agree(VM *v, MpiView comm, int op, int64_t a, int64_t b, int64_t c, int64_t d,
                   int error) {
     mpi_agree(v, comm, DIST_BASE + op, a, b, c, d, error);
@@ -69,7 +119,7 @@ static int64_t dimension(Val value) {
     return value.t == V_INT && value.i >= 0 ? value.i : -1;
 }
 
-static Partition divide(int64_t total, int rank, int ranks) {
+Partition dist_partition(int64_t total, int rank, int ranks) {
     if (total < 0)
         return (Partition){.total = -1};
     int64_t each = total / ranks, extra = total % ranks;
@@ -112,7 +162,7 @@ static bool real_tensor(Val arg, Partition p, int64_t columns) {
 }
 
 static Val make_shard(VM *v, MpiView comm, int op, Val *a) {
-    Partition p = divide(dimension(a[1]), comm.rank, comm.size);
+    Partition p = dist_partition(dimension(a[1]), comm.rank, comm.size);
     int64_t columns = op == DENSE ? dimension(a[2]) : -1;
     Val tile = a[op == DENSE ? 3 : 2];
     bool valid = local_size(p) && (op != DENSE || columns >= 0) && real_tensor(tile, p, columns);
@@ -133,7 +183,7 @@ static Val make_tensor_shard(VM *v, MpiView comm, Val shape, Val tile) {
                  typed_contiguous(local) && !local->buffer->as.buffer.mapped;
     if (valid) {
         const Val *dims = shape.o->as.list.a;
-        rows = divide(dimension(dims[0]), comm.rank, comm.size);
+        rows = dist_partition(dimension(dims[0]), comm.rank, comm.size);
         valid = local_size(rows) && rows.length == local->shape[0];
         for (int i = 1; i < rank && valid; i++)
             valid = dimension(dims[i]) == local->shape[i];
@@ -306,8 +356,8 @@ static Val make_matrix(VM *v, MpiView comm, int method, Val *a) {
     int64_t rows = poisson ? (grid ? first * second : -1) : first;
     int64_t columns = poisson ? rows : second;
     Matrix matrix = {.comm = comm.object,
-                     .rows = divide(rows, comm.rank, comm.size),
-                     .domain = divide(columns, comm.rank, comm.size)};
+                     .rows = dist_partition(rows, comm.rank, comm.size),
+                     .domain = dist_partition(columns, comm.rank, comm.size)};
     int error = MPI_ARDA_ARGUMENT;
     if (local_size(matrix.rows) && local_size(matrix.domain)) {
         if (poisson) {
@@ -367,8 +417,8 @@ static Val make_matrix(VM *v, MpiView comm, int method, Val *a) {
     return objval(object);
 }
 
-static void multiply(VM *v, MpiView comm, const Matrix *a, const double *x, double *y,
-                     double *halo) {
+static void multiply(VM *v, MpiView comm, const Matrix *a, const double *x, double *y, double *halo,
+                     double *wait) {
     double *send = halo + a->ghosts;
     for (int i = 0; i < a->sends; i++)
         send[i] = x[a->send_index[i]];
@@ -396,7 +446,10 @@ static void multiply(VM *v, MpiView comm, const Matrix *a, const double *x, doub
         }
         y[i] = remote ? NAN : (double)value;
     }
+    double before_wait = wait ? MPI_Wtime() : 0;
     status = MPI_Wait(&request, MPI_STATUS_IGNORE);
+    if (wait)
+        *wait = MPI_Wtime() - before_wait;
     if (status != MPI_SUCCESS && request != MPI_REQUEST_NULL) {
         // A live collective cannot be cancelled or have its scratch freed.
         MPI_Abort(comm.comm, status);
@@ -420,17 +473,21 @@ static bool vector_matches(const Shard *x, int64_t length) {
     return x && x->columns < 0 && x->rows.total == length;
 }
 
+static uint64_t halo_bytes(const Matrix *a) {
+    return ((uint64_t)a->ghosts + a->sends) * sizeof(double);
+}
+
 static Val spmv(VM *v, MpiView comm, const Matrix *a, const Shard *x) {
     int error = MPI_ARDA_ARGUMENT;
     uint64_t scratch = 0;
     if (a && vector_matches(x, a->domain.total)) {
-        scratch = ((uint64_t)a->ghosts + a->sends) * sizeof(double);
+        scratch = halo_bytes(a);
         error = fit(v, scratch + (uint64_t)a->rows.length * sizeof(double));
     }
     agree(v, comm, SPMV, a ? a->id : 0, 0, 0, 0, error);
     int n = (int)a->rows.length;
     Obj *out = typed_new(v, DT_F64, 1, &n), *temp = buffer_new(v, (size_t)scratch);
-    multiply(v, comm, a, data(x->local), data(out), (double *)temp->as.buffer.data);
+    multiply(v, comm, a, data(x->local), data(out), (double *)temp->as.buffer.data, NULL);
     tensor_buffer_discard(v, temp);
     return objval(shard(v, comm, a->rows, -1, out));
 }
@@ -582,7 +639,7 @@ static long double dot(VM *v, MpiView comm, const double *a, const double *b, in
 
 static long double residual(VM *v, MpiView comm, const Matrix *a, const double *x, const double *b,
                             double *r, double *halo) {
-    multiply(v, comm, a, x, r, halo);
+    multiply(v, comm, a, x, r, halo, NULL);
     for (int i = 0; i < a->rows.length; i++)
         r[i] = b[i] - r[i];
     return norm(v, comm, r, (size_t)a->rows.length);
@@ -630,7 +687,7 @@ static Val solve(VM *v, MpiView comm, const Matrix *a, const Shard *rhs, Val con
             for (int i = 0; i < n; i++)
                 p[i] = fresh ? z[i] : (double)(z[i] + beta * p[i]);
             fresh = false;
-            multiply(v, comm, a, p, ap, halo);
+            multiply(v, comm, a, p, ap, halo, NULL);
             long double curvature = dot(v, comm, p, ap, n);
             if (!(curvature > 0) || !isfinite(curvature)) {
                 reason = isfinite(curvature) ? "nonpositive_curvature" : "nonfinite";
@@ -677,6 +734,199 @@ static Val solve(VM *v, MpiView comm, const Matrix *a, const Shard *rhs, Val con
     return objval(report);
 }
 
+typedef struct {
+    int rank, size, leader, nodes;
+    int64_t workspace;
+} NodeLayout;
+
+static NodeLayout node_layout(VM *v, MpiView comm, int64_t workspace) {
+    MPI_Comm shared;
+    mpi_checked(
+        v, MPI_Comm_split_type(comm.comm, MPI_COMM_TYPE_SHARED, comm.rank, MPI_INFO_NULL, &shared),
+        "MPI shared-memory grouping");
+    NodeLayout layout;
+    mpi_checked(v, MPI_Comm_rank(shared, &layout.rank), "MPI node rank");
+    mpi_checked(v, MPI_Comm_size(shared, &layout.size), "MPI ranks on node");
+    mpi_checked(v, MPI_Allreduce(&comm.rank, &layout.leader, 1, MPI_INT, MPI_MIN, shared),
+                "MPI node leader");
+    mpi_checked(v, MPI_Allreduce(&workspace, &layout.workspace, 1, MPI_INT64_T, MPI_SUM, shared),
+                "MPI node workspace");
+    mpi_checked(v, MPI_Comm_free(&shared), "MPI shared-memory communicator release");
+    int leader = layout.rank == 0;
+    mpi_checked(v, MPI_Allreduce(&leader, &layout.nodes, 1, MPI_INT, MPI_SUM, comm.comm),
+                "MPI shared-memory groups");
+    return layout;
+}
+
+static Val topology(VM *v, MpiView comm) {
+    agree(v, comm, TOPOLOGY, 0, 0, 0, 0, MPI_ARDA_VALID);
+    NodeLayout node = node_layout(v, comm, 0);
+    Obj *report = newobj(v, O_MAP);
+    field(v, report, "source", objval(string(v, "observed")));
+    field(v, report, "rank", integer(comm.rank));
+    field(v, report, "ranks", integer(comm.size));
+    field(v, report, "node_rank", integer(node.rank));
+    field(v, report, "ranks_on_node", integer(node.size));
+    field(v, report, "node_leader", integer(node.leader));
+    field(v, report, "nodes", integer(node.nodes));
+    field(v, report, "threads_per_rank", integer(1));
+    field(v, report, "cpu", compute_topology(v));
+    return objval(report);
+}
+
+typedef struct {
+    int64_t global_send, global_nnz, peak_nnz;
+    int send_peers, receive_peers;
+} Traffic;
+
+static Traffic traffic(VM *v, MpiView comm, const Matrix *a) {
+    int64_t local[] = {(int64_t)a->sends * sizeof(double), a->nnz}, global[2];
+    mpi_checked(v, MPI_Allreduce(local, global, 2, MPI_INT64_T, MPI_SUM, comm.comm),
+                "MPI planned halo totals");
+    Traffic t = {.global_send = global[0], .global_nnz = global[1]};
+    mpi_checked(v, MPI_Allreduce(&local[1], &t.peak_nnz, 1, MPI_INT64_T, MPI_MAX, comm.comm),
+                "MPI largest CSR shard");
+    for (int peer = 0; peer < comm.size; peer++) {
+        t.send_peers += a->give[peer] != 0;
+        t.receive_peers += a->want[peer] != 0;
+    }
+    return t;
+}
+
+static Val communication(VM *v, MpiView comm, const Matrix *a, Traffic t) {
+    Obj *report = newobj(v, O_MAP);
+    field(v, report, "source", objval(string(v, "planned_payload")));
+    field(v, report, "send_bytes", integer((int64_t)a->sends * sizeof(double)));
+    field(v, report, "receive_bytes", integer((int64_t)a->ghosts * sizeof(double)));
+    field(v, report, "global_send_bytes", integer(t.global_send));
+    field(v, report, "send_peers", integer(t.send_peers));
+    field(v, report, "receive_peers", integer(t.receive_peers));
+    field(v, report, "local_nnz", integer(a->nnz));
+    field(v, report, "global_nnz", integer(t.global_nnz));
+    field(v, report, "peak_nnz", integer(t.peak_nnz));
+    field(v, report, "nnz_balance",
+          t.peak_nnz ? number((double)t.global_nnz / comm.size / t.peak_nnz) : nil());
+    return objval(report);
+}
+
+static bool budget_limits(Val config, int64_t *rank, int64_t *node) {
+    *rank = *node = INT64_MAX;
+    if (config.t == V_NIL)
+        return true;
+    if (!isobj(config, O_MAP))
+        return false;
+    const Table *table = &config.o->as.map.tab;
+    for (int i = 0; i < table->cap; i++) {
+        const Entry *entry = &table->a[i];
+        if (!entry->key)
+            continue;
+        if (entry->val.t != V_INT || entry->val.i < 0)
+            return false;
+        if (!strcmp(entry->key, "rank_bytes"))
+            *rank = entry->val.i;
+        else if (!strcmp(entry->key, "node_bytes"))
+            *node = entry->val.i;
+        else
+            return false;
+    }
+    return true;
+}
+
+static void local_spmv(const Matrix *a, const double *x, double *y) {
+    for (int row = 0; row < a->rows.length; row++) {
+        long double sum = 0;
+        for (int i = a->offsets[row]; i < a->offsets[row + 1]; i++)
+            sum += (long double)a->values[i] * x[a->columns[i]];
+        y[row] = (double)sum;
+    }
+}
+
+static Val planned_spmv(VM *v, MpiView comm, int op, const Matrix *a, const Shard *x, Val config) {
+    int64_t rank_limit, node_limit;
+    bool valid = budget_limits(config, &rank_limit, &node_limit) && a &&
+                 (op == PLAN_SPMV || vector_matches(x, a->domain.total));
+    agree(v, comm, op, a ? a->id : 0, rank_limit, node_limit, 0,
+          valid ? MPI_ARDA_VALID : MPI_ARDA_ARGUMENT);
+    uint64_t scratch = halo_bytes(a),
+             required = scratch + (uint64_t)a->rows.length * sizeof(double);
+    NodeLayout node = node_layout(v, comm, (int64_t)required);
+    bool fits = fit(v, required) == MPI_ARDA_VALID && required <= (uint64_t)rank_limit &&
+                node.workspace <= node_limit;
+    int error =
+        mpi_preflight(v, comm, DIST_BASE + op, 0, 0, 0, 0, fits ? MPI_ARDA_VALID : MPI_ARDA_BUDGET);
+    if (op == RUN_SPMV)
+        mpi_validate(v, error);
+    Traffic t = traffic(v, comm, a);
+    Obj *report = newobj(v, O_MAP);
+    field(v, report, "source", objval(string(v, op == PLAN_SPMV ? "estimated" : "measured")));
+    field(v, report, "path", objval(string(v, t.global_send ? "distributed" : "local")));
+    field(v, report, "fits", boolean(!error));
+    field(v, report, "rank_workspace_bytes", integer((int64_t)required));
+    field(v, report, "node_workspace_bytes", integer(node.workspace));
+    field(v, report, "ranks_on_node", integer(node.size));
+    field(v, report, "nodes", integer(node.nodes));
+    field(v, report, "threads_per_rank", integer(1));
+    field(v, report, "communication", communication(v, comm, a, t));
+    if (op == RUN_SPMV) {
+        int n = (int)a->rows.length;
+        Obj *out = typed_new(v, DT_F64, 1, &n);
+        double begin = MPI_Wtime(), wait = 0;
+        if (t.global_send) {
+            Obj *temp = buffer_new(v, (size_t)scratch);
+            multiply(v, comm, a, data(x->local), data(out), (double *)temp->as.buffer.data, &wait);
+            tensor_buffer_discard(v, temp);
+        } else
+            local_spmv(a, data(x->local), data(out));
+        double durations[] = {MPI_Wtime() - begin, wait}, maximum[2];
+        mpi_checked(v, MPI_Allreduce(durations, maximum, 2, MPI_DOUBLE, MPI_MAX, comm.comm),
+                    "MPI SpMV run timings");
+        field(v, report, "seconds", number(maximum[0]));
+        field(v, report, "halo_wait_seconds", number(maximum[1]));
+        field(v, report, "x", objval(shard(v, comm, a->rows, -1, out)));
+    }
+    return objval(report);
+}
+
+static double ring_time(VM *v, MpiView comm, MPI_Comm channel, int bytes, int repeats) {
+    unsigned char send[4096] = {0}, receive[4096];
+    int next = (comm.rank + 1) % comm.size, prev = comm.rank ? comm.rank - 1 : comm.size - 1;
+    mpi_checked(v, MPI_Barrier(channel), "MPI profile start");
+    double begin = MPI_Wtime();
+    for (int i = 0; i < repeats; i++)
+        mpi_checked(v,
+                    MPI_Sendrecv(send, bytes, MPI_BYTE, next, 0, receive, bytes, MPI_BYTE, prev, 0,
+                                 channel, MPI_STATUS_IGNORE),
+                    "MPI profile ring");
+    double local = (MPI_Wtime() - begin) / repeats, peak;
+    mpi_checked(v, MPI_Allreduce(&local, &peak, 1, MPI_DOUBLE, MPI_MAX, channel),
+                "MPI profile timings");
+    return peak;
+}
+
+static Val profile(VM *v, MpiView comm, Val requested) {
+    int64_t repeats = requested.t == V_NIL ? 64 : dimension(requested);
+    agree(v, comm, PROFILE, repeats, 0, 0, 0,
+          repeats >= 1 && repeats <= 10000 ? MPI_ARDA_VALID : MPI_ARDA_ARGUMENT);
+    Obj *result = newobj(v, O_MAP);
+    field(v, result, "source", objval(string(v, comm.size > 1 ? "measured" : "unavailable")));
+    field(v, result, "ranks", integer(comm.size));
+    if (comm.size > 1) {
+        MPI_Comm channel;
+        mpi_checked(v, MPI_Comm_dup(comm.comm, &channel), "MPI profile channel");
+        ring_time(v, comm, channel, 4096, 4);
+        double empty = ring_time(v, comm, channel, 0, (int)repeats);
+        double full = ring_time(v, comm, channel, 4096, (int)repeats);
+        mpi_checked(v, MPI_Comm_free(&channel), "MPI profile channel release");
+        field(v, result, "repeats", integer(repeats));
+        field(v, result, "payload_bytes", integer(4096));
+        field(v, result, "empty_seconds", number(empty));
+        field(v, result, "payload_seconds", number(full));
+        field(v, result, "estimated_bytes_per_second",
+              full > empty ? number(4096.0 / (full - empty)) : nil());
+    }
+    return objval(result);
+}
+
 static Val describe(VM *v, Val object) {
     Obj *map = newobj(v, O_MAP);
     if (isobj(object, O_DIST_SHARD)) {
@@ -720,16 +970,22 @@ void dist_trace(VM *v, Obj *object) {
 #endif
 
 Val dist_call(VM *v, int id, int argc, Val *a) {
-    static const int arities[] = {0, 2, 3, 4, 6, 3, 1, 1, 2, 2, 3, 3, 3};
+    static const int arities[] = {0, 2, 3, 4, 6, 3, 1, 1, 2, 2, 3, 3,
+                                  3, 3, 2, 1, 2, 1, 3, 3, 2, 3, 1};
     _Static_assert(sizeof arities / sizeof *arities == sizeof names / sizeof *names,
                    "dist arities");
     int op = id - DIST_BASE;
-    if (op < AVAILABLE || op > TENSOR || argc < arities[op] || argc > arities[op] + (op == PCG))
+    bool optional = op == PCG || op == CHECKPOINT || op == RESTART || op == SCALING ||
+                    op == EFFICIENCY || op == PLAN_SPMV || op == RUN_SPMV || op == PROFILE;
+    if (op < AVAILABLE || op > PROFILE || argc < arities[op] || argc > arities[op] + optional)
         vmerror_kind(v, "arity", "invalid dist argument count");
+    Val config = optional && argc > arities[op] ? a[argc - 1] : nil();
+    if (op == SCALING || op == EFFICIENCY)
+        return scaling(v, op, a, config);
 #ifdef ARDA_MPI
     if (op == AVAILABLE)
         return boolean(true);
-    if (op == INFO)
+    if (op == INFO || op == GET_PARTITION)
         return describe(v, a[0]);
     if (op == LOCAL) {
         if (!isobj(a[0], O_DIST_SHARD))
@@ -739,7 +995,7 @@ Val dist_call(VM *v, int id, int argc, Val *a) {
     MpiView comm = mpi_view(v, a[0]);
     switch (op) {
     case PARTITION: {
-        Partition p = divide(dimension(a[1]), comm.rank, comm.size);
+        Partition p = dist_partition(dimension(a[1]), comm.rank, comm.size);
         if (p.total < 0)
             vmerror_kind(v, "domain", "global row count must be nonnegative Int64");
         Obj *map = newobj(v, O_MAP);
@@ -760,8 +1016,33 @@ Val dist_call(VM *v, int id, int argc, Val *a) {
     case SPMV:
         return spmv(v, comm, get_matrix(a[1], comm), get_shard(a[2], comm));
     case PCG:
-        return solve(v, comm, get_matrix(a[1], comm), get_shard(a[2], comm),
-                     argc == 4 ? a[3] : nil());
+        return solve(v, comm, get_matrix(a[1], comm), get_shard(a[2], comm), config);
+    case CHECKPOINT: {
+        const Shard *s = get_shard(a[2], comm);
+        uint64_t bytes = dist_checkpoint(v, comm, id, a[1], config, s ? s->rows : (Partition){0},
+                                         s ? &s->local->as.tensor : NULL);
+        return integer((int64_t)bytes);
+    }
+    case RESTART: {
+        Partition rows;
+        Obj *tile = dist_restart(v, comm, id, a[1], config, &rows);
+        const TypedTensor *t = &tile->as.tensor;
+        return objval(shard(v, comm, rows, t->rank > 1 ? t->shape[1] : -1, tile));
+    }
+    case TOPOLOGY:
+        return topology(v, comm);
+    case COMMUNICATION: {
+        const Matrix *matrix = get_matrix(a[1], comm);
+        agree(v, comm, op, matrix ? matrix->id : 0, 0, 0, 0,
+              matrix ? MPI_ARDA_VALID : MPI_ARDA_ARGUMENT);
+        return communication(v, comm, matrix, traffic(v, comm, matrix));
+    }
+    case PLAN_SPMV:
+    case RUN_SPMV:
+        return planned_spmv(v, comm, op, get_matrix(a[1], comm),
+                            op == RUN_SPMV ? get_shard(a[2], comm) : NULL, config);
+    case PROFILE:
+        return profile(v, comm, config);
     default:
         break;
     }
