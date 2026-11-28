@@ -504,3 +504,49 @@ small analyzable subset. Path-sensitive analysis or dedicated contract
 syntax could extend that subset and would require more compiler state,
 semantics for custom predicates and cost limits for the analyzer.
 [Execution and analysis contracts](docs/PALANTIR_ACE.md)
+
+## 2026-11-28 — Versioned host ABI and bounded scientific data exchange
+
+Expose opaque C handles and typed read-only leases. This makes the runtime
+representation private and lets a host keep data alive through GC. Callers
+must release the leases before closing the VM. An always-copy API would be
+simpler to own and would pay input or output copy costs on every exchange.
+The Python adapter borrows compatible immutable external arrays and
+converts SciPy's signed indices. Adding an alternate CSR index layout could
+avoid index conversions in compatible cases and would require auditing
+every sparse algorithm that uses the existing layouts.
+
+Make foreign binding a host privilege with explicit, fixed scalar signatures.
+This gives an embedder a small reviewed capability surface and excludes
+arbitrary pointer or callback arguments. Supporting pointer and callback
+signatures would enable more native libraries and would need separate
+ownership, lifetime and reentry rules. Full recovery from process-level
+allocation failure would require changes to allocator and unwind contracts
+across the runtime. Use structured VM limits and errors at the current
+embedding boundary.
+
+Validate GGUF and SafeTensors catalogs in the portable runtime and copy
+only the selected scalar tensor. This keeps the runtime independent of an
+inference backend and lets it validate the byte ranges before materializing
+data. A mapped or GGML-backed reader could handle larger weights and
+quantized encodings. It would need a mapping lifetime and mutation
+contract or an explicitly optional backend and separate numerical tests.
+[Interoperability contracts](docs/EARENDIL_INTEROP.md)
+
+## 2026-11-28 — Explicit MPI ownership and versioned mathematical descriptions
+
+The standalone script owns an explicitly initialized MPI session.
+Each pending request roots its buffer and communicator. Nonblocking sends
+copy their input once, so user writes through aliases can continue while
+MPI owns the private copy. Borrowing the original buffer could save that
+copy and would require a write exclusion rule that covers every alias.
+Collective validation checks the shared shape, operation and local budget
+before transferring the result. Direct MPI calls would save the preflight
+communication and would leave mismatched calls to the provider's behavior.
+
+Render MathML from structured MathIR and authored native entries. Keep
+host-provided descriptions as versioned text and leave unknown provider
+internals unavailable. A TeX conversion library could cover more of the
+existing registry and would add a dependency and require separate checks
+for unsupported constructs and source associativity.
+[MPI and metadata contracts](docs/EARENDIL_INTEROP.md#0233-mpi-foundations)

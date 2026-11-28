@@ -1,0 +1,6 @@
+import mpi
+
+let world = mpi.init()
+let rank = mpi.rank(world)
+let sum = mpi.allreduce(world,rank+1,"sum")
+print(rank,mpi.size(world),sum)

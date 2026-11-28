@@ -3,11 +3,25 @@
 #include "compute_structured.h"
 #include "compute_plan.h"
 #include "mathdoc_report.h"
+#include "host_internal.h"
 
-enum { TEX, ALGORITHM, ASSUMPTIONS, COMPLEXITY, COST, DERIVATIVE_TEX, SENSITIVITY, EXPORT, PLAN };
+enum {
+    TEX,
+    ALGORITHM,
+    ASSUMPTIONS,
+    COMPLEXITY,
+    COST,
+    DERIVATIVE_TEX,
+    SENSITIVITY,
+    EXPORT,
+    PLAN,
+    MATHML,
+    DESCRIPTOR
+};
 static const char *const methods[] = {"getTex",         "getAlgorithm", "getAssumptions",
                                       "getComplexity",  "getCost",      "getDerivativeTex",
-                                      "getSensitivity", "export",       "getPlan"};
+                                      "getSensitivity", "export",       "getPlan",
+                                      "getMathML",      "getDescriptor"};
 _Static_assert(MATHDOC_BASE + SENSITIVITY == MATHDOC_SENSITIVITY_ID, "sensitivity method ID");
 
 typedef enum { NO_COST, DENSE_SOLVE, DENSE_MATMUL, DENSE_DOT, CSR_MATVEC } CostModel;
@@ -16,9 +30,12 @@ typedef struct {
     int family;
     const char *name;
     const char *tex[4];
-    const char *algorithm, *assumptions, *complexity, *backend;
+    const char *algorithm, *assumptions, *complexity, *backend, *mathml;
     CostModel model;
 } MathDescriptor;
+
+#define PRESENTATION(expression)                                                                   \
+    "<math xmlns=\"http://www.w3.org/1998/Math/MathML\">" expression "</math>"
 
 #ifdef ARDA_BLAS
 #define MATMUL_ALGORITHM                                                                           \
@@ -53,6 +70,7 @@ static const MathDescriptor registry[] = {
         .family = 0,
         .name = "cos",
         .tex = {"\\cos(x)", NULL, "x\\in\\mathbb{R}", NULL},
+        .mathml = PRESENTATION("<mrow><mi>cos</mi><mo>(</mo><mi>x</mi><mo>)</mo></mrow>"),
         .algorithm =
             "Calls the platform C libm cos. Its internal approximation is provider-dependent.",
         .assumptions = "A real scalar in radians. Special values follow the platform library.",
@@ -71,6 +89,7 @@ static const MathDescriptor registry[] = {
     {
         .family = SCI_BASE,
         .name = "solve",
+        .mathml = PRESENTATION("<mrow><mi>A</mi><mi>x</mi><mo>=</mo><mi>b</mi></mrow>"),
         .tex =
             {
                 "Ax=b",
@@ -91,6 +110,7 @@ static const MathDescriptor registry[] = {
     {
         .family = SCI_BASE,
         .name = "matmul",
+        .mathml = PRESENTATION("<mrow><mi>C</mi><mo>=</mo><mi>A</mi><mi>B</mi></mrow>"),
         .tex =
             {
                 "C=AB",
@@ -108,6 +128,7 @@ static const MathDescriptor registry[] = {
     {
         .family = SCI_BASE,
         .name = "dot",
+        .mathml = PRESENTATION("<mrow><msup><mi>x</mi><mi>T</mi></msup><mi>y</mi></mrow>"),
         .tex = {"x^Ty", "\\sum_{i=1}^{n}x_i y_i", "x,y\\in\\mathbb{R}^n", NULL},
         .algorithm = "Accumulates products in four independent long double sums and a scalar tail.",
         .assumptions = "Two Float64 vectors with the same length.",
@@ -325,7 +346,8 @@ static const MathDescriptor *descriptor_for(Val target) {
 }
 
 static int documented_target(Val target) {
-    return isobj(target, O_NATIVE) || isobj(target, O_FUNC) || isobj(target, O_BOUND);
+    return isobj(target, O_NATIVE) || isobj(target, O_FUNC) || isobj(target, O_BOUND) ||
+           isobj(target, O_HOST_FOREIGN);
 }
 
 static Val text_or_nil(VM *v, const char *text) {
@@ -415,12 +437,83 @@ static Val cost(VM *v, const MathDescriptor *descriptor, Val spec) {
     return objval(result);
 }
 
+static Val metadata_field(Obj *map, const char *key) {
+    Entry *entry = map ? tablefind(&map->as.map.tab, key) : NULL;
+    return entry ? entry->val : nil();
+}
+
+Val mathdoc_mathml(VM *v, Val target) {
+    if (!documented_target(target))
+        vmerror_kind(v, "type", "mathdoc expects a function or bound method");
+    const MathDescriptor *descriptor = descriptor_for(target);
+    if (descriptor)
+        return text_or_nil(v, descriptor->mathml);
+    if (isobj(target, O_FUNC)) {
+        const Proto *p = target.o->as.func.p;
+        if (mathir_has_loop(p) && !vm_uses_builtin(v, target.o->as.func.env, "range"))
+            return nil();
+        char out[MATHIR_TEX_LIMIT];
+        if (mathir_mathml(p, out, sizeof out))
+            return text_or_nil(v, out);
+    }
+    return nil();
+}
+
+static Val describe(VM *v, Val target) {
+    if (!documented_target(target))
+        vmerror_kind(v, "type", "mathdoc expects a function or bound method");
+    const MathDescriptor *d = descriptor_for(target);
+    bool foreign = isobj(target, O_HOST_FOREIGN);
+    Obj *supplied = foreign ? host_foreign_descriptor(target.o) : NULL;
+    const char *source = foreign                                                ? "host"
+                         : d                                                    ? "registry"
+                         : isobj(target, O_FUNC) && target.o->as.func.p->mathir ? "mathir"
+                                                                                : "unavailable";
+    const char *backend = foreign ? "libffi" : d ? d->backend : NULL;
+    const char *provider = NULL, *symbol = NULL;
+    if (d && !strcmp(d->name, "cos")) {
+        backend = provider = "libm";
+        symbol = "cos";
+    } else if (backend && !strcmp(backend, "cblas")) {
+        symbol = "cblas_dgemm";
+    }
+#ifdef ARDA_LAPACK
+    if (d && d->family == LINALG_BASE && !strcmp(d->name, "rsvd")) {
+        backend = "lapack";
+        symbol = "dgesvd";
+    }
+#endif
+    Obj *out = newobj(v, O_MAP);
+    Table *table = &out->as.map.tab;
+    tableset(v, out, table, "schema_version", integer(1));
+    tableset(v, out, table, "source", text_or_nil(v, source));
+    tableset(v, out, table, "backend", text_or_nil(v, backend));
+    tableset(v, out, table, "symbol", text_or_nil(v, symbol));
+    tableset(v, out, table, "provider",
+             foreign ? metadata_field(supplied, "provider") : text_or_nil(v, provider));
+    tableset(v, out, table, "provider_version", metadata_field(supplied, "provider_version"));
+    tableset(v, out, table, "reference", metadata_field(supplied, "reference"));
+    tableset(v, out, table, "kernel_internals", nil());
+    const char *const keys[] = {"algorithm", "assumptions", "complexity"};
+    for (int i = ALGORITHM; i <= COMPLEXITY; i++) {
+        const char *key = keys[i - ALGORITHM];
+        Val value = mathdoc_call(v, MATHDOC_BASE + i, 1, &target);
+        tableset(v, out, table, key, value);
+    }
+    return objval(out);
+}
+
 Val mathdoc_call(VM *v, int id, int argc, Val *args) {
     int method = id - MATHDOC_BASE;
     if (method < 0 || (size_t)method >= sizeof methods / sizeof *methods)
         vmerror(v, "unknown mathdoc query");
     if (method == EXPORT)
         return mathdoc_export(v, argc, args);
+    if (method == MATHML || method == DESCRIPTOR) {
+        if (argc != 1)
+            vmerror_kind(v, "arity", "MathML and descriptor queries require one callable");
+        return method == MATHML ? mathdoc_mathml(v, args[0]) : describe(v, args[0]);
+    }
     if (method == PLAN || method == COST) {
         if (argc < 1 || argc > 2)
             vmerror_kind(v, "arity",
@@ -447,6 +540,10 @@ Val mathdoc_call(VM *v, int id, int argc, Val *args) {
         vmerror(v, "invalid mathdoc.%s arity", methods[method]);
     if (!documented_target(args[0]))
         vmerror(v, "mathdoc expects a function or bound method");
+    if (isobj(args[0], O_HOST_FOREIGN) && method >= ALGORITHM && method <= COMPLEXITY) {
+        const char *const keys[] = {"algorithm", "assumptions", "complexity"};
+        return metadata_field(host_foreign_descriptor(args[0].o), keys[method - ALGORITHM]);
+    }
     if (method == DERIVATIVE_TEX) {
         const char *parameter = asstr(v, args[1]);
         if (!isobj(args[0], O_FUNC))
@@ -507,13 +604,14 @@ Val mathdoc_describe(VM *v, Val target, Val level) {
         Val value = mathdoc_call(v, MATHDOC_BASE + i, i == TEX ? 2 : 1, args);
         tableset(v, record, &record->as.map.tab, keys[i], value);
     }
+    tableset(v, record, &record->as.map.tab, "descriptor", describe(v, target));
     return objval(record);
 }
 
 Val mathdoc_attribute(VM *v, Val target, const char *name) {
     bool run = isobj(target, O_LAZY_RUN);
     if (documented_target(target) || run)
-        for (size_t i = 0; i <= PLAN; i++) {
+        for (size_t i = 0; i < sizeof methods / sizeof *methods; i++) {
             if (i == EXPORT || (run && i != ALGORITHM))
                 continue;
             if (strcmp(methods[i], name))

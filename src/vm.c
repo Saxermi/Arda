@@ -8,6 +8,7 @@
 #include "sim_source.h"
 #include "opt_source.h"
 #include "uncertainty_source.h"
+#include "host_internal.h"
 static _Noreturn void jump_error(VM *v) {
     offload_read_finish(v);
     if (v->sparse_active)
@@ -934,6 +935,10 @@ static void invoke(VM *v, int argc) {
     Val callee = v->stack[base];
     if (isobj(callee, O_NATIVE)) {
         call_native(v, callee.o, base, argc);
+    } else if (isobj(callee, O_HOST_FOREIGN)) {
+        Val result = host_foreign_call(v, callee.o, argc, v->stack + base + 1);
+        v->sp = base;
+        push(v, result);
     } else if (isobj(callee, O_FUNC))
         enter_fn(v, callee.o, base, argc, nil());
     else if (isobj(callee, O_BOUND)) {
@@ -1154,6 +1159,8 @@ static void return_frame(VM *v, Val x) {
         x = f.constructed;
     if (v->nf)
         push(v, x);
+    else if (v->embedded)
+        v->host_result = x;
 }
 
 static void fail_modules(VM *v, int keep) {
@@ -1611,11 +1618,13 @@ static void dispatch(VM *v) {
     }
 }
 
-int vm_run(VM *v, Proto *p) {
+static int run(VM *v, Proto *p, const Val *values, int count) {
     v->sp = v->nf = v->nh = 0;
+    v->host_result = nil();
+    v->path = p->path;
+    v->line = 1;
     v->instructions_left = v->instruction_limit;
     v->instructions_active = v->instruction_limit != 0;
-    enter(v, p, v->global, 0, NULL, nil());
     if (setjmp(v->trap)) {
         if (v->nh) {
             Handler h = v->handlers[--v->nh];
@@ -1631,11 +1640,20 @@ int vm_run(VM *v, Proto *p) {
             push(v, caught_error(v));
             v->thrown = nil();
         } else {
-            fprintf(stderr, "%s:%d: %s\n", v->path, v->line, v->error);
-            for (int i = v->nf - 1; i >= 0; i--) {
-                Frame *f = &v->frames[i];
-                int ip = f->ip ? f->ip - 1 : 0;
-                fprintf(stderr, "  at %s (%s:%d)\n", f->p->name, f->p->path, f->p->code[ip].line);
+            if (v->embedded) {
+                const char *code = v->error_code;
+                if (isobj(v->thrown, O_MAP))
+                    code = tablefind(&v->thrown.o->as.map.tab, "code")->val.o->as.str.s;
+                snprintf(v->host_error_code, sizeof v->host_error_code, "%s",
+                         code ? code : "runtime_error");
+            } else {
+                fprintf(stderr, "%s:%d: %s\n", v->path, v->line, v->error);
+                for (int i = v->nf - 1; i >= 0; i--) {
+                    Frame *f = &v->frames[i];
+                    int ip = f->ip ? f->ip - 1 : 0;
+                    fprintf(stderr, "  at %s (%s:%d)\n", f->p->name, f->p->path,
+                            f->p->code[ip].line);
+                }
             }
             v->thrown = nil();
             fail_modules(v, 0);
@@ -1644,6 +1662,13 @@ int vm_run(VM *v, Proto *p) {
             gcfull(v);
             return 1;
         }
+    } else {
+        enter(v, p, v->global, 0, NULL, nil());
+        if (count) {
+            reserve(v, count);
+            memcpy(v->stack, values, sizeof(Val) * (size_t)count);
+            v->sp = count;
+        }
     }
     v->path = v->frames[v->nf - 1].p->path;
     check_managed_bytes(v);
@@ -1651,4 +1676,15 @@ int vm_run(VM *v, Proto *p) {
     v->path = NULL;
     gcfull(v);
     return 0;
+}
+
+int vm_run(VM *v, Proto *p) {
+    return run(v, p, NULL, 0);
+}
+
+int vm_run_call(VM *v, const Val *values, int count) {
+    Instr code[] = {{OP_CALL, count - 1, 1, 0}, {OP_RETURN, 0, 1, 0}};
+    Proto proto = {.name = "<host-call>", .path = "<host-call>", .code = code, .count = 2};
+    proto.root = &proto;
+    return run(v, &proto, values, count);
 }

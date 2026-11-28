@@ -2,6 +2,8 @@
 #include "compute_structured.h"
 #include "autodiff.h"
 #include "activation_store.h"
+#include "host_internal.h"
+#include "mpi_runtime.h"
 #include <time.h>
 void account(VM *v, Obj *o, size_t old, size_t now) {
     if (!o)
@@ -218,6 +220,7 @@ static void trace(VM *v, Obj *o) {
     case O_RANGE:
     case O_OFFLOAD_PLAN:
     case O_COMPUTE_PLAN:
+    case O_MPI_COMM:
     case O_NATIVE:
     case O_RNG:
     case O_MOMENTS:
@@ -227,6 +230,12 @@ static void trace(VM *v, Obj *o) {
     case O_TENSOR_OUTPUT:
     case O_SPARSE:
     case O_SPARSE_BUILDER:
+        break;
+    case O_HOST_FOREIGN:
+        markobj(v, host_foreign_descriptor(o));
+        break;
+    case O_MPI_REQUEST:
+        mpi_trace(v, o);
         break;
     case O_FEM_MESH:
         markobj(v, o->as.fem.nodes);
@@ -335,6 +344,11 @@ static void roots(VM *v) {
     markobj(v, v->builtins);
     markobj(v, v->sensitivity_entry);
     markval(v, v->thrown);
+    markval(v, v->host_result);
+    for (HostRoot *root = v->host_roots; root; root = root->next)
+        markval(v, root->value);
+    if (v->mpi)
+        mpi_mark_roots(v);
     marktable(v, &v->modules);
     for (int i = 0; i < v->sp; i++)
         markval(v, v->stack[i]);

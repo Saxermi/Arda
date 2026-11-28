@@ -1,5 +1,7 @@
 #include "experiment.h"
 #include "lazy_graph.h"
+#include "model_internal.h"
+#include "mpi_runtime.h"
 #include "analysis.h"
 #include "autodiff.h"
 #include "simulation_checkpoint.h"
@@ -72,8 +74,11 @@ static const char *typename(Val v) {
                                   "lazy_node",
                                   "lazy_plan",
                                   "lazy_run",
-                                  "structured_plan"};
-        _Static_assert(sizeof n / sizeof *n == O_STRUCTURED_PLAN + 1, "object type names");
+                                  "structured_plan",
+                                  "foreign_function",
+                                  "mpi_communicator",
+                                  "mpi_request"};
+        _Static_assert(sizeof n / sizeof *n == O_MPI_REQUEST + 1, "object type names");
         return n[v.o->type];
     }
     }
@@ -224,6 +229,10 @@ int64_t range_element(const Obj *range, uint64_t index) {
 }
 
 Val native_call(VM *v, int id, int argc, Val *a) {
+    if (id >= MPI_BASE)
+        return mpi_call(v, id, argc, a);
+    if (id >= MODEL_BASE)
+        return model_call(v, id, argc, a);
     if (id >= CONTRACT_BASE)
         return contract_call(v, id, argc, a);
     if (id >= LAZY_BASE)
@@ -640,6 +649,10 @@ Obj *named_native_module(VM *v, const char *name, const char *const *names, size
 }
 
 Obj *native_module(VM *v, const char *name) {
+    if (!strcmp(name, "mpi"))
+        return mpi_module(v);
+    if (!strcmp(name, "model"))
+        return model_module(v);
     if (!strcmp(name, "contract"))
         return contract_module(v);
     if (!strcmp(name, "lazy"))

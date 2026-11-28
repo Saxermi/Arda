@@ -1,4 +1,5 @@
 CC ?= cc
+AR ?= ar
 PYTHON ?= python3
 BLAS ?= 0
 LAPACK ?= 0
@@ -7,6 +8,10 @@ LTO ?= 0
 VECMATH ?= 0
 OPENMP ?= 0
 HWLOC ?= 0
+FFI ?= 0
+MPI ?= 0
+MPICC ?= mpicc
+MPIEXEC ?= mpirun
 override CPPFLAGS += -D_XOPEN_SOURCE=700
 CFLAGS ?= -std=c11 -O2 -g -Wall -Wextra -Wpedantic
 override CFLAGS += -pthread
@@ -31,6 +36,14 @@ ifeq ($(VECMATH),1)
 override CPPFLAGS += -DARDA_VECMATH
 override LDLIBS += -lmvec
 endif
+ifeq ($(FFI),1)
+override CPPFLAGS += -DARDA_FFI $(FFI_CPPFLAGS)
+override LDLIBS += -lffi
+endif
+ifeq ($(MPI),1)
+override CC = $(MPICC)
+override CPPFLAGS += -DARDA_MPI
+endif
 ifeq ($(LTO),1)
 override CFLAGS += -flto
 override LDFLAGS += -flto
@@ -40,16 +53,21 @@ override CFLAGS += -O1 -fsanitize=address,undefined -fno-omit-frame-pointer -fno
 override LDFLAGS += -fsanitize=address,undefined -no-pie
 endif
 
-BUILD := build/blas$(BLAS)-lapack$(LAPACK)-sanitize$(SANITIZE)$(if $(filter 1,$(LTO)),-lto)$(if $(filter 1,$(VECMATH)),-vecmath)$(if $(filter 1,$(OPENMP)),-openmp)$(if $(filter 1,$(HWLOC)),-hwloc)
+BUILD := build/blas$(BLAS)-lapack$(LAPACK)-sanitize$(SANITIZE)$(if $(filter 1,$(LTO)),-lto)$(if $(filter 1,$(VECMATH)),-vecmath)$(if $(filter 1,$(OPENMP)),-openmp)$(if $(filter 1,$(HWLOC)),-hwloc)$(if $(filter 1,$(FFI)),-ffi)$(if $(filter 1,$(MPI)),-mpi)
+override CFLAGS += -fPIC
 SRC := $(wildcard src/*.c)
 OBJ := $(patsubst src/%.c,$(BUILD)/%.o,$(SRC))
+LIBOBJ := $(filter-out $(BUILD)/main.o,$(OBJ))
 BIN := $(BUILD)/arda
 STAMP := $(BUILD)/flags.txt
 GENERATED := src/compute_source.h src/ode_source.h src/opt_source.h src/numerics_source.h src/uncertainty_source.h src/sim_source.h
-.PHONY: all arda test test-reference sanitize clean FORCE check-generated format format-check
-all: arda
+FORMAT_FILES := $(filter-out $(GENERATED),$(wildcard src/*.c src/*.h)) include/arda.h tests/host_embed.c
+.PHONY: all arda libarda.a libarda.so test test-reference test-host test-python test-mpi sanitize clean FORCE check-generated format format-check
+all: arda libarda.a libarda.so
 arda: $(BIN)
 	ln -sfn $(BIN) $@
+libarda.a libarda.so: %: $(BUILD)/%
+	ln -sfn $(BUILD)/$@ $@
 
 # Track compiler/flag changes even when the source files did not change.
 $(STAMP): FORCE
@@ -62,6 +80,10 @@ $(BUILD)/%.o: src/%.c $(STAMP)
 $(BUILD)/vm.o: $(GENERATED)
 $(BIN): $(OBJ) $(STAMP)
 	$(CC) $(OBJ) $(LDFLAGS) $(LDLIBS) -o $@
+$(BUILD)/libarda.a: $(LIBOBJ) $(STAMP)
+	$(AR) rcs $@ $(LIBOBJ)
+$(BUILD)/libarda.so: $(LIBOBJ) $(STAMP) include/libarda.map
+	$(CC) -shared $(LIBOBJ) $(filter-out -no-pie,$(LDFLAGS)) $(LDLIBS) -Wl,--version-script=include/libarda.map,-soname,libarda.so -o $@
 -include $(OBJ:.o=.d)
 
 src/compute_source.h: lib/compute.arda tools/embed_compute.py tools/embed_module.py
@@ -89,11 +111,29 @@ test: arda
 # Optional dependencies: numpy and scipy, installed in the development environment.
 test-reference: arda
 	ARDA_BIN="$(abspath $(BIN))" $(PYTHON) -m unittest discover -s tests -p 'reference_*.py' -v
+
+$(BUILD)/test-host-static: tests/host_embed.c include/arda.h $(BUILD)/libarda.a
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude $< $(BUILD)/libarda.a $(LDFLAGS) $(LDLIBS) -o $@
+$(BUILD)/test-host-shared: tests/host_embed.c include/arda.h $(BUILD)/libarda.so
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude $< -L$(BUILD) -larda -Wl,-rpath,'$$ORIGIN' $(LDFLAGS) $(LDLIBS) -o $@
+test-host: $(BUILD)/test-host-static $(BUILD)/test-host-shared
+	$(BUILD)/test-host-static
+	$(BUILD)/test-host-shared
+test-python: $(BUILD)/libarda.so
+	ARDA_LIBRARY="$(abspath $(BUILD)/libarda.so)" PYTHONPATH="$(abspath python)" $(PYTHON) -m unittest discover -s tests -p 'interop_*.py' -v
+ifeq ($(MPI),1)
+test-mpi: $(BIN)
+	ARDA_BIN="$(abspath $(BIN))" MPIEXEC="$(MPIEXEC)" MPIEXEC_FLAGS="$(MPIEXEC_FLAGS)" $(PYTHON) -m unittest discover -s tests -p 'mpi_*.py' -v
+else
+test-mpi:
+	@echo "test-mpi requires MPI=1" >&2
+	@exit 1
+endif
 sanitize:
 	ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 $(MAKE) SANITIZE=1 test
 format:
-	clang-format -i $(filter-out $(GENERATED),$(wildcard src/*.c src/*.h))
+	clang-format -i $(FORMAT_FILES)
 format-check:
-	clang-format --dry-run --Werror $(filter-out $(GENERATED),$(wildcard src/*.c src/*.h))
+	clang-format --dry-run --Werror $(FORMAT_FILES)
 clean:
-	rm -rf build arda
+	rm -rf build arda libarda.a libarda.so

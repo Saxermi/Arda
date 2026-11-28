@@ -21,6 +21,7 @@ This directory records the mathematics behind Arda's scientific features and com
 | [Aulë numerical solvers](implemented/aule-solvers.md) | [Advanced sparse solver extensions](planned/sparse-solvers.md) |
 | [Fourier transforms, tensors and numerical kernels](implemented/transforms-and-kernels.md) | [Memory, I/O, ACE, CPU, GPU and distributed execution](planned/computing-systems.md) |
 | [Tiled kernels, fusion, ACE plans and CPU controls](implemented/cpu-compute.md) | [Automatic scheduling and accelerators](planned/computing-systems.md) |
+| [Host ABI and scientific tensor interchange](../docs/EARENDIL_INTEROP.md) | |
 | | [Scientific ML, quantization and memory-efficient training](planned/machine-learning.md) |
 
 ## Read and update an entry

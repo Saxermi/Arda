@@ -1,4 +1,6 @@
 /arda
+/libarda.a
+/libarda.so
 __pycache__/
 *.pyc
 

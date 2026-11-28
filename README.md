@@ -12,7 +12,15 @@ Its long-term goal is to combine scientifically validated numerical algorithms w
 
 *Development codename: Mithril*
 
-**Development version** — Arda 0.22.4 — Adaptive Execution and Mathematical Introspection
+**Development version** — Arda 0.23.4 — Scientific Interoperability and MPI Foundations
+
+Embed Arda through its public C ABI or the Python adapter. Exchange dense
+NumPy arrays and SciPy CSR matrices, and inspect or load supported GGUF and
+SafeTensors files. [Interoperability and ownership](docs/EARENDIL_INTEROP.md)
+
+Use the optional `MPI=1` build for explicit communication between ranks.
+AMDE can write MathML and record versioned provenance for supported native
+and host-registered functions. [MPI and metadata](docs/EARENDIL_INTEROP.md#0233-mpi-foundations)
 
 Arda supports tuples, sets, lazy generators, named arguments, annotations,
 formatted strings and context managers. The VM exposes opt-in resource limits

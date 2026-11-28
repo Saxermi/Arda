@@ -21,6 +21,17 @@ Arda does not vendor hwloc source. Preserve the upstream BSD 3-Clause notices wh
 the library. The prefetch worker uses the platform POSIX threading implementation.
 [hwloc license](https://www.open-mpi.org/projects/hwloc/license.php)
 
+The optional `FFI=1` build links the installed libffi library for
+host-registered scalar calls. Arda ships its own adapter and uses the
+public libffi interface. Preserve libffi's upstream notice when
+redistributing the library. [libffi 3.4.8 license](https://github.com/libffi/libffi/blob/v3.4.8/LICENSE)
+
+The optional `MPI=1` build compiles and links through the installed MPI
+provider's compiler wrapper. Open MPI 5.0.7 was used in the cloud tests.
+Arda uses the MPI C interface and ships no provider code. Preserve the
+applicable Open MPI and dependency notices if redistributing the provider.
+[Open MPI 5.0.7 license](https://github.com/open-mpi/ompi/blob/v5.0.7/LICENSE)
+
 ## Local development and comparison tools
 
 | Component | Use | License source |
@@ -35,6 +46,11 @@ the library. The prefetch worker uses the platform POSIX threading implementatio
 Arda implements Matrix Market exchange against the NIST format description. The bibliography records scientific attribution and contains bibliographic metadata and links. Papers, reference implementations, standard text, model weights and input datasets have their own terms. For any future reuse, record the source revision, license, changes and notice requirements here. [Matrix Market](https://math.nist.gov/MatrixMarket/formats.html) · [Bibliography](research/REFERENCES.bib)
 
 Literary inspiration is described in the README. Use original logos, artwork and documentation. Permission to use Arda under MIT applies to Arda's licensed material. [Project attribution](README.md#license-and-attribution)
+
+Arda implements GGUF v3 and SafeTensors scalar tensor readers from the
+format specifications. The optional local reference tests use the upstream
+Python writers to create synthetic fixtures. The runtime has no dependency
+on either writer. [GGUF specification](https://github.com/ggml-org/ggml/blob/master/docs/gguf.md) · [SafeTensors format](https://github.com/safetensors/safetensors#format)
 
 ## Preliminary patent research
 
