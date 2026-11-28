@@ -405,6 +405,30 @@ Val compute_plan(VM *v, Val a, Val b, Val options) {
     return objval(obj);
 }
 
+Val compute_plan_ir(VM *v, Val a, Val b, Val block, size_t limit, bool optimize) {
+    MatmulProblem p = compute_matmul_problem(v, a, b);
+    Obj *options = newobj(v, O_MAP);
+    field(v, options, "kernel", objval(string(v, "tiled")));
+    if (block.t != V_NIL)
+        field(v, options, "block", block);
+    Plan plan = make_plan(v, &p, objval(options), 1);
+    size_t available = tensor_memory_available(v);
+    if (plan.output > available)
+        vmerror_kind(v, "memory_budget", "IR contraction output exceeds the tensor budget");
+    if (limit > available - plan.output)
+        limit = available - plan.output;
+    if (!optimize || limit < sizeof(double))
+        plan.workspace = 0;
+    else
+        while (plan.workspace > limit) {
+            plan.block /= 2;
+            plan.workspace = compute_tiled_workspace(&p, plan.block);
+        }
+    Obj *result = newobj_extra(v, O_COMPUTE_PLAN, sizeof plan);
+    *(Plan *)(result + 1) = plan;
+    return objval(result);
+}
+
 static Val estimate(const Plan *p, bool include_overhead) {
     const Calibration *r = &p->rates;
     if ((p->flops && !r->flops) || (p->logical_bytes && !r->ram) || (p->file_bytes && !r->disk))
@@ -451,6 +475,11 @@ Val compute_execute(VM *v, Val value, Val a, Val b) {
         tensor_workspace_release(v, (unsigned char *)workspace);
     compute_state(v)->last = run;
     return objval(out);
+}
+
+void compute_execution_details(const VM *v, int *threads, size_t *workspace) {
+    *threads = v->compute_state->last.threads;
+    *workspace = v->compute_state->last.workspace;
 }
 
 Val compute_last_run(VM *v) {

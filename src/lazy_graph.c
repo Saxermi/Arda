@@ -1,5 +1,11 @@
 #include "lazy_graph.h"
 #include "tensor_file.h"
+#include "cpu_kernels.h"
+
+#if defined(_OPENMP) && !defined(ARDA_BLAS)
+#include <fenv.h>
+#include <omp.h>
+#endif
 
 #include <sys/stat.h>
 #include <time.h>
@@ -12,10 +18,23 @@
 #endif
 
 enum { GRAPH_NODES = 128, GRAPH_DEPTH = 64, DEFAULT_BLOCK = 8192, MAX_BLOCK = 1048576 };
-typedef enum { INPUT, FILE_INPUT, ADD, SUB, MUL, DIV, NEG, SIN, EXP, SUM } Operation;
+typedef enum {
+    INPUT,
+    FILE_INPUT,
+    ADD,
+    SUB,
+    MUL,
+    DIV,
+    NEG,
+    SIN,
+    EXP,
+    SUM,
+    CONSTANT,
+    NEG_TENSOR
+} Operation;
 typedef enum { FUSED, TILED, FULL, CANDIDATES } Kernel;
-typedef enum { GENERAL, MUL_ADD, SINE_DECAY } Recipe;
-typedef enum { DONE, CHANGED, READ_ERROR, CANCELLED } Status;
+typedef enum { GENERAL, MUL_ADD, SINE_DECAY, MUL_ADD_RIGHT } Recipe;
+typedef enum { DONE, CHANGED, READ_ERROR, CANCELLED, ROUNDING_ERROR } Status;
 
 typedef struct GraphNode {
     Operation op;
@@ -32,6 +51,10 @@ typedef struct GraphNode {
             TensorFile file;
             struct timespec modified;
         } disk;
+        struct {
+            TypedTensor layout;
+            double value;
+        } constant;
     } input;
 } GraphNode;
 
@@ -50,6 +73,8 @@ typedef struct {
     double flops, specials, ram, disk, overhead;
     size_t block;
     int kernel;
+    size_t cap;
+    bool fusion, right_fusion;
 } Options;
 
 typedef struct {
@@ -113,7 +138,7 @@ static Obj *new_node(VM *v, Operation op) {
     return object;
 }
 
-static Val input(VM *v, Val value) {
+Val graph_input(VM *v, Val value) {
     TypedTensor t = typed_tensor(v, value);
     if (t.dtype != DT_F64)
         vmerror_kind(v, "dtype", "lazy graph inputs require Float64");
@@ -175,6 +200,34 @@ static Val operation(VM *v, Operation op, Val left, Val right) {
     return objval(object);
 }
 
+Val graph_literal(VM *v, Val shape_input, double value) {
+    TypedTensor shape = typed_tensor(v, shape_input);
+    Obj *object = new_node(v, CONSTANT);
+    GraphNode *n = node(object);
+    shape.buffer = NULL;
+    n->input.constant.layout = shape;
+    n->input.constant.value = value;
+    n->shape = &n->input.constant.layout;
+    return objval(object);
+}
+
+Val graph_arithmetic(VM *v, Op op, Val lhs, Val rhs, bool tensor_value) {
+    switch (op) {
+    case OP_ADD:
+        return operation(v, ADD, lhs, rhs);
+    case OP_SUB:
+        return operation(v, SUB, lhs, rhs);
+    case OP_MUL:
+        return operation(v, MUL, lhs, rhs);
+    case OP_DIV:
+        return operation(v, DIV, lhs, rhs);
+    case OP_NEG:
+        return operation(v, tensor_value ? NEG_TENSOR : NEG, lhs, rhs);
+    default:
+        vmerror_kind(v, "ir_graph", "unsupported IR arithmetic operation");
+    }
+}
+
 static int sort_node(VM *v, Graph *g, Obj *object) {
     if (!object)
         return -1;
@@ -195,14 +248,14 @@ static int sort_node(VM *v, Graph *g, Obj *object) {
 }
 
 static bool leaf(Operation op) {
-    return op == INPUT || op == FILE_INPUT;
+    return op == INPUT || op == FILE_INPUT || op == CONSTANT;
 }
 
 static bool packed(const GraphNode *n) {
     return n->op == INPUT && typed_contiguous(&n->input.memory.tensor);
 }
 
-static void find_recipe(Graph *g) {
+static void find_recipe(Graph *g, bool right_fusion) {
     const Step *root = &g->steps[g->count - 1];
     if (node(root->object)->op == ADD) {
         const Step *product = &g->steps[root->a];
@@ -213,6 +266,16 @@ static void find_recipe(Graph *g) {
             g->operands[0] = product->a;
             g->operands[1] = product->b;
             g->operands[2] = root->b;
+        } else if (right_fusion) {
+            product = &g->steps[root->b];
+            if (node(product->object)->op == MUL && leaf(node(g->steps[root->a].object)->op) &&
+                leaf(node(g->steps[product->a].object)->op) &&
+                leaf(node(g->steps[product->b].object)->op)) {
+                g->recipe = MUL_ADD_RIGHT;
+                g->operands[0] = product->a;
+                g->operands[1] = product->b;
+                g->operands[2] = root->a;
+            }
         }
     } else if (g->reduction) {
         const Step *product = &g->steps[root->a];
@@ -230,7 +293,7 @@ static void find_recipe(Graph *g) {
     }
 }
 
-static void analyze(VM *v, Val root, Graph *g) {
+static void analyze(VM *v, Val root, Graph *g, Options options) {
     GraphNode *n = as_node(v, root);
     g->root = root.o;
     g->shape = *n->shape;
@@ -241,7 +304,8 @@ static void analyze(VM *v, Val root, Graph *g) {
                      "graph output exceeds the heap tensor limit; reduce before materializing");
     g->output = g->reduction ? 0 : g->shape.n * sizeof(double);
     sort_node(v, g, root.o);
-    find_recipe(g);
+    if (options.fusion)
+        find_recipe(g, options.right_fusion);
     int free_list[GRAPH_NODES], available = 0;
     for (int i = 0; i < g->count; i++) {
         Step *s = &g->steps[i];
@@ -304,7 +368,7 @@ static void calibration(VM *v, Val value, Options *o) {
 }
 
 static Options options(VM *v, Val value) {
-    Options o = {.block = DEFAULT_BLOCK, .kernel = -1};
+    Options o = {.block = DEFAULT_BLOCK, .kernel = -1, .cap = SIZE_MAX, .fusion = true};
     if (value.t == V_NIL)
         return o;
     if (!isobj(value, O_MAP))
@@ -347,12 +411,14 @@ static double logical_ram(const Graph *g, bool fused) {
         const Step *s = &g->steps[i];
         const GraphNode *n = node(s->object);
         if (leaf(n->op))
-            streams += n->op == FILE_INPUT ? 1 : !packed(n) || i == g->count - 1 ? 2 : 0;
+            streams += n->op == FILE_INPUT || n->op == CONSTANT ? 1
+                       : !packed(n) || i == g->count - 1        ? 2
+                                                                : 0;
         else if (!fused)
             streams += (s->a >= 0) + (s->b >= 0) + (n->op != SUM);
     }
     if (fused)
-        streams += g->recipe == MUL_ADD ? 4 : 1;
+        streams += g->recipe == SINE_DECAY ? 1 : 4;
     return streams * (double)g->shape.n * sizeof(double);
 }
 
@@ -364,11 +430,12 @@ static Candidate candidate(const Graph *g, const Options *o, Kernel k, size_t av
     size_t step = (size_t)(k == FUSED ? g->fused_slots : g->slots) * sizeof(double);
     c.block = k == FULL ? n : min_size(n, o->block);
     if (k != FULL && n && step && available >= g->output) {
-        size_t affordable = (available - g->output) / step;
+        size_t affordable = min_size(available - g->output, o->cap) / step;
         c.block = min_size(c.block, affordable ? affordable : 1);
     }
     c.workspace = step && c.block > SIZE_MAX / step ? SIZE_MAX : step * c.block;
-    c.fits = g->output <= available && c.workspace <= available - g->output;
+    c.fits =
+        g->output <= available && c.workspace <= available - g->output && c.workspace <= o->cap;
     c.ram = logical_ram(g, k == FUSED);
     if ((!g->flops || o->flops) && (!g->specials || o->specials) && (!c.ram || o->ram) &&
         (!g->file_bytes || o->disk)) {
@@ -412,15 +479,25 @@ static void choose(VM *v, Graph *g, Options o) {
     g->selected = (Kernel)best;
 }
 
-Val graph_plan(VM *v, Val root, Val config) {
-    Options o = options(v, config);
+static Val make_graph_plan(VM *v, Val root, Options o) {
     Graph g = {0};
-    analyze(v, root, &g);
+    analyze(v, root, &g, o);
     choose(v, &g, o);
     Obj *object = newobj_extra(v, O_LAZY_PLAN, sizeof g);
     *(Graph *)(object + 1) = g;
     barrier(v, object, root);
     return objval(object);
+}
+
+Val graph_plan(VM *v, Val root, Val config) {
+    return make_graph_plan(v, root, options(v, config));
+}
+
+Val graph_plan_ir(VM *v, Val root, Val config, size_t workspace_limit, bool optimize) {
+    Options o = options(v, config);
+    o.cap = workspace_limit;
+    o.fusion = o.right_fusion = optimize;
+    return make_graph_plan(v, root, o);
 }
 
 static const char *kernel_name(Kernel k) {
@@ -433,8 +510,8 @@ static const char *storage_name(const Graph *g) {
 
 static const char *algorithm(const Graph *g) {
     if (g->selected == FUSED)
-        return g->recipe == MUL_ADD ? "Fused multiply and add without FMA"
-                                    : "Fused sine decay with ordered reduction";
+        return g->recipe == SINE_DECAY ? "Fused sine decay with ordered reduction"
+                                       : "Fused multiply and add without FMA";
     return g->selected == FULL ? "Whole-array topological schedule"
                                : "Tiled topological schedule with reusable buffers";
 }
@@ -497,6 +574,11 @@ static bool unchanged(const Graph *g) {
 static bool read_input(const GraphNode *n, size_t start, size_t count, double *output) {
     if (n->op == FILE_INPUT)
         return tensor_file_read(&n->input.disk.file, start, count, output);
+    if (n->op == CONSTANT) {
+        for (size_t i = 0; i < count; i++)
+            output[i] = n->input.constant.value;
+        return true;
+    }
     const TypedTensor *t = &n->input.memory.tensor;
     if (packed(n)) {
         memcpy(output, typed_element(t, (ptrdiff_t)(t->offset + start)), count * sizeof(double));
@@ -524,6 +606,7 @@ static void pointwise(Operation op, size_t count, double *out, const double *a, 
         APPLY(MUL, a[j] * b[j]);
         APPLY(DIV, a[j] / b[j]);
         APPLY(NEG, -a[j]);
+        APPLY(NEG_TENSOR, a[j] * -1.0);
         APPLY(SIN, sin(a[j]));
         APPLY(EXP, exp(a[j]));
     default:
@@ -575,10 +658,14 @@ static bool fused_block(const Graph *g, size_t start, size_t count, size_t strid
         }
     }
     const double *a = values[g->operands[0]];
-    if (g->recipe == MUL_ADD) {
+    if (g->recipe == MUL_ADD || g->recipe == MUL_ADD_RIGHT) {
         const double *b = values[g->operands[1]], *c = values[g->operands[2]];
-        for (size_t j = 0; j < count; j++)
-            out[j] = a[j] * b[j] + c[j];
+        if (g->recipe == MUL_ADD)
+            for (size_t j = 0; j < count; j++)
+                out[j] = a[j] * b[j] + c[j];
+        else
+            for (size_t j = 0; j < count; j++)
+                out[j] = c[j] + a[j] * b[j];
     } else {
         for (size_t j = 0; j < count; j++) {
             double product = sin(a[j]) * exp(-a[j]);
@@ -620,7 +707,45 @@ Val graph_make_run(VM *v, Obj *report, const char *name) {
     return objval(run);
 }
 
-Val graph_execute(VM *v, Val plan, int trace_limit) {
+static bool evaluate_block(const Graph *g, Candidate c, size_t start, unsigned char *work,
+                           double *data, long double *sum) {
+    size_t count = min_size(c.block, g->shape.n - start);
+    double *out = data ? data + start : NULL;
+    return g->selected == FUSED
+               ? fused_block(g, start, count, c.block, (double *)work, out, sum)
+               : scheduled_block(g, start, count, c.block, (double *)work, out, sum);
+}
+
+#if defined(_OPENMP) && !defined(ARDA_BLAS)
+static Status parallel_blocks(const Graph *g, Candidate c, int team, int *actual,
+                              unsigned char *work, double *data) {
+    int status = DONE;
+    size_t count = blocks(g->shape.n, c.block);
+#pragma omp parallel num_threads(team) default(none) shared(g, c, actual, work, data, count)       \
+    reduction(max : status)
+    {
+        int rank = omp_get_thread_num();
+        if (!rank)
+            *actual = omp_get_num_threads();
+        unsigned char *scratch = work ? work + (size_t)rank * c.workspace : NULL;
+        int previous = fegetround();
+        bool ready = previous != -1 && (previous == FE_TONEAREST || !fesetround(FE_TONEAREST));
+        if (!ready)
+            status = ROUNDING_ERROR;
+        long double unused_sum = 0;
+#pragma omp for schedule(static)
+        for (size_t i = 0; i < count; i++)
+            if (ready && !evaluate_block(g, c, i * c.block, scratch, data, &unused_sum))
+                status = READ_ERROR;
+        if (previous != -1 && previous != FE_TONEAREST)
+            fesetround(previous);
+    }
+    return (Status)status;
+}
+#endif
+
+static Val execute_graph(VM *v, Val plan, int trace_limit, int requested, size_t cap, int *team,
+                         size_t *workspace) {
     const Graph *g = as_plan(v, plan);
     if (g->file || g->mapped)
         vm_require_file_access(v);
@@ -630,9 +755,29 @@ Val graph_execute(VM *v, Val plan, int trace_limit) {
     size_t available = tensor_memory_available(v);
     if (g->output > available || c.workspace > available - g->output)
         vmerror_kind(v, "memory_budget", "graph plan exceeds the current tensor memory budget");
+    *team = 1;
+    int workers = 1;
+#if defined(_OPENMP) && !defined(ARDA_BLAS)
+    if (requested > 1 && !g->reduction && !g->file && !g->mapped && !v->interrupted) {
+        size_t partitions = blocks(g->shape.n, c.block);
+        workers = cpu_team_size(cpu_thread_cap(v, requested), (int)min_size(partitions, 256));
+        if (c.workspace) {
+            size_t capacity = min_size(cap, available - g->output) / c.workspace;
+            workers = (int)min_size((size_t)workers, capacity);
+        }
+    }
+#else
+    (void)requested;
+    (void)cap;
+#endif
     Obj *out = g->reduction ? NULL : typed_new(v, DT_F64, g->shape.rank, g->shape.shape);
     double *data = out ? (double *)typed_element(&out->as.tensor, 0) : NULL;
-    unsigned char *work = c.workspace ? tensor_workspace_acquire(v, c.workspace) : NULL;
+    unsigned char *work =
+        c.workspace ? tensor_workspace_acquire(v, c.workspace * (size_t)workers) : NULL;
+    if (c.workspace && !work && workers > 1) {
+        workers = 1;
+        work = tensor_workspace_acquire(v, c.workspace);
+    }
     if (c.workspace && !work) {
         if (out)
             tensor_buffer_discard(v, out->as.tensor.buffer);
@@ -641,22 +786,21 @@ Val graph_execute(VM *v, Val plan, int trace_limit) {
     double start_time = trace_limit >= 0 ? seconds() : NAN;
     long double sum = 0;
     Status status = DONE;
-    for (size_t start = 0; start < g->shape.n;) {
-        if (v->interrupted && *v->interrupted) {
-            status = CANCELLED;
-            break;
+#if defined(_OPENMP) && !defined(ARDA_BLAS)
+    if (workers > 1) {
+        status = parallel_blocks(g, c, workers, team, work, data);
+    } else
+#endif
+        for (size_t start = 0; start < g->shape.n; start += c.block) {
+            if (v->interrupted && *v->interrupted) {
+                status = CANCELLED;
+                break;
+            }
+            if (!evaluate_block(g, c, start, work, data, &sum)) {
+                status = READ_ERROR;
+                break;
+            }
         }
-        size_t count = min_size(c.block, g->shape.n - start);
-        bool ok = g->selected == FUSED ? fused_block(g, start, count, c.block, (double *)work,
-                                                     out ? data + start : NULL, &sum)
-                                       : scheduled_block(g, start, count, c.block, (double *)work,
-                                                         out ? data + start : NULL, &sum);
-        if (!ok) {
-            status = READ_ERROR;
-            break;
-        }
-        start += count;
-    }
     double elapsed = trace_limit >= 0 ? seconds() - start_time : NAN;
     if (status == DONE && v->interrupted && *v->interrupted)
         status = CANCELLED;
@@ -667,13 +811,25 @@ Val graph_execute(VM *v, Val plan, int trace_limit) {
     if (status != DONE) {
         if (out)
             tensor_buffer_discard(v, out->as.tensor.buffer);
-        const char *code = status == CANCELLED ? "interrupt"
-                           : status == CHANGED ? "mutation"
-                                               : "io";
+        const char *code = status == CANCELLED        ? "interrupt"
+                           : status == CHANGED        ? "mutation"
+                           : status == ROUNDING_ERROR ? "ir_rounding"
+                                                      : "io";
         vmerror_kind(v, code, "lazy execution did not complete");
     }
+    *workspace = (size_t)workers * c.workspace;
     Val value = out ? objval(out) : number((double)sum);
     return trace_limit < 0 ? value : run_result(v, value, g, c, elapsed, trace_limit);
+}
+
+Val graph_execute(VM *v, Val plan, int trace_limit) {
+    int team;
+    size_t workspace;
+    return execute_graph(v, plan, trace_limit, 1, SIZE_MAX, &team, &workspace);
+}
+
+Val graph_execute_ir(VM *v, Val plan, int requested, size_t cap, int *team, size_t *workspace) {
+    return execute_graph(v, plan, -1, requested, cap, team, workspace);
 }
 
 Val graph_run_info(VM *v, Val value) {
@@ -718,7 +874,7 @@ Val lazy_call(VM *v, int id, int argc, Val *args) {
     if (op < INPUT || op > SUM || argc != (op >= ADD && op <= DIV ? 2 : 1))
         vmerror_kind(v, "arity", "invalid lazy operation or argument count");
     if (op == INPUT)
-        return input(v, args[0]);
+        return graph_input(v, args[0]);
     if (op == FILE_INPUT)
         return file_input(v, args[0]);
     return operation(v, (Operation)op, args[0], argc == 2 ? args[1] : nil());

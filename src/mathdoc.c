@@ -4,6 +4,7 @@
 #include "compute_plan.h"
 #include "mathdoc_report.h"
 #include "host_internal.h"
+#include "native_mathml.h"
 
 enum {
     TEX,
@@ -446,8 +447,15 @@ Val mathdoc_mathml(VM *v, Val target) {
     if (!documented_target(target))
         vmerror_kind(v, "type", "mathdoc expects a function or bound method");
     const MathDescriptor *descriptor = descriptor_for(target);
-    if (descriptor)
-        return text_or_nil(v, descriptor->mathml);
+    if (descriptor) {
+        if (descriptor->mathml)
+            return text_or_nil(v, descriptor->mathml);
+        const char *tex = descriptor->tex[0];
+        for (size_t i = 0; tex && i < sizeof native_mathml / sizeof *native_mathml; i++)
+            if (!strcmp(tex, native_mathml[i].tex))
+                return text_or_nil(v, native_mathml[i].mathml);
+        return nil();
+    }
     if (isobj(target, O_FUNC)) {
         const Proto *p = target.o->as.func.p;
         if (mathir_has_loop(p) && !vm_uses_builtin(v, target.o->as.func.env, "range"))

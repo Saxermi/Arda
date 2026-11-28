@@ -86,7 +86,7 @@ static void tiled_rows(const MatmulProblem *p, double *out, int block, double *p
                 int k = span(inner, depth, block);
                 const double *right =
                     b + (ptrdiff_t)inner * p->b.stride[0] + (ptrdiff_t)col * p->b.stride[1];
-                ptrdiff_t right_stride = p->b.stride[0];
+                ptrdiff_t right_stride = p->b.stride[0], column_stride = p->b.stride[1];
                 if (packed) {
                     for (int q = 0; q < k; q++)
                         for (int j = 0; j < n; j++)
@@ -94,6 +94,7 @@ static void tiled_rows(const MatmulProblem *p, double *out, int block, double *p
                                 right[(ptrdiff_t)q * right_stride + (ptrdiff_t)j * p->b.stride[1]];
                     right = packed;
                     right_stride = n;
+                    column_stride = 1;
                 }
                 for (int i = row; i < row + m; i++) {
                     const double *left = a + (ptrdiff_t)i * p->a.stride[0];
@@ -101,8 +102,12 @@ static void tiled_rows(const MatmulProblem *p, double *out, int block, double *p
                     for (int q = 0; q < k; q++) {
                         double x = left[(ptrdiff_t)(inner + q) * p->a.stride[1]];
                         const double *src = right + (ptrdiff_t)q * right_stride;
-                        for (int j = 0; j < n; j++)
-                            dst[j] += x * src[j];
+                        if (column_stride == 1)
+                            for (int j = 0; j < n; j++)
+                                dst[j] += x * src[j];
+                        else
+                            for (int j = 0; j < n; j++)
+                                dst[j] += x * src[(ptrdiff_t)j * column_stride];
                     }
                 }
                 inner += k;

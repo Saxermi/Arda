@@ -4,6 +4,7 @@
 #include "activation_store.h"
 #include "host_internal.h"
 #include "mpi_runtime.h"
+#include "numeric_ir.h"
 #include <time.h>
 void account(VM *v, Obj *o, size_t old, size_t now) {
     if (!o)
@@ -236,6 +237,12 @@ static void trace(VM *v, Obj *o) {
         break;
     case O_MPI_REQUEST:
         mpi_trace(v, o);
+        break;
+    case O_SYMBOLIC:
+        sym_trace(v, o);
+        break;
+    case O_IR_PROGRAM:
+        ir_trace(v, o);
         break;
     case O_FEM_MESH:
         markobj(v, o->as.fem.nodes);

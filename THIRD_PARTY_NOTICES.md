@@ -32,11 +32,18 @@ Arda uses the MPI C interface and ships no provider code. Preserve the
 applicable Open MPI and dependency notices if redistributing the provider.
 [Open MPI 5.0.7 license](https://github.com/open-mpi/ompi/blob/v5.0.7/LICENSE)
 
+The optional `LLVM=1` build links the system LLVM library. Arda calls the
+LLVM C API for verification, optimization, object emission and ORC loading.
+LLVM 19.1.7 is licensed under Apache 2.0 with LLVM exceptions. Preserve the
+applicable upstream notices when redistributing the library.
+[LLVM 19.1.7 license](https://github.com/llvm/llvm-project/blob/llvmorg-19.1.7/llvm/LICENSE.TXT)
+
 ## Local development and comparison tools
 
 | Component | Use | License source |
 | --- | --- | --- |
 | Python 3 and its standard library | Build-time header generation, local tests and benchmark harnesses. | Python Software Foundation and historical notices. [Python license](https://docs.python.org/3/license.html) |
+| latex2mathml 3.81.1 | Optional developer generator for the native presentation MathML table. Arda ships the generated formulas. | MIT, copyright Ronie Martinez. [Upstream license](https://github.com/roniemartinez/latex2mathml/blob/3.81.1/LICENSE) |
 | NumPy | Optional reference validation and benchmarks. Listed in `requirements-dev.txt`. | BSD 3-Clause for the NumPy project. Built packages can carry additional bundled notices. [NumPy 2.3.5 license](https://github.com/numpy/numpy/blob/v2.3.5/LICENSE.txt) |
 | SciPy | Optional reference validation, Matrix Market comparison and solver benchmarks. Listed in `requirements-dev.txt`. | BSD 3-Clause for the SciPy project. Built packages can carry additional bundled notices. [SciPy 1.17.0 license](https://github.com/scipy/scipy/blob/v1.17.0/LICENSE.txt) |
 | Eigen | External C++ baseline discussed for the 0.18 dense benchmark. It is not linked or required by Arda. | Eigen 3.4 is primarily MPL 2.0, with component terms described by the project. [Eigen licensing](https://gitlab.com/libeigen/eigen/-/blob/3.4.0/COPYING.README) |

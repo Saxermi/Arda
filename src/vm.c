@@ -1,3 +1,4 @@
+#include "ir_codegen.h"
 #include "compute_topology.h"
 #include "autodiff.h"
 #include "activation_store.h"
@@ -136,6 +137,15 @@ int vm_uses_builtin(VM *v, Obj *env, const char *name) {
     Val *current = lookup(env, &key);
     Entry *builtin = tablefind(&v->builtins->as.env.tab, name);
     return builtin && current && isobj(*current, O_NATIVE) && current->o == builtin->val.o;
+}
+
+bool vm_native_member(Obj *env, const char *qualifier, const char *member, int id) {
+    Constant key = {.s = (char *)qualifier, .hash = hashstr(qualifier)};
+    Val *current = lookup(env, &key);
+    if (!current || !isobj(*current, O_MODULE))
+        return false;
+    Entry *entry = tablefind(&current->o->as.mod.env->as.env.tab, member);
+    return entry && isobj(entry->val, O_NATIVE) && entry->val.o->as.native.id == id;
 }
 
 static Val get(VM *v, Obj *e, Constant *k) {
@@ -656,6 +666,7 @@ void vm_init(VM *v, int stress) {
 }
 
 void vm_destroy(VM *v) {
+    ir_codegen_destroy(v);
     destroy_objects(v);
     tensor_pool_trim(v);
     free(v->compute_state);
@@ -916,6 +927,19 @@ static void call_native(VM *v, Obj *function, int base, int argc) {
     if (id == MATHDOC_SENSITIVITY_ID) {
         enter_sensitivity(v, base, argc);
         return;
+    }
+    if (id == IR_EXECUTE_ID && argc == 1) {
+        Val values[IR_MAX_ARGS + 1];
+        int count = ir_bytecode_fallback(v, v->stack[base + 1], values);
+        if (count >= 0) {
+            if (count > v->stack_limit - base - 1)
+                vmerror_kind(v, "stack_limit", "operand stack limit (%d)", v->stack_limit);
+            reserve(v, base + count + 1);
+            memcpy(v->stack + base, values, (size_t)(count + 1) * sizeof *values);
+            v->sp = base + count + 1;
+            invoke(v, count);
+            return;
+        }
     }
     if (id == UNCERTAINTY_APPLY_ID) {
         call_with_list(v, base, argc);

@@ -2,6 +2,7 @@
 #include "lazy_graph.h"
 #include "model_internal.h"
 #include "mpi_runtime.h"
+#include "numeric_ir.h"
 #include "analysis.h"
 #include "autodiff.h"
 #include "simulation_checkpoint.h"
@@ -77,8 +78,10 @@ static const char *typename(Val v) {
                                   "structured_plan",
                                   "foreign_function",
                                   "mpi_communicator",
-                                  "mpi_request"};
-        _Static_assert(sizeof n / sizeof *n == O_MPI_REQUEST + 1, "object type names");
+                                  "mpi_request",
+                                  "ir_program",
+                                  "symbolic"};
+        _Static_assert(sizeof n / sizeof *n == O_SYMBOLIC + 1, "object type names");
         return n[v.o->type];
     }
     }
@@ -229,6 +232,10 @@ int64_t range_element(const Obj *range, uint64_t index) {
 }
 
 Val native_call(VM *v, int id, int argc, Val *a) {
+    if (id >= SYM_BASE)
+        return sym_call(v, id, argc, a);
+    if (id >= IR_BASE)
+        return ir_call(v, id, argc, a);
     if (id >= MPI_BASE)
         return mpi_call(v, id, argc, a);
     if (id >= MODEL_BASE)
@@ -649,6 +656,10 @@ Obj *named_native_module(VM *v, const char *name, const char *const *names, size
 }
 
 Obj *native_module(VM *v, const char *name) {
+    if (!strcmp(name, "sym"))
+        return sym_module(v);
+    if (!strcmp(name, "ir"))
+        return ir_module(v);
     if (!strcmp(name, "mpi"))
         return mpi_module(v);
     if (!strcmp(name, "model"))

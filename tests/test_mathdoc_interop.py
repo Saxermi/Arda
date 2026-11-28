@@ -66,6 +66,21 @@ class InteropMetadataTests(unittest.TestCase):
             print(true)
         """, "1 registry libm cos\nmun mun\nstring bool\nnae", stress=True)
 
+    def test_generated_mathml_preserves_native_structure(self):
+        output = self.run_code("""
+        import mathdoc as m
+        import fem
+        import pde
+        print(m.getMathML(fem.integral))
+        print(m.getMathML(pde.wave))
+        """, stress=True).splitlines()
+        integral, wave = map(xml.fromstring, output)
+        self.assertEqual(integral.tag, MML + "math")
+        self.assertIn("∫", list(integral.itertext()))
+        self.assertIsNotNone(integral.find(f".//{MML}msub"))
+        self.assertIsNotNone(wave.find(f".//{MML}msup"))
+        self.assertIn("Δ", list(wave.itertext()))
+
     def test_export_is_static_atomic_and_versioned(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
