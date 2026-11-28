@@ -10,6 +10,8 @@ OPENMP ?= 0
 HWLOC ?= 0
 FFI ?= 0
 MPI ?= 0
+LLVM ?= 0
+LLVM_CONFIG ?= llvm-config
 MPICC ?= mpicc
 MPIEXEC ?= mpirun
 override CPPFLAGS += -D_XOPEN_SOURCE=700
@@ -40,6 +42,12 @@ ifeq ($(FFI),1)
 override CPPFLAGS += -DARDA_FFI $(FFI_CPPFLAGS)
 override LDLIBS += -lffi
 endif
+ifeq ($(LLVM),1)
+LLVM_CPPFLAGS ?= $(shell $(LLVM_CONFIG) --cppflags)
+LLVM_LDLIBS ?= $(shell $(LLVM_CONFIG) --ldflags --link-shared --libs core native orcjit passes --system-libs)
+override CPPFLAGS += -DARDA_LLVM $(LLVM_CPPFLAGS)
+override LDLIBS += $(LLVM_LDLIBS)
+endif
 ifeq ($(MPI),1)
 override CC = $(MPICC)
 override CPPFLAGS += -DARDA_MPI
@@ -53,7 +61,7 @@ override CFLAGS += -O1 -fsanitize=address,undefined -fno-omit-frame-pointer -fno
 override LDFLAGS += -fsanitize=address,undefined -no-pie
 endif
 
-BUILD := build/blas$(BLAS)-lapack$(LAPACK)-sanitize$(SANITIZE)$(if $(filter 1,$(LTO)),-lto)$(if $(filter 1,$(VECMATH)),-vecmath)$(if $(filter 1,$(OPENMP)),-openmp)$(if $(filter 1,$(HWLOC)),-hwloc)$(if $(filter 1,$(FFI)),-ffi)$(if $(filter 1,$(MPI)),-mpi)
+BUILD := build/blas$(BLAS)-lapack$(LAPACK)-sanitize$(SANITIZE)$(if $(filter 1,$(LTO)),-lto)$(if $(filter 1,$(VECMATH)),-vecmath)$(if $(filter 1,$(OPENMP)),-openmp)$(if $(filter 1,$(HWLOC)),-hwloc)$(if $(filter 1,$(FFI)),-ffi)$(if $(filter 1,$(MPI)),-mpi)$(if $(filter 1,$(LLVM)),-llvm)
 override CFLAGS += -fPIC
 SRC := $(wildcard src/*.c)
 OBJ := $(patsubst src/%.c,$(BUILD)/%.o,$(SRC))
@@ -61,7 +69,7 @@ LIBOBJ := $(filter-out $(BUILD)/main.o,$(OBJ))
 BIN := $(BUILD)/arda
 STAMP := $(BUILD)/flags.txt
 GENERATED := src/compute_source.h src/ode_source.h src/opt_source.h src/numerics_source.h src/uncertainty_source.h src/sim_source.h
-FORMAT_FILES := $(filter-out $(GENERATED),$(wildcard src/*.c src/*.h)) include/arda.h tests/host_embed.c
+FORMAT_FILES := $(filter-out $(GENERATED) src/native_mathml.h,$(wildcard src/*.c src/*.h)) include/arda.h tests/host_embed.c
 .PHONY: all arda libarda.a libarda.so test test-reference test-host test-python test-mpi sanitize clean FORCE check-generated format format-check
 all: arda libarda.a libarda.so
 arda: $(BIN)
@@ -99,12 +107,19 @@ src/uncertainty_source.h: lib/uncertainty.arda tools/embed_uncertainty.py tools/
 src/sim_source.h: lib/sim.arda tools/embed_sim.py tools/embed_module.py
 	$(PYTHON) tools/embed_sim.py
 check-generated:
+	$(PYTHON) tools/embed_mathml.py --check-inputs
 	$(PYTHON) tools/embed_compute.py --check
 	$(PYTHON) tools/embed_sim.py --check
 	$(PYTHON) tools/embed_ode.py --check
 	$(PYTHON) tools/embed_opt.py --check
 	$(PYTHON) tools/embed_numerics.py --check
 	$(PYTHON) tools/embed_uncertainty.py --check
+
+.PHONY: generate-mathml check-mathml
+generate-mathml:
+	$(PYTHON) tools/embed_mathml.py
+check-mathml:
+	$(PYTHON) tools/embed_mathml.py --check
 
 test: arda
 	ARDA_BIN="$(abspath $(BIN))" $(PYTHON) -m unittest discover -s tests -v

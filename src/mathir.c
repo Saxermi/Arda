@@ -1,4 +1,5 @@
 #include "frontend.h"
+#include "numeric_ir.h"
 
 #include <float.h>
 
@@ -26,7 +27,7 @@ typedef enum {
 typedef struct {
     Kind kind;
     int a, b, next;
-    int64_t integer; // Literal value, or eligibility for a bare builtin call.
+    int64_t integer; // Literal value, or eligibility for a native binding check.
     double real;
     const char *name;
 } MathNode;
@@ -158,6 +159,8 @@ static int expression(Extract *e, const Node *n, int depth) {
             qualifier = add(e, MI_EXTERNAL, callee->a->str, -1, -1);
             if (qualifier < 0)
                 return -1;
+            e->nodes[qualifier].integer =
+                binding(e, callee->a->str) < 0 && parameter(e, callee->a->str) < 0;
         }
         e->has_calls = 1;
         int first = -1, last = -1;
@@ -369,6 +372,86 @@ static void xml_value(Writer *w, const char *value) {
         put(w, *s == '&' ? "&amp;" : *s == '<' ? "&lt;" : *s == '>' ? "&gt;" : ch);
         s += width;
     }
+}
+
+bool mathir_numeric(const Obj *function, IrSource *source) {
+    const Proto *p = function->as.func.p;
+    const MathIR *ir = p->mathir;
+    if (!ir || ir->loop || p->generator || p->required != p->arity || p->arity < 1 ||
+        p->arity > IR_MAX_ARGS || ir->count > IR_MAX_VALUES)
+        return false;
+    int root = ir->result;
+    while (root >= 0 && root < ir->count &&
+           (ir->nodes[root].kind == MI_LOCAL || ir->nodes[root].kind == MI_BIND)) {
+        int previous = ir->nodes[root].a;
+        if (previous >= root)
+            return false;
+        root = previous;
+    }
+    if (root < 0 || root >= ir->count)
+        return false;
+    const MathNode *end = ir->nodes + root;
+    int qualifier = end->kind == MI_CALL ? end->b : -1;
+    source->count = ir->count;
+    source->root = root;
+    source->arity = p->arity;
+    for (int i = 0; i < ir->count; i++) {
+        const MathNode *n = ir->nodes + i;
+        IrInstruction entry = {.a = n->a, .b = n->b};
+        switch (n->kind) {
+        case MI_PARAM:
+            entry.op = IR_ARG;
+            entry.a = 0;
+            while (entry.a < p->arity && strcmp(p->params[entry.a], n->name))
+                entry.a++;
+            if (entry.a == p->arity)
+                return false;
+            break;
+        case MI_INT:
+        case MI_REAL:
+            entry.op = IR_LITERAL;
+            entry.literal = n->kind == MI_INT ? integer(n->integer) : number(n->real);
+            break;
+        case MI_LOCAL:
+        case MI_BIND:
+            entry.op = IR_ALIAS;
+            break;
+        case MI_ADD:
+            entry.op = IR_ADD;
+            break;
+        case MI_SUB:
+            entry.op = IR_SUB;
+            break;
+        case MI_MUL:
+            entry.op = IR_MUL;
+            break;
+        case MI_DIV:
+            entry.op = IR_DIV;
+            break;
+        case MI_NEG:
+            entry.op = IR_NEG;
+            break;
+        case MI_EXTERNAL:
+            if (i != qualifier || !n->integer)
+                return false;
+            entry.op = IR_QUALIFIER;
+            source->qualifier = n->name;
+            break;
+        case MI_CALL:
+            if (i != root || qualifier < 0 || strcmp(n->name, "matmul") || n->a < 0 || n->a >= i ||
+                qualifier >= i)
+                return false;
+            entry.op = IR_MATMUL;
+            entry.b = ir->nodes[n->a].next;
+            if (entry.b <= n->a || entry.b >= i || ir->nodes[entry.b].next >= 0)
+                return false;
+            break;
+        default:
+            return false;
+        }
+        source->values[i] = entry;
+    }
+    return true;
 }
 
 static void xml_identifier(Writer *w, const char *name) {
@@ -595,11 +678,15 @@ static void render(Writer *w, const MathIR *ir, int i, int expand, int minimum, 
         render(w, ir, ir->nodes[n->a].a, expand, minimum, depth + 1);
         return;
     }
+    if (n->kind == MI_BIND && expand == 2) {
+        render(w, ir, n->a, expand, minimum, depth + 1);
+        return;
+    }
     /* Only the compact, call-free, external-free mathematical view may
      * simplify. These are formal scalar identities, not VM rewrites. Never
      * erase a nonliteral operand, cancel a denominator or fold arithmetic.
      * Levels 1 and 3 preserve the source operations. */
-    if (expand > 0) {
+    if (expand == 1) {
         int keep = -1;
         if (n->kind == MI_NEG && ir->nodes[n->a].kind == MI_NEG)
             keep = ir->nodes[n->a].a;
@@ -901,10 +988,22 @@ typedef struct {
     const char *parameter;
     VM *vm;
     Obj *environment;
+    bool bounded;
+    int remaining, used;
 } Symbolic;
 
+static bool rewrite(Symbolic *s) {
+    if (!s->bounded)
+        return true;
+    if (!s->remaining)
+        return false;
+    s->remaining--;
+    s->used++;
+    return true;
+}
+
 static int combine(Symbolic *s, Kind kind, int a, int b) {
-    if (a < 0 || (kind != MI_NEG && b < 0))
+    if (a < 0 || (kind != MI_NEG && b < 0) || !rewrite(s))
         return -1;
     if (kind == MI_MUL && (a == s->zero || b == s->zero))
         return s->zero;
@@ -924,6 +1023,8 @@ static int combine(Symbolic *s, Kind kind, int a, int b) {
 static int differentiate(Symbolic *s, int i) {
     if (s->memo[i] != -2)
         return s->memo[i];
+    if (!rewrite(s))
+        return -1;
     Extract *e = &s->derivative;
     const MathNode *n = &e->nodes[i];
     int d = -1;
@@ -1034,4 +1135,297 @@ int mathir_derivative_tex(VM *v, Obj *function, const char *parameter, char *out
     render(&w, ir, result, 1, 0, 0);
     free(ir);
     return !w.failed;
+}
+
+typedef enum { REAL_DOMAIN, NONZERO, POSITIVE } Assumption;
+typedef struct {
+    Obj *function;
+    const char *parameter;
+    int rewrites;
+    Assumption assume[MAX_PARAMS];
+} SymExpression;
+
+static int parameter_index(const Proto *p, const char *name) {
+    for (int i = 0; i < p->arity; i++)
+        if (!strcmp(name, p->params[i]))
+            return i;
+    return -1;
+}
+
+static void sym_options(VM *v, const Proto *p, Val options, SymExpression *expr, Symbolic *s) {
+    s->bounded = true;
+    s->remaining = 128;
+    if (options.t == V_NIL)
+        return;
+    if (!isobj(options, O_MAP))
+        vmerror_kind(v, "type", "symbolic options must be a map");
+    Table *table = &options.o->as.map.tab;
+    for (int i = 0; i < table->cap; i++) {
+        const Entry *entry = table->a + i;
+        if (!entry->key)
+            continue;
+        if (!strcmp(entry->key, "budget")) {
+            if (entry->val.t != V_INT || entry->val.i < 0 || entry->val.i > 256)
+                vmerror_kind(v, "domain", "symbolic budget must be 0..256");
+            s->remaining = (int)entry->val.i;
+        } else if (!strcmp(entry->key, "assume") && isobj(entry->val, O_MAP)) {
+            Table *assumptions = &entry->val.o->as.map.tab;
+            for (int j = 0; j < assumptions->cap; j++) {
+                const Entry *binding = assumptions->a + j;
+                if (!binding->key)
+                    continue;
+                int parameter = parameter_index(p, binding->key);
+                const char *domain = asstr(v, binding->val);
+                if (parameter < 0 || (strcmp(domain, "positive") && strcmp(domain, "nonzero")))
+                    vmerror_kind(v, "domain", "invalid symbolic parameter assumption");
+                expr->assume[parameter] = !strcmp(domain, "positive") ? POSITIVE : NONZERO;
+            }
+        } else {
+            vmerror_kind(v, "domain", "invalid symbolic option");
+        }
+    }
+}
+
+static bool symbolic_call(const MathNode *node) {
+    return node->kind == MI_CALL && node->integer &&
+           (!strcmp(node->name, "sin") || !strcmp(node->name, "cos") ||
+            !strcmp(node->name, "sqrt"));
+}
+
+static void sym_validate(VM *v, const MathIR *ir, Obj *env, bool rebound) {
+    if (!ir || ir->loop || ir->has_external || ir->has_subscript)
+        vmerror_kind(v, "sym_unsupported", "expected a pure scalar mathematical region");
+    for (int i = 0; i < ir->count; i++) {
+        const MathNode *node = ir->nodes + i;
+        if (node->kind != MI_CALL)
+            continue;
+        if (!symbolic_call(node) || !vm_uses_builtin(v, env, node->name))
+            vmerror_kind(v, rebound ? "sym_binding" : "sym_unsupported",
+                         "symbolic call requires a native sin, cos or sqrt binding");
+    }
+}
+
+static int resolve_alias(const MathNode *nodes, int index) {
+    while (nodes[index].kind == MI_LOCAL || nodes[index].kind == MI_BIND)
+        index = nodes[index].a;
+    return index;
+}
+
+static void simplify(Symbolic *s, const Proto *p, const Assumption *assume) {
+    MathNode *nodes = s->derivative.nodes;
+    for (int i = 0; i < s->derivative.count && s->remaining; i++) {
+        MathNode *node = nodes + i;
+        if (node->kind < MI_NEG || node->kind > MI_DIV)
+            continue;
+        int a = resolve_alias(nodes, node->a);
+        int b = node->kind == MI_NEG ? -1 : resolve_alias(nodes, node->b);
+        int keep = -1;
+        bool unit = false;
+        if (node->kind == MI_NEG && nodes[a].kind == MI_NEG) {
+            keep = nodes[a].a;
+        } else if (node->kind == MI_ADD || node->kind == MI_SUB) {
+            if (integer_literal(nodes + b, 0))
+                keep = a;
+            else if (node->kind == MI_ADD && integer_literal(nodes + a, 0))
+                keep = b;
+        } else if (node->kind == MI_MUL || node->kind == MI_DIV) {
+            if (integer_literal(nodes + b, 1))
+                keep = a;
+            else if (node->kind == MI_MUL && integer_literal(nodes + a, 1))
+                keep = b;
+            else if (node->kind == MI_DIV && same_parameter(nodes + a, nodes + b))
+                unit = assume[parameter_index(p, nodes[a].name)] != REAL_DOMAIN;
+        }
+        if (keep >= 0 || unit) {
+            rewrite(s);
+            *node = (MathNode){.kind = unit ? MI_INT : MI_BIND,
+                               .a = keep,
+                               .b = -1,
+                               .next = node->next,
+                               .integer = unit};
+        }
+    }
+}
+
+static Val sym_build(VM *v, Val fn, const char *parameter, Val options) {
+    if (!isobj(fn, O_FUNC))
+        vmerror_kind(v, "type", "symbolic analysis requires a function");
+    const Proto *p = fn.o->as.func.p;
+    const MathIR *source = p->mathir;
+    Obj *env = fn.o->as.func.env;
+    sym_validate(v, source, env, false);
+    SymExpression state = {.function = fn.o};
+    if (parameter) {
+        int index = parameter_index(p, parameter);
+        if (index < 0)
+            vmerror_kind(v, "domain", "unknown symbolic derivative parameter");
+        state.parameter = p->params[index];
+    }
+    Symbolic s = {.parameter = state.parameter, .vm = v, .environment = env};
+    sym_options(v, p, options, &state, &s);
+    Extract *e = &s.derivative;
+    e->count = source->count;
+    memcpy(e->nodes, source->nodes, (size_t)e->count * sizeof *e->nodes);
+    int root = source->result;
+    if (parameter) {
+        if (e->count > MAX_NODES - 2)
+            vmerror_kind(v, "sym_budget", "symbolic derivative exceeds the node budget");
+        for (int i = 0; i < e->count; i++)
+            s.memo[i] = -2;
+        s.zero = add(e, MI_INT, NULL, -1, -1);
+        s.one = add(e, MI_INT, NULL, -1, -1);
+        e->nodes[s.one].integer = 1;
+        root = differentiate(&s, root);
+        if (root < 0)
+            vmerror_kind(v, "sym_budget", "symbolic derivative exceeds its rewrite or node budget");
+    } else {
+        simplify(&s, p, state.assume);
+    }
+    state.rewrites = s.used;
+    size_t bytes = (size_t)e->count * sizeof *e->nodes;
+    Obj *object = newobj_extra(v, O_SYMBOLIC, sizeof state + sizeof(MathIR) + bytes);
+    SymExpression *expr = (SymExpression *)(object + 1);
+    *expr = state;
+    MathIR *ir = (MathIR *)(expr + 1);
+    *ir = (MathIR){.count = e->count, .result = root};
+    memcpy(ir->nodes, e->nodes, bytes);
+    barrier(v, object, fn);
+    return objval(object);
+}
+
+typedef struct {
+    VM *vm;
+    const Proto *p;
+    double args[MAX_PARAMS];
+    bool memo[MAX_NODES];
+    double value[MAX_NODES];
+    bool derivative;
+} SymEvaluation;
+
+static double evaluate_node(SymEvaluation *eval, const MathIR *ir, int i) {
+    if (eval->memo[i])
+        return eval->value[i];
+    const MathNode *node = ir->nodes + i;
+    double result;
+    switch (node->kind) {
+    case MI_INT:
+        result = (double)node->integer;
+        break;
+    case MI_REAL:
+        result = node->real;
+        break;
+    case MI_PARAM:
+        result = eval->args[parameter_index(eval->p, node->name)];
+        break;
+    case MI_LOCAL:
+    case MI_BIND:
+        result = evaluate_node(eval, ir, node->a);
+        break;
+    case MI_NEG:
+        result = -evaluate_node(eval, ir, node->a);
+        break;
+    case MI_ADD:
+    case MI_SUB:
+    case MI_MUL:
+    case MI_DIV: {
+        double a = evaluate_node(eval, ir, node->a), b = evaluate_node(eval, ir, node->b);
+        if (node->kind == MI_DIV && b == 0)
+            vmerror_kind(eval->vm, "sym_domain", "division requires a nonzero denominator");
+        result = node->kind == MI_ADD   ? a + b
+                 : node->kind == MI_SUB ? a - b
+                 : node->kind == MI_MUL ? a * b
+                                        : a / b;
+        break;
+    }
+    case MI_CALL: {
+        double argument = evaluate_node(eval, ir, node->a);
+        if (!strcmp(node->name, "sqrt")) {
+            if (argument < 0 || (argument == 0 && eval->derivative))
+                vmerror_kind(eval->vm, "sym_domain", "square root is outside the required domain");
+            result = sqrt(argument);
+        } else {
+            result = !strcmp(node->name, "sin") ? sin(argument) : cos(argument);
+        }
+        break;
+    }
+    default:
+        vmerror_kind(eval->vm, "sym_unsupported", "invalid symbolic expression");
+    }
+    if (!isfinite(result))
+        vmerror_kind(eval->vm, "sym_domain", "symbolic evaluation requires finite real values");
+    eval->memo[i] = true;
+    eval->value[i] = result;
+    return result;
+}
+
+static Val sym_evaluate(VM *v, const SymExpression *expr, Val args) {
+    const Proto *p = expr->function->as.func.p;
+    const MathIR *ir = (const MathIR *)(expr + 1);
+    if (!isobj(args, O_LIST) || args.o->as.list.n != p->arity)
+        vmerror_kind(v, "arity", "symbolic evaluation requires one argument per parameter");
+    sym_validate(v, p->mathir, expr->function->as.func.env, true);
+    SymEvaluation eval = {.vm = v, .p = p, .derivative = expr->parameter != NULL};
+    for (int i = 0; i < p->arity; i++) {
+        Val value = args.o->as.list.a[i];
+        if (value.t != V_NUM && value.t != V_INT)
+            vmerror_kind(v, "type", "symbolic arguments must be real scalars");
+        double real = asnum(v, value);
+        if (!isfinite(real) || (expr->assume[i] == POSITIVE && real <= 0) ||
+            (expr->assume[i] == NONZERO && real == 0))
+            vmerror_kind(v, "sym_domain", "symbolic parameter violates its real domain");
+        eval.args[i] = real;
+    }
+    /* Constraint checking uses the original expression, even when a rewrite
+     * or a zero derivative would remove a denominator. */
+    evaluate_node(&eval, p->mathir, p->mathir->result);
+    memset(eval.memo, 0, sizeof eval.memo);
+    return number(evaluate_node(&eval, ir, ir->result));
+}
+
+static Val sym_inspect(VM *v, const SymExpression *expr) {
+    char tex[8192] = {0};
+    const MathIR *ir = (const MathIR *)(expr + 1);
+    Writer w = {.out = tex, .size = sizeof tex};
+    render(&w, ir, ir->result, 2, 0, 0);
+    if (w.failed)
+        vmerror_kind(v, "sym_budget", "symbolic rendering exceeds its size or depth limit");
+    const Proto *p = expr->function->as.func.p;
+    Obj *map = newobj(v, O_MAP), *assume = newobj(v, O_MAP), *parameters = list(v);
+    for (int i = 0; i < p->arity; i++) {
+        append(v, parameters, objval(string(v, p->params[i])));
+        if (expr->assume[i])
+            tableset(v, assume, &assume->as.map.tab, p->params[i],
+                     objval(string(v, expr->assume[i] == POSITIVE ? "positive" : "nonzero")));
+    }
+    tableset(v, map, &map->as.map.tab, "tex", objval(string(v, tex)));
+    tableset(v, map, &map->as.map.tab, "parameters", objval(parameters));
+    tableset(v, map, &map->as.map.tab, "assume", objval(assume));
+    tableset(v, map, &map->as.map.tab, "derivative_of",
+             expr->parameter ? objval(string(v, expr->parameter)) : nil());
+    tableset(v, map, &map->as.map.tab, "rewrites", integer(expr->rewrites));
+    return objval(map);
+}
+
+void sym_trace(VM *v, Obj *object) {
+    const SymExpression *expr = (const SymExpression *)(object + 1);
+    markobj(v, expr->function);
+}
+
+Obj *sym_module(VM *v) {
+    const char *const names[] = {"simplify", "diff", "evaluate", "inspect"};
+    return named_native_module(v, "sym", names, sizeof names / sizeof *names, SYM_BASE);
+}
+
+Val sym_call(VM *v, int id, int argc, Val *args) {
+    if (id == SYM_BASE && (argc == 1 || argc == 2))
+        return sym_build(v, args[0], NULL, argc == 2 ? args[1] : nil());
+    if (id == SYM_BASE + 1 && (argc == 2 || argc == 3))
+        return sym_build(v, args[0], asstr(v, args[1]), argc == 3 ? args[2] : nil());
+    if ((id == SYM_BASE + 2 && argc == 2) || (id == SYM_BASE + 3 && argc == 1)) {
+        if (!isobj(args[0], O_SYMBOLIC))
+            vmerror_kind(v, "type", "expected a symbolic expression");
+        const SymExpression *expr = (const SymExpression *)(args[0].o + 1);
+        return id == SYM_BASE + 2 ? sym_evaluate(v, expr, args[1]) : sym_inspect(v, expr);
+    }
+    vmerror_kind(v, "arity", "invalid symbolic argument count");
 }

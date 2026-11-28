@@ -51,6 +51,23 @@ class MpiTests(unittest.TestCase):
             "gather [0, 1, 10, 11, 20, 21, 30, 31]",
         ])
 
+    def test_ir_completion_before_explicit_mpi_barrier(self):
+        self.assertEqual(self.run_world("""
+        import mpi as m
+        import tensor as t
+        import ir
+        def kernel(a,b):
+            return a*b+a
+        let world = m.init()
+        let rank = m.rank(world)
+        let x = t.zeros([32771],"float64")+(rank+1)
+        let y = t.zeros([32771],"float64")+2.0
+        let plan = ir.compile(kernel,[x,y],{"threads":2,"workspace_bytes":0})
+        let result = ir.run(plan)
+        m.barrier(world)
+        print(rank,m.allreduce(world,t.sum(result["value"]),"sum"))
+        """, ranks=2), ["0 294939", "1 294939"])
+
     def test_nonblocking_ring_copies_sends_and_retains_buffers(self):
         self.assertEqual(self.run_world("""
         import mpi as m

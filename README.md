@@ -12,7 +12,13 @@ Its long-term goal is to combine scientifically validated numerical algorithms w
 
 *Development codename: Mithril*
 
-**Development version** — Arda 0.23.4 — Scientific Interoperability and MPI Foundations
+**Development version** — Arda 0.24.3 — Optimizing Compiler
+
+Compile straight-line Float64 tensor functions into an explicitly budgeted
+numerical plan with `ir.compile`. Inspect the selected kernel, result shape
+and scratch space with `ir.inspect`. Use the optional LLVM backend for
+JIT or native object export, `sym` for bounded symbolic algebra, and OpenMP
+for explicit pointwise parallelism. AMDE includes generated native MathML. [Numerical IR and MathML](docs/FEANOR_IR.md)
 
 Embed Arda through its public C ABI or the Python adapter. Exchange dense
 NumPy arrays and SciPy CSR matrices, and inspect or load supported GGUF and

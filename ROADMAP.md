@@ -351,10 +351,15 @@ Matrix Market, Dokumentation, ASan/UBSan/LSan, GC-Stress, automatisierte SciPy-R
 *Development codename: Fëanor*
 
 - **0.24.0:** Typisierte numerische IR, Shape/DType-Inferenz, Graph Verification, SSA oder geeignete DAG-IR, Effect-/Alias-Analyse, Lowering zu bestehenden Kernels. Keine komplette Neuschreibung des Bytecode-Compilers.
+  - **Umgesetzt** — Verifizierte Float64-Regionen und generiertes MathML für native Basisformeln. [IR und MathML](docs/FEANOR_IR.md#0240-typed-numerical-regions)
 - **0.24.1:** Constant folding, dead code elimination, CSE, Liveness, Loop Fusion, Tiling, layout-aware contraction planning. Fast-math nur explizit; Floating-Point-Äquivalenz je Modus testen. Maximaler Workspace Teil des Optimierungsziels.
+  - **Umgesetzt** — Strikte Float64-Ausführung mit Workspace-Grenze, Fusion beider Additionsreihenfolgen und layoutabhängiger Planung für zweidimensionale Matrixprodukte. [Optimierung und Workspace](docs/FEANOR_IR.md#0241-optimization-and-workspace)
 - **0.24.2:** Experimenteller JIT/AOT für eingeschränkte typisierte numerische Funktionen (LLVM oder libgccjit optional), Guard/Fallback zum Interpreter, Code-Cache mit Speichergrenze, sichere Lebensdauer, W^X soweit Plattform unterstützt. Compile-Zeit und Warmup separat messen; kleine Funktionen nicht unnötig kompilieren.
+  - **Umgesetzt** — Optionales LLVM 19 für gepackte Float64-Regionen, begrenzter VM-lokaler Cache, Rückfall auf IR oder Bytecode und nativer Objektexport. [JIT und AOT](docs/FEANOR_IR.md#0242-experimental-llvm-jit-and-aot)
 - **0.24.3 — Symbolic & parallel lowering:** begrenzte symbolische Vereinfachung und Ableitung (Domänen, Vorzeichen, Nichtdifferenzierbarkeit, Rewrite-Budget beachten); gemeinsame Semantik mit numerischer IR, nicht beide IRs verschmelzen. `sym` als kleiner algebraischer Kern, kein vollständiges Mathematica. Partitionierbare reine numerische Regionen, Thread- und Kommunikationsbarrieren explizit. Traced vs optimierte Ausführung eindeutig labeln.
+  - **Umgesetzt** — Begrenzte symbolische Ableitung und Vereinfachung mit reellen Domänenprüfungen, explizite OpenMP-Teams und beschriftete Ausführungsberichte. [Symbolik und Parallelität](docs/FEANOR_IR.md#0243-symbolic-algebra-and-parallel-schedules)
 - **Gate:** Interpreter/IR/JIT/AOT-Referenztests, Fehlerpfade und deterministischer Modus; Nutzen gegen optimierte native Kernels und inklusive Compile-Zeit belegen. JIT bleibt optional und experimentell, kein 1.0-Blocker.
+  - **Cloud-Abnahme bestanden** — Neun Builds, Referenzen für Bytecode, IR, JIT und AOT, Sanitizer, Cache-Lebensdauer und gekennzeichnete Einzel- und Parallelmessungen. [Abnahmebericht](docs/FEANOR_IR.md#024-cloud-acceptance)
 
 ### Arda 0.25 — Accelerated, Hybrid, and Distributed HPC
 

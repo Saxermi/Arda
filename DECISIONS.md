@@ -2,6 +2,26 @@
 
 Record the question, evidence, decision or recommendation, and when to revisit it. Use **Proposed** while a decision is open and **Accepted** once it is agreed. Link to the benchmark or roadmap that supports each entry.
 
+## 2026-11-28 — Optional native codegen, symbolic domains and parallel regions
+
+**Status** — Implemented in 0.24.2–0.24.3 and open to owner revision
+
+- **Native backend.** Opt in to LLVM for verified packed Float64 graphs. Lower one normalized graph for JIT and native object export. ORC handles executable memory and eviction. The LLVM dependency, code cache and cold compilation have real costs. libgccjit could provide a shorter integration on GCC-based platforms and would need its own floating-point, cache and target validation.
+- **Symbolic domain.** Use a separate bounded expression with the source MathIR as a domain check. This preserves restrictions after operations such as cancelling a quotient and limits simplification to stated assumptions and local identities. A richer symbolic system could derive predicates and offer piecewise derivatives with more complex equivalence checks and reporting.
+- **Parallel scheduling.** Use explicit OpenMP teams over independent blocks and disjoint output ranges. Execution joins before returning. Aggregate scratch is part of the planner bound. This keeps trace and synchronization easy to inspect. A persistent worker pool could reduce dispatch overhead and permit pipelining with explicit events, with added lifetime, cancellation and thread accounting requirements.
+
+[API, validation and measured costs](docs/FEANOR_IR.md)
+
+## 2026-11-28 — Numerical IR, strict scheduling and native MathML
+
+**Status** — Implemented in 0.24.0–0.24.1 and open to owner revision
+
+- **Typed regions.** Reuse the compiler's symbolic extraction and lower verified Float64 regions to the native ACE kernels. This makes the implementation small and explicit. It limits accepted functions to a closed arithmetic subset. A separate compiler IR could accept richer types, control flow and effects, with additional analysis and integration work.
+- **Floating-point scheduling.** Keep source operation order and the existing accumulation sequence. Apply common-subexpression elimination, fusion and tiling without FMA and select tiles against an explicit scratch bound. This helps repeatability and retains separate rounding at the cost of some possible throughput. A future explicitly selected fast-math mode could reassociate operations or use FMA with a stated error contract and new comparison tests.
+- **TeX conversion.** Generate presentation MathML during development with a pinned converter and ship the small static table. This expands coverage with no runtime package and adds a regeneration step when native TeX changes. Handwritten MathML gives full curation with duplicated maintenance. Runtime conversion could cover dynamic TeX and would add a runtime dependency and a new validation surface.
+
+[Contracts, validation and benchmarks](docs/FEANOR_IR.md)
+
 ## 2026-11-27 — Bounded file kernels and exports
 
 **Status** — Implemented in the 0.21 development branch and open to owner revision

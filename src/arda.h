@@ -326,7 +326,9 @@ typedef enum {
     O_STRUCTURED_PLAN,
     O_HOST_FOREIGN,
     O_MPI_COMM,
-    O_MPI_REQUEST
+    O_MPI_REQUEST,
+    O_IR_PROGRAM,
+    O_SYMBOLIC
 } OType;
 
 typedef struct {
@@ -588,6 +590,7 @@ typedef struct VM {
     int np, pcap;
     struct HostRoot *host_roots;
     struct ArdaMPI *mpi;
+    struct IrCache *ir_cache;
     bool mpi_allowed;
     Val host_result;
     bool embedded;

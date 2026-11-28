@@ -805,6 +805,10 @@ static const int arities[] = {2, 2, 2, 1, 1, 1, 1, 2, 3, 4, 2, 1, 1, 2, 2, 4,
                               4, 2, 1, 1, 1, 1, 1, 2, 3, 3, 1, 1, 1, 3, 2};
 _Static_assert(sizeof names / sizeof *names == sizeof arities / sizeof *arities, "tensor arities");
 
+int typed_matmul_id(void) {
+    return TYPED_TENSOR_BASE + MATMUL;
+}
+
 Val typed_tensor_call(VM *v, int id, int argc, Val *args) {
     int op = id - TYPED_TENSOR_BASE;
     if (op < 0 || (size_t)op >= sizeof names / sizeof *names ||

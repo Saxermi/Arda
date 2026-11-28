@@ -2,6 +2,26 @@
 
 All notable changes to Arda are recorded here. Planned features are documented in [ROADMAP.md](ROADMAP.md), not listed as implemented.
 
+## 0.24.3 — Symbolic algebra and parallel lowering (development)
+
+- Add bounded symbolic rewrites, domain-checked differentiation, real evaluation and TeX inspection.
+- Partition pure pointwise regions across explicit OpenMP teams and distinguish traced execution from optimized execution in reports.
+
+## 0.24.2 — Experimental JIT and AOT (development)
+
+- Lower verified packed Float64 regions to machine code with optional LLVM 19 and a bounded, VM-local JIT cache.
+- Add guarded fallback and atomic native object export with a versioned C kernel signature.
+
+## 0.24.1 — Strict numerical scheduling (development)
+
+- Fold scalar constants, eliminate dead arithmetic and reuse identical subexpressions in verified numerical regions.
+- Fuse ordered multiply and add loops, reuse tile scratch and plan strided matrix multiplication within an explicit workspace cap.
+
+## 0.24.0 — Typed numerical IR (development)
+
+- Compile and verify pure Float64 tensor regions with `ir.compile`, `ir.inspect` and `ir.execute`.
+- Expand native MathML coverage through a checked-in table generated from level-zero TeX. The converter is a development-only dependency. [Numerical IR and MathML](docs/FEANOR_IR.md)
+
 ## 0.23.4 — Mathematical metadata interchange (development)
 
 - Export structural MathML for supported MathIR and native formulas.
