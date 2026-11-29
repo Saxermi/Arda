@@ -1,0 +1,57 @@
+import "std:nn" as _nn
+import "std:tensor" as _t
+import "std:numc" as _nc
+import "std:high" as _high
+
+def probe_loss(field, indices, observations):
+    if type(field) != "array" or len(_nc.shape(field)) != 1 or type(indices) != "list" or len(indices) == 0:
+        raise {"code":"shape","message":"probe loss requires a NumC vector and nonempty index list"}
+    if type(observations) != "array" or len(_nc.shape(observations)) != 1 or len(indices) != len(observations):
+        raise {"code":"shape","message":"expected one NumC observation per probe"}
+    let seed = _nc.zeros(len(field))
+    let square = 0.0
+    for j in range(len(indices)):
+        let i = indices[j]
+        if type(i) != "int" or i < 0 or i >= len(field):
+            raise {"code":"index","message":"probe index is outside the field"}
+        let residual = field[i]-observations[j]
+        if not _high.finite(residual):
+            raise {"code":"nonfinite","message":"probe residual must be finite"}
+        seed[i] = seed[i] + residual/len(indices)
+        square = square + residual*residual
+    let loss = square/(2*len(indices))
+    if not _high.finite(loss):
+        raise {"code":"nonfinite","message":"probe loss must be finite"}
+    return [loss,seed]
+
+# u(x)=x(1-x) N(x), with N a single-hidden-layer tanh network.
+# Compute spatial derivatives analytically within the parameter AD graph.
+def poisson_trial(x, input_weights, hidden_bias, output_weights):
+    let input = _t.shape(x)
+    let weights = _t.shape(output_weights)
+    if len(input) != 2 or input[1] != 1 or len(weights) != 2 or weights[1] != 1:
+        raise {"code":"shape","message":"Poisson trial expects one input coordinate and one output"}
+    let hidden = _nn.tanh(_nn.linear(x,input_weights,hidden_bias))
+    let slope = (1-hidden*hidden)*input_weights
+    let curvature = -2*hidden*slope*input_weights
+    let net = _nn.linear(hidden,output_weights)
+    let first = _nn.linear(slope,output_weights)
+    let second = _nn.linear(curvature,output_weights)
+    let boundary = x*(1-x)
+    return {"value":boundary*net,"forcing":2*net-2*(1-2*x)*first-boundary*second}
+
+def sine_basis(points, modes):
+    if type(points) != "int" or type(modes) != "int" or modes < 1 or points < modes or points > 16000000/modes:
+        raise {"code":"shape","message":"sine basis requires 1 <= modes <= points within the tensor limit"}
+    let basis = _t.zeros([points,modes],"float64")
+    let pi = 3.141592653589793
+    let scale = sqrt(2/(points+1))
+    for i in range(points):
+        for j in range(modes):
+            _t.put(basis,[i,j],scale*sin(pi*(i+1)*(j+1)/(points+1)))
+    return basis
+
+def spectral_operator(fields, basis, weights):
+    let coefficients = _nn.linear(fields,basis)
+    let transformed = _nn.linear(coefficients,weights)
+    return _nn.linear(transformed,_t.permute(basis,[1,0]))

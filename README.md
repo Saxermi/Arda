@@ -8,7 +8,13 @@ Arda is an independent, open-source, research-driven scientific programming lang
 
 Its long-term goal is to combine scientifically validated numerical algorithms with adaptive execution, from ordinary laptops to distributed research clusters. The language brings native numerical data structures and algorithms to an indentation-based runtime for physics, engineering, and other computational research.
 
-**Development version** — Arda 0.26.2 — CPU Llama Inference and Out-of-Core Weights
+**Development version** — Arda 0.26.4 — Memory-Efficient Fine-Tuning and Scientific ML
+
+Train low-rank adapters with `nn.lora_linear` or `nn.qlora_linear`. The base
+weights remain frozen while gradients continue through the layer. Arda includes
+CPU examples for Neural ODEs, diffusivity estimation from sparse probes, a
+Poisson PINN and learning the 1D heat solution operator.
+[Fine-tuning and scientific ML results](docs/AINULINDALE_SCIML.md)
 
 Use `llm` to run a supported Llama GGUF model on a CPU. The module offers
 SentencePiece tokenization, a budgeted KV cache, quantized weight projections,

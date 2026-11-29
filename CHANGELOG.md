@@ -2,6 +2,14 @@
 
 All notable changes to Arda are recorded here. Planned features are documented in [ROADMAP.md](ROADMAP.md), not listed as implemented.
 
+## 0.26.4 — Scientific machine learning (development)
+
+- Add checkpointed terminal objectives and sparse observation loss. Ship and verify CPU examples for Neural ODE fitting, inverse heat diffusivity, a Poisson PINN and a learned spectral heat operator. [Examples and verification](docs/AINULINDALE_SCIML.md)
+
+## 0.26.3 — Memory-efficient fine-tuning (development)
+
+- Add Float64 LoRA, frozen packed Q4/Q8 adapter training and factored Adafactor for matrices. Reuse weighted gradient accumulation, activation offload and Adam/AdamW checkpoints. [API and measurements](docs/AINULINDALE_SCIML.md#0263-fine-tuning)
+
 ## 0.26.2 — Out-of-core Llama inference (development)
 
 - Add mapped GGUF and bounded row streaming with a reusable read window, optional weight cache, next-layer prefetch hints, batched prompt evaluation and I/O counters. Validate with TinyLlama 1.1B. [Inference guide and results](docs/AINULINDALE_INFERENCE.md)

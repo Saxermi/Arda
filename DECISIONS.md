@@ -2,6 +2,18 @@
 
 Record the question, evidence, decision or recommendation, and when to revisit it. Use **Proposed** while a decision is open and **Accepted** once it is agreed. Link to the benchmark or roadmap that supports each entry.
 
+## 2026-11-29 — Low-rank adaptation and scientific ML baselines
+
+**Status** — Implemented in 0.26.3–0.26.4 and open to owner revision
+
+- **Adapters.** Train two Float64 factors and treat the base and bias as constants. The input derivative still includes the base matrix. This reduces trainable storage and optimizer moments while constraining the update to the chosen rank. Full fine-tuning can fit unrestricted updates and increases gradient and optimizer state. The packed path reuses the symmetric Q4/Q8 decoder in both sweeps. NF4 with quantized scales would need a new layout, kernels and model-level validation.
+- **Optimizer.** Keep one row and one column moment per matrix and expose the step and learning rate explicitly. This reduces persistent state and uses an approximation to element-wise second moments. Adam keeps the element-wise first and second moments and offers a different convergence and storage trade-off. The adapter benchmark uses Adam for both arms to isolate the change in trainable parameters.
+- **Simulation gradients.** Differentiate the executed RK4 or heat steps and replay under the existing checkpoint budget. This preserves the derivative of the discrete objective and incurs replay cost. A continuous adjoint could use fewer retained states with a separate backward integrator. It would need tests for disagreement with discrete gradients and for backward integration error.
+- **PINN.** Encode zero endpoint values in the trial field and evaluate analytic spatial derivatives within the trainable graph. This gives exact boundary values and a short gradient path for this ansatz. General nested spatial AD would support a wider choice of networks and equations, with added differentiation and validation work. The classical solver reaches a smaller grid error in this fixture.
+- **Heat operator.** Learn an 8-by-8 map on a fixed Dirichlet sine basis. This keeps inference and parameter count small and restricts the supported domain to the trained grid, physics and initial-field family. A Fourier Neural Operator or DeepONet could address parameterized or cross-resolution problems with new architecture, training labels and generalization tests. For known fixed physics, the direct discrete sine solution reaches rounding-level accuracy with zero training cost.
+
+[Contracts, provenance and measurements](docs/AINULINDALE_SCIML.md)
+
 ## 2026-11-29 — Llama GGUF and bounded CPU inference
 
 **Status** — Implemented in 0.26.1–0.26.2 and open to owner revision

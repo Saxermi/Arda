@@ -24,6 +24,7 @@ This directory records the mathematics behind Arda's scientific features and com
 | [Host ABI and scientific tensor interchange](../docs/EARENDIL_INTEROP.md) | |
 | [Verified numerical IR and ordered scheduling](../docs/FEANOR_IR.md) | LattnerEtAl2021, EisenhoferEtAl2026, KrynskiEtAl2026 |
 | [Small CPU neural networks and tensor AD](../docs/AINULINDALE_NN.md) | [Scientific ML, quantization and memory-efficient training](planned/machine-learning.md) |
+| [LoRA and scientific ML reference problems](../docs/AINULINDALE_SCIML.md) | [Advanced fine-tuning and operator learning](planned/machine-learning.md) |
 | [Llama GGUF, causal attention and out-of-core weights](../docs/AINULINDALE_INFERENCE.md) | Larger models, optimized quantized activation products and fine-tuning |
 | [Explicit devices and distributed sparse HPC](../docs/ANCALAGON_HPC.md) | MPIForum41, HestenesStiefel1952, LaceyEtAl2025 |
 

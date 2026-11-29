@@ -2,6 +2,7 @@
 #include "activation_store.h"
 #include "cpu_kernels.h"
 #include "nn.h"
+#include "quant_kernels.h"
 
 static bool is_tensor(Val x) {
     return isobj(x, O_ARRAY) || isobj(x, O_TYPED_TENSOR);
@@ -697,6 +698,23 @@ static void matrix_edges(const Sweep *s, const TypedTensor *x, const TypedTensor
     }
 }
 
+static void quant_gemm_edges(const Sweep *s, const TypedTensor *input) {
+    if (!s->parents[0] || !input->n)
+        return;
+    const QuantizedMatrix *q = &s->node->right.o->as.quantized;
+    size_t width = (size_t)input->shape[1];
+    for (int row = 0; row < q->rows; row++)
+        for (size_t block = 0; block < q->blocks_per_row; block++) {
+            double values[QUANT_BLOCK];
+            size_t count = quant_read_block(q, row, block, values);
+            for (size_t i = 0; i < count; i++) {
+                size_t source = (block * QUANT_BLOCK + i) * width;
+                for (size_t sample = 0; sample < width; sample++)
+                    edge(s, 0, source + sample, (size_t)row * width + sample, values[i], 0);
+            }
+        }
+}
+
 static const double *packed_saved(const TypedTensor *t) {
     return !t->buffer->as.buffer.offload && typed_contiguous(t)
                ? (const double *)typed_element(t, (ptrdiff_t)t->offset)
@@ -874,6 +892,9 @@ static void visit_node(VM *v, TensorAD *n, Obj *stop, Val *work, bool forward, V
         break;
     case AD_NN_CONV:
         conv_edges(&s, &x, &y, &z);
+        break;
+    case AD_QUANT_GEMM:
+        quant_gemm_edges(&s, &x);
         break;
     case AD_SPARSE_MATVEC:
         sparse_edges(&s, &x, &y);

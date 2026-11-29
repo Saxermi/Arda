@@ -74,7 +74,7 @@ OBJ := $(patsubst src/%.c,$(BUILD)/%.o,$(SRC))
 LIBOBJ := $(filter-out $(BUILD)/main.o,$(OBJ))
 BIN := $(BUILD)/arda
 STAMP := $(BUILD)/flags.txt
-GENERATED := src/compute_source.h src/ode_source.h src/opt_source.h src/numerics_source.h src/uncertainty_source.h src/sim_source.h src/nn_source.h
+GENERATED := src/compute_source.h src/ode_source.h src/opt_source.h src/numerics_source.h src/uncertainty_source.h src/sim_source.h src/nn_source.h src/sciml_source.h
 FORMAT_FILES := $(filter-out $(GENERATED) src/native_mathml.h,$(wildcard src/*.c src/*.h)) include/arda.h tests/host_embed.c
 .PHONY: all arda libarda.a libarda.so test test-reference test-host test-python test-mpi sanitize clean FORCE check-generated format format-check
 all: arda libarda.a libarda.so
@@ -114,6 +114,8 @@ src/sim_source.h: lib/sim.arda tools/embed_sim.py tools/embed_module.py
 	$(PYTHON) tools/embed_sim.py
 src/nn_source.h: lib/nn.arda tools/embed_nn.py tools/embed_module.py
 	$(PYTHON) tools/embed_nn.py
+src/sciml_source.h: lib/sciml.arda tools/embed_sciml.py tools/embed_module.py
+	$(PYTHON) tools/embed_sciml.py
 check-generated:
 	$(PYTHON) tools/embed_mathml.py --check-inputs
 	$(PYTHON) tools/embed_compute.py --check
@@ -123,6 +125,7 @@ check-generated:
 	$(PYTHON) tools/embed_numerics.py --check
 	$(PYTHON) tools/embed_uncertainty.py --check
 	$(PYTHON) tools/embed_nn.py --check
+	$(PYTHON) tools/embed_sciml.py --check
 
 .PHONY: generate-mathml check-mathml
 generate-mathml:

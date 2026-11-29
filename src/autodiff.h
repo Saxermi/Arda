@@ -28,6 +28,7 @@ typedef enum {
     AD_MATMUL,
     AD_NN_PATCHES,
     AD_NN_CONV,
+    AD_QUANT_GEMM,
     AD_NN_CLASS,
     AD_SPARSE_MATVEC,
     AD_CHECKPOINT,

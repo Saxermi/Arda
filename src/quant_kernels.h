@@ -17,6 +17,7 @@ typedef struct {
 } QuantKernels;
 
 double quant_reference_dot(const double *weight, const double *input, size_t count);
+size_t quant_read_block(const QuantizedMatrix *q, int row, size_t index, double *output);
 void quant_reference_accumulate(double *output, const double *input, const double *weights,
                                 size_t depth, size_t columns, ptrdiff_t row_stride);
 const QuantKernels *quant_simd_kernels(unsigned features);

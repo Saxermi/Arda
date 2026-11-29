@@ -1,4 +1,5 @@
 #include "quant_kernels.h"
+#include "autodiff.h"
 #include "typed_tensor.h"
 
 #include <float.h>
@@ -175,6 +176,14 @@ static size_t block_count(const QuantizedMatrix *q, size_t begin) {
     return left < QUANT_BLOCK ? left : QUANT_BLOCK;
 }
 
+size_t quant_read_block(const QuantizedMatrix *q, int row, size_t index, double *output) {
+    size_t start = (size_t)row * q->blocks_per_row + index;
+    size_t count = block_count(q, index * QUANT_BLOCK);
+    const unsigned char *raw = q->buffer->as.buffer.data + start * block_bytes(q->q4);
+    decode_block(raw, count, q->q4, output, NULL);
+    return count;
+}
+
 static Val dequantize(VM *v, const QuantizedMatrix *q) {
     int shape[2] = {q->rows, q->columns};
     Obj *out = typed_new(v, DT_F64, 2, shape);
@@ -324,10 +333,10 @@ static Val lowp_matmul(VM *v, Val left, Val right, KernelMode mode) {
     return objval(out);
 }
 
-enum { QUANTIZE, DEQUANTIZE, INFO, GEMV, GEMM, LOWP_MATMUL, BACKENDS, OPS };
-static const char *const names[] = {"quantize", "dequantize",  "info",    "gemv",
-                                    "gemm",     "lowp_matmul", "backends"};
-static const int required[] = {2, 1, 1, 2, 2, 2, 0};
+enum { QUANTIZE, DEQUANTIZE, INFO, GEMV, GEMM, LOWP_MATMUL, BACKENDS, FROZEN_GEMM, OPS };
+static const char *const names[] = {"quantize", "dequantize",  "info",     "gemv",
+                                    "gemm",     "lowp_matmul", "backends", "frozen_gemm"};
+static const int required[] = {2, 1, 1, 2, 2, 2, 0, 2};
 _Static_assert(sizeof names / sizeof *names == OPS && sizeof required / sizeof *required == OPS,
                "quant dispatch");
 
@@ -349,6 +358,13 @@ Val quant_call(VM *v, int id, int argc, Val *args) {
                               mode_value(v, argc == 3 ? args + 2 : NULL));
     case LOWP_MATMUL:
         return lowp_matmul(v, args[0], args[1], mode_value(v, argc == 3 ? args + 2 : NULL));
+    case FROZEN_GEMM: {
+        bool tracked = isobj(args[1], O_AD);
+        if (tracked)
+            ad_validate(v, args[1]);
+        Val out = packed_product(v, packed_input(v, args[0]), ad_primal(args[1]), false, AUTO);
+        return tracked ? ad_record(v, AD_QUANT_GEMM, out, args[1], args[0], 0, NULL) : out;
+    }
     default:
         return backends(v);
     }

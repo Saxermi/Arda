@@ -1,0 +1,43 @@
+import nn
+import pde
+import sciml
+import tensor as t
+
+let pi = 3.141592653589793
+def coordinates(points,offset,width):
+    let values = []
+    for i in range(points):
+        push(values,(i+offset)/width)
+    return t.array(values,"float64",[points,1])
+
+let x = coordinates(48,1,49)
+let rhs = pi*pi*t.sin(pi*x)
+let p = [t.array([-4,-3,-2,-1,1,2,3,4],"float64",[1,8]),
+         t.array([0.4,1.2,1.3,0.9,-0.1,-0.7,-1.8,-3.6],"float64"),
+         t.zeros([8,1],"float64")]
+let state = nil
+let first = nn.mse(sciml.poisson_trial(x,p[0],p[1],p[2])["forcing"],rhs)
+let start = monotonic()
+for step in range(900):
+    let q = nn.parameters(p)
+    let trial = sciml.poisson_trial(x,q[0],q[1],q[2])
+    nn.backward(nn.mse(trial["forcing"],rhs),q)
+    let update = nn.adam(p,nn.gradients(q),state,{"lr":0.01})
+    p = update["parameters"]
+    state = update["state"]
+let seconds = monotonic()-start
+let more = coordinates(101,0,100)
+let exact = t.sin(pi*more)
+let result = sciml.poisson_trial(more,p[0],p[1],p[2])
+let residual = nn.rmse(result["forcing"],pi*pi*exact)
+let error = nn.rmse(result["value"],exact)/sqrt(t.mean(exact*exact))
+let points = 64
+let grid_x = coordinates(points,1,points+1)
+let grid = pde.grid([points],1.0/(points+1),"dirichlet")
+let b = t.to_numc(t.reshape(pi*pi*t.sin(pi*grid_x),[points]))
+let numerical = pde.poisson(grid,b)["solution"]
+let against_solver = nn.rmse(
+    t.reshape(sciml.poisson_trial(grid_x,p[0],p[1],p[2])["value"],[points]),numerical)
+if error > 0.003 or abs(t.at(result["value"],[0,0])) > 1e-14 or abs(t.at(result["value"],[100,0])) > 1e-14:
+    raise {"code":"verification","message":"PINN did not reach the Poisson accuracy or boundary check"}
+print("poisson_pinn",first,residual,error,against_solver,seconds)

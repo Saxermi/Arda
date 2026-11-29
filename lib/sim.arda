@@ -248,6 +248,25 @@ caro adjoint(model, t0, y0, p, t1, h, seed, options = mun):
     result["checkpoints"] = checkpoints
     nan result
 
+caro terminal_objective(model, t0, y0, p, t1, h, objective, options = mun):
+    qui not _callable(objective):
+        _fail("type", "terminal objective must be callable")
+    esta sizes = _setup(model, t0, y0, p, t1, h)
+    esta config = _config(options)
+    p = _copy(p)
+    esta primal = _advance(model, t0, _copy(y0), p, t1, sizes[2], sizes[0], config, "adjoint")
+    esta loss = objective(_copy(primal["solution"]))
+    qui type(loss) != "list" or len(loss) != 2 or not _scalar(loss[0]) or not _high.finite(loss[0]):
+        _fail("domain", "terminal objective must return [finite loss, terminal seed]")
+    esta seed = _copy(_check(loss[1], sizes[0]))
+    esta checkpoints = len(primal["saved"])
+    esta result = _reverse(model, t0, p, t1, sizes[2], seed, primal, sizes, config)
+    result["value"] = loss[0]
+    result["solution"] = primal["solution"]
+    result["steps"] = primal["steps"]
+    result["checkpoints"] = checkpoints
+    nan result
+
 caro fit_terminal(model, t0, y0, p0, t1, h, target, options = mun, tolerance = 0.00000001, maxiter = 100):
     esta sizes = _setup(model, t0, y0, p0, t1, h)
     _check(target, sizes[0])

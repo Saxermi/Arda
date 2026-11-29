@@ -1,0 +1,96 @@
+import ad
+import nn
+import numc as n
+import pde
+import random as r
+import sciml
+import stats as st
+import tensor as t
+
+let points = 64
+let modes = 8
+let dx = 1.0/(points+1)
+let grid = pde.grid([points],dx,"dirichlet")
+let time = 0.125
+let dt = 0.00048828125
+let k = 0.1
+let basis = sciml.sine_basis(points,modes)
+let known_basis = sciml.sine_basis(points,16)
+let wider = t.permute(known_basis,[1,0])
+let damping = t.zeros([16,16],"float64")
+let pi = 3.141592653589793
+for i in range(16):
+    let sine = sin(pi*(i+1)/(2*(points+1)))
+    let eigenvalue = 4*sine*sine/(dx*dx)
+    t.put(damping,[i,i],ad.pow(1-dt*k*eigenvalue,time/dt))
+
+def fields(count,seed):
+    let generator = r.generator(seed)
+    let coefficients = t.reshape(r.uniform(generator,-1,1,count*16),[count,16])
+    return t.matmul(coefficients,wider)
+
+def solve(batch):
+    let rows = t.shape(batch)[0]
+    let values = []
+    for i in range(rows):
+        let x = t.to_numc(t.reshape(t.slice(batch,0,i,i+1),[points]))
+        let y = pde.heat(grid,x,k,time,dt)["solution"]
+        for j in range(points):
+            push(values,y[j])
+    return t.array(values,"float64",[rows,points])
+
+let train = fields(32,133)
+let test = fields(12,842)
+let start = monotonic()
+let expected = solve(train)
+let data_seconds = monotonic()-start
+let reference = solve(test)
+
+let weights = t.zeros([modes,modes],"float64")
+let state = nil
+start = monotonic()
+for step in range(250):
+    let q = ad.variable(weights)
+    nn.backward(nn.mse(sciml.spectral_operator(train,basis,q),expected),[q])
+    let update = nn.adam([weights],[ad.grad(q)],state,{"lr":0.04})
+    weights = update["parameters"][0]
+    state = update["state"]
+let train_seconds = monotonic()-start
+
+let predicted = sciml.spectral_operator(test,basis,weights)
+let relative = []
+for i in range(t.shape(test)[0]):
+    let observed = t.slice(reference,0,i,i+1)
+    let difference = t.slice(predicted,0,i,i+1)-observed
+    push(relative,sqrt(t.sum(difference*difference)/t.sum(observed*observed)))
+let worst = 0.0
+for err in relative:
+    if err > worst:
+        worst = err
+let median = st.median(n.array(relative))
+let analytical = sciml.spectral_operator(test,known_basis,damping)
+let gap = analytical-reference
+let analytic_error = sqrt(t.sum(gap*gap)/t.sum(reference*reference))
+if analytic_error > 0.000000000001:
+    raise {"code":"verification","message":"discrete sine solution disagrees with the heat solver"}
+
+let inference_trials = []
+let solve_trials = []
+let analytic_trials = []
+for sample in range(7):
+    collect()
+    start = monotonic()
+    sciml.spectral_operator(test,basis,weights)
+    push(inference_trials,monotonic()-start)
+    start = monotonic()
+    solve(test)
+    push(solve_trials,monotonic()-start)
+    start = monotonic()
+    sciml.spectral_operator(test,known_basis,damping)
+    push(analytic_trials,monotonic()-start)
+
+if worst > 0.003:
+    raise {"code":"verification","message":"heat neural operator missed the held-out relative L2 bound"}
+print("heat_operator",median,worst,data_seconds,train_seconds,
+      st.median(n.array(inference_trials)),st.median(n.array(solve_trials)),
+      analytic_error,st.median(n.array(analytic_trials)))
