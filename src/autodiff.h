@@ -59,6 +59,7 @@ void ad_trace_checkpoint(VM *v, const TensorAD *node);
 
 Val ad_sparse_matvec(VM *v, Obj *pattern, Val values, Val input);
 Val ad_primal(Val value);
+const char *ad_name(int id);
 void ad_validate(VM *v, Val value);
 Val ad_unary(VM *v, ADOperation op, Val input, Val exponent);
 Val ad_record(VM *v, ADOperation op, Val value, Val left, Val right, int axis, const int *axes);

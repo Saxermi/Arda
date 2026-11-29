@@ -2,6 +2,25 @@
 
 Record the question, evidence, decision or recommendation, and when to revisit it. Use **Proposed** while a decision is open and **Accepted** once it is agreed. Link to the benchmark or roadmap that supports each entry.
 
+## 2026-11-29 — Replicated MPI training and explicit ML measurements
+
+**Status** — Implemented in 0.26.5 and open to owner revision
+
+- **Optimizer state.** Synchronize the initial model and checkpoint from rank zero, reduce the gradient as a sample-weighted mean, and update a complete AdamW replica on every rank. This reuses the validated optimizer and keeps each rank ready for the next batch. Each rank retains all parameters and moments. A root-only optimizer would avoid duplicate optimizer work and need a parameter broadcast per update. Sharding could reduce moment storage and would require a separate distributed ownership and restart protocol.
+- **Communication.** Reduce one Float64 vector per parameter tensor. This preserves tensor boundaries and keeps packing logic small. Gradient buckets could reduce collective startup costs for many small layers at the cost of explicit packing, additional transient storage and bucket ownership tests.
+- **Reporting.** Register static ML formulas and collect bounded observed metrics through explicit calls. This keeps measurement code outside the regular training and inference paths. Automatic per-operation tracing could expose finer timings and would add event storage, instrumentation overhead and a trace retention policy.
+
+[API, references and local measurements](docs/AINULINDALE_DISTRIBUTED.md)
+
+## 2026-11-29 — Fourier Neural Operator for periodic heat
+
+**Status** — Implemented alongside the fixed Dirichlet reference in 0.26.4 and open to owner revision
+
+- **Fourier path.** Multiply the retained spectrum by a learned complex channel matrix at each mode. Apply cosine and sine projections in real Float64 tensor operations so the existing AD engine differentiates the layer at arbitrary grid lengths. The direct projections cost work proportional to grid length times retained modes and store both bases. A batched real FFT plus an adjoint could scale better as grids and mode counts grow. It would require transform and dtype API work and tests for normalization, Hermitian symmetry and Nyquist handling.
+- **Conditioning.** Supply temperature, scaled diffusivity and two pointwise interaction features to a small FNO block. These features help represent the smooth dependence of mode damping on the diffusivity. A deeper model with only raw temperature and diffusivity could learn its own features and would need a separate training and validation budget. The periodic reference tests interpolation in a spatially constant diffusivity and transfers the same weights from 24 to 48 points. The classical solver accepts the diffusivity directly and remains the faster route for this known PDE fixture.
+
+[Architecture and measurements](docs/AINULINDALE_SCIML.md#periodic-heat-fourier-neural-operator)
+
 ## 2026-11-29 — Low-rank adaptation and scientific ML baselines
 
 **Status** — Implemented in 0.26.3–0.26.4 and open to owner revision
@@ -10,7 +29,7 @@ Record the question, evidence, decision or recommendation, and when to revisit i
 - **Optimizer.** Keep one row and one column moment per matrix and expose the step and learning rate explicitly. This reduces persistent state and uses an approximation to element-wise second moments. Adam keeps the element-wise first and second moments and offers a different convergence and storage trade-off. The adapter benchmark uses Adam for both arms to isolate the change in trainable parameters.
 - **Simulation gradients.** Differentiate the executed RK4 or heat steps and replay under the existing checkpoint budget. This preserves the derivative of the discrete objective and incurs replay cost. A continuous adjoint could use fewer retained states with a separate backward integrator. It would need tests for disagreement with discrete gradients and for backward integration error.
 - **PINN.** Encode zero endpoint values in the trial field and evaluate analytic spatial derivatives within the trainable graph. This gives exact boundary values and a short gradient path for this ansatz. General nested spatial AD would support a wider choice of networks and equations, with added differentiation and validation work. The classical solver computes the solution on its grid without training. Grid refinement can reduce its discretization error.
-- **Heat operator.** Learn an 8-by-8 map on a fixed Dirichlet sine basis. This keeps inference and parameter count small and restricts the supported domain to the trained grid, physics and initial-field family. A Fourier Neural Operator or DeepONet could address parameterized or cross-resolution problems with new architecture, training labels and generalization tests. For known fixed physics, the direct discrete sine solution reaches rounding-level accuracy with zero training cost.
+- **Heat operator.** Learn an 8-by-8 map on a fixed Dirichlet sine basis. This keeps inference and parameter count small and restricts the supported domain to the trained grid, physics and initial-field family. The separate periodic Fourier Neural Operator evaluates parameter conditioning and grid transfer. A DeepONet could handle other input and query grids with its own architecture, training labels and generalization tests. For known fixed physics, the direct discrete sine solution reaches rounding-level accuracy with zero training cost.
 
 [Contracts, provenance and measurements](docs/AINULINDALE_SCIML.md)
 

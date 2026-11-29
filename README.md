@@ -8,12 +8,19 @@ Arda is an independent, open-source, research-driven scientific programming lang
 
 Its long-term goal is to combine scientifically validated numerical algorithms with adaptive execution, from ordinary laptops to distributed research clusters. The language brings native numerical data structures and algorithms to an indentation-based runtime for physics, engineering, and other computational research.
 
-**Development version** — Arda 0.26.4 — Memory-Efficient Fine-Tuning and Scientific ML
+**Development version** — Arda 0.26.5 — Distributed Training and ML Reports
+
+Train small models with synchronous MPI data parallelism and replicated
+AdamW state. Export static formulas for layers, attention, losses and the
+chain rule. Record timings, memory and accuracy tolerances with
+`mlreport` and the experiment manifest API.
+[Distributed training and ML reporting](docs/AINULINDALE_DISTRIBUTED.md)
 
 Train low-rank adapters with `nn.lora_linear` or `nn.qlora_linear`. The base
 weights remain frozen while gradients continue through the layer. Arda includes
 CPU examples for Neural ODEs, diffusivity estimation from sparse probes, a
-Poisson PINN and learning the 1D heat solution operator.
+Poisson PINN and operator learning for 1D heat. The Fourier Neural Operator
+example takes thermal diffusivity as an input and evaluates on a finer grid.
 [Fine-tuning and scientific ML results](docs/AINULINDALE_SCIML.md)
 
 Use `llm` to run a supported Llama GGUF model on a CPU. The module offers
@@ -547,9 +554,9 @@ single-host MPI validation and the remaining hardware acceptance cases.
 
 Read the [full master roadmap](ROADMAP.md) for detailed subversions, architecture, benchmark targets, research references, and development codenames.
 
-The development build includes small CPU training models and a Llama GGUF
-inference path with mapped and streamed weights. The roadmap next covers
-bounded fine-tuning experiments and larger inference validation workloads.
+The development build includes small CPU models, low-rank fine-tuning, MPI
+data-parallel training and Llama GGUF inference with mapped and streamed weights.
+The roadmap tracks larger inference workloads and scientific developer tools.
 
 ## Limitations and safety
 

@@ -158,3 +158,29 @@ class NeuralReferences(unittest.TestCase):
             v = .87*v + .13*g*g
             p = p*(1-.015*.05) - .015*(m/(1-.6**step))/(np.sqrt(v/(1-.87**step)) + 1e-4)
         np.testing.assert_allclose(actual, [p, m, v], atol=2e-14, rtol=0)
+
+    def test_scaled_dot_product_attention_and_vjp(self):
+        rng = np.random.default_rng(2605)
+        q, k, v, seed = [rng.normal(size=s) for s in ((3, 4), (5, 4), (5, 2), (3, 2))]
+        text = self.run_code(f"""
+        import ad
+        import nn
+        import tensor as t
+        let q = ad.variable({array(q)})
+        let k = ad.variable({array(k)})
+        let v = ad.variable({array(v)})
+        let y = nn.attention(q,k,v)
+        ad.backward(t.sum(y*{array(seed)}))
+        print(t.tolist(ad.value(y)))
+        print(t.tolist(ad.grad(q)))
+        print(t.tolist(ad.grad(k)))
+        print(t.tolist(ad.grad(v)))
+        """, stress=True)
+        scores = q @ k.T / 2
+        exp_scores = np.exp(scores - scores.max(axis=1, keepdims=True))
+        p = exp_scores / exp_scores.sum(axis=1, keepdims=True)
+        dp = seed @ v.T
+        ds = p * (dp - (p*dp).sum(axis=1, keepdims=True))
+        expected = [p @ v, ds @ k / 2, ds.T @ q / 2, p.T @ seed]
+        for got, want in zip(map(ast.literal_eval, text.splitlines()), expected):
+            np.testing.assert_allclose(got, want, atol=2e-14, rtol=1e-13)

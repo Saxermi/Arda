@@ -37,7 +37,7 @@ typedef struct {
     int dim, ff, heads, kv_heads, layer_count, head, kv_width, rope, capacity, position;
     double epsilon, base;
     size_t kv_bytes, scratch_bytes, cache_used, *cache_offset, owned_bytes;
-    uint64_t logical_bytes, pread_bytes, read_calls, cache_hits, prefetch_bytes;
+    uint64_t parameters, logical_bytes, pread_bytes, read_calls, cache_hits, prefetch_bytes;
     double read_seconds;
     Obj *kv, *scratch, *weights, *cache, *window;
     const unsigned char *mapping;
@@ -208,7 +208,15 @@ static bool bind_weights(Llm *s) {
     // This path covers the bias-free Llama decoder. Refuse variants that add
     // operations or tensors outside the checked layout.
     size_t count = 2 + (s->output != s->embedding) + (size_t)s->layer_count * WEIGHTS_PER_LAYER;
-    return file->count == count;
+    if (file->count != count)
+        return false;
+    for (size_t i = 0; i < count; i++) {
+        size_t n = file->items[i].tensor.n;
+        if (n > INT64_MAX - s->parameters)
+            return false;
+        s->parameters += n;
+    }
+    return true;
 }
 
 static uint64_t row_bytes(const ModelTensor *w) {
@@ -634,6 +642,7 @@ static Val evaluate(VM *v, Llm *s, Val *ids, int count) {
 static Val stats(VM *v, Llm *s) {
     Obj *out = newobj(v, O_MAP);
     field(v, out, "weights", objval(string(v, weight_modes[s->config.mode])));
+    field(v, out, "parameters", integer((int64_t)s->parameters));
     field(v, out, "context", integer(s->config.context));
     field(v, out, "position", integer(s->position));
     field(v, out, "batch_tokens", integer(s->config.batch));

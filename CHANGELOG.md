@@ -2,9 +2,14 @@
 
 All notable changes to Arda are recorded here. Planned features are documented in [ROADMAP.md](ROADMAP.md), not listed as implemented.
 
+## 0.26.5 — Distributed training and ML reports (development)
+
+- Add synchronous Float64 data-parallel AdamW with sample-weighted MPI reductions, rank-zero checkpoint restart and a rank-independent sample partition.
+- Add scaled dot-product attention, static ML equations and bounded training and Llama inference reports. [API and validation](docs/AINULINDALE_DISTRIBUTED.md)
+
 ## 0.26.4 — Scientific machine learning (development)
 
-- Add checkpointed terminal objectives and sparse observation loss. Ship and verify CPU examples for Neural ODE fitting, inverse heat diffusivity, a Poisson PINN and a learned spectral heat operator. [Examples and verification](docs/AINULINDALE_SCIML.md)
+- Add checkpointed terminal objectives and sparse observation loss. Ship and verify CPU examples for Neural ODE fitting, inverse heat diffusivity, a Poisson PINN and a learned spectral heat operator. Add a differentiable Fourier convolution and a parameterized periodic heat FNO with cross-grid tests. [Examples and verification](docs/AINULINDALE_SCIML.md)
 
 ## 0.26.3 — Memory-efficient fine-tuning (development)
 

@@ -181,3 +181,45 @@ class SciMLReferences(unittest.TestCase):
         gram, prediction, numerical = map(ast.literal_eval, text.splitlines())
         np.testing.assert_allclose(gram, np.eye(3), atol=2e-14, rtol=0)
         np.testing.assert_allclose(prediction[0], numerical, atol=2e-14, rtol=0)
+
+    def test_fourier_convolution_against_numpy_fft_and_directional_derivatives(self):
+        rng = np.random.default_rng(26045)
+        for points in (9, 12):
+            with self.subTest(points=points):
+                x = rng.normal(size=(2, points, 2))
+                w = rng.normal(size=(4, 2, 3))
+                v = rng.normal(size=w.shape)
+                seed = rng.normal(size=(2, points, 3))
+                text = self.run_code(f"""
+                import ad
+                import sciml
+                import tensor as t
+                let x = ad.variable(t.permute({array(x.transpose(0,2,1))},[0,2,1]))
+                let real = ad.variable({array(w)})
+                let imag = ad.variable({array(v)})
+                let basis = sciml.fourier_basis({points},4)
+                let y = sciml.fourier_convolution(x,basis,real,imag)
+                ad.backward(t.sum(y*{array(seed)}))
+                print(t.tolist(ad.value(y)))
+                print(t.tolist(ad.grad(x)))
+                print(t.tolist(ad.grad(real)))
+                print(t.tolist(ad.grad(imag)))
+                """, stress=True)
+                out, *grads = map(ast.literal_eval, text.splitlines())
+
+                def fft_convolution(field, real, imag):
+                    freq = np.fft.rfft(field, axis=1)
+                    output = np.zeros((2, freq.shape[1], 3), dtype=complex)
+                    output[:, :4] = np.einsum("bki,kio->bko", freq[:, :4], real + 1j*imag)
+                    return np.fft.irfft(output, n=points, axis=1)
+
+                np.testing.assert_allclose(out, fft_convolution(x, w, v), atol=1e-13, rtol=1e-13)
+                args = [x, w, v]
+                for i, grad in enumerate(grads):
+                    dx = rng.normal(size=args[i].shape)
+                    eps = 1e-5
+                    upper, lower = args.copy(), args.copy()
+                    upper[i], lower[i] = args[i] + eps*dx, args[i] - eps*dx
+                    difference = (fft_convolution(*upper) - fft_convolution(*lower))/(2*eps)
+                    self.assertAlmostEqual(np.sum(grad*dx), np.sum(seed*difference), delta=1e-8)
+                np.testing.assert_array_equal(grads[2][0], np.zeros((2, 3)))

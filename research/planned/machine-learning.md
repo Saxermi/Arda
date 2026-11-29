@@ -1,6 +1,6 @@
 # Scientific machine learning and low-memory inference
 
-**Status** — Arda implements [small Float64 CPU models](../../docs/AINULINDALE_NN.md) with tensor AD and [CPU Llama GGUF inference](../../docs/AINULINDALE_INFERENCE.md) with mapped or streamed weights. Arda 0.26.3–0.26.4 add [low-rank adapters, factored optimizer state and four scientific ML references](../../docs/AINULINDALE_SCIML.md). Larger models and distributed training follow the roadmap.
+**Status** — Arda implements [small Float64 CPU models](../../docs/AINULINDALE_NN.md) with tensor AD and [CPU Llama GGUF inference](../../docs/AINULINDALE_INFERENCE.md) with mapped or streamed weights. Arda 0.26.3–0.26.4 add [low-rank adapters, factored optimizer state and scientific ML references including a parameterized Fourier Neural Operator](../../docs/AINULINDALE_SCIML.md). Arda 0.26.5 adds [MPI data parallelism and ML reporting](../../docs/AINULINDALE_DISTRIBUTED.md). Large-model training and sharding follow the roadmap.
 
 | Capability | Baseline and alternatives | Reliability, cost and hardware | Recommended validation |
 | --- | --- | --- | --- |

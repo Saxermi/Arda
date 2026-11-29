@@ -1,0 +1,222 @@
+# Synchronous data-parallel Float64 training with replicated AdamW state.
+import "std:mpi" as _mpi
+import "std:nn" as _nn
+import "std:_nn" as _native_nn
+import "std:tensor" as _t
+import "std:ad" as _ad
+
+let _adamw_kind = 2
+let _option_names = ["lr","beta1","beta2","epsilon","weight_decay"]
+
+def _agree(comm, issue, stage):
+    let candidate = _mpi.size(comm)
+    if issue != nil:
+        candidate = _mpi.rank(comm)
+    let failed = _mpi.allreduce(comm,candidate,"min")
+    if failed < _mpi.size(comm):
+        let message = stage+" failed on rank "+str(failed)
+        if issue != nil:
+            message = message+": "+issue["message"]
+        raise {"code":"distnn_rank","message":message,"stage":stage,"rank":failed,"local_error":issue}
+
+def _numeric(value):
+    return (type(value) == "float" or type(value) == "int") and value-value == 0
+
+def _options(options):
+    if options != nil:
+        if type(options) != "map":
+            raise {"code":"type","message":"AdamW options must be a map"}
+        for key in keys(options):
+            if not (key in _option_names) or not _numeric(options[key]):
+                raise {"code":"domain","message":"invalid distributed AdamW option"}
+
+def _validate_tensors(tensors):
+    if type(tensors) != "list" or len(tensors) == 0:
+        raise {"code":"shape","message":"distributed training requires a nonempty tensor list"}
+    for value in tensors:
+        if type(value) == "ad" or len(_t.shape(value)) == 0 or _t.bytes(value) == 0:
+            raise {"code":"shape","message":"replica tensors must be ordinary and nonempty"}
+        _native_nn.finite(value)
+
+def _broadcast_tensors(comm, tensors, root):
+    let count = 0
+    if root:
+        count = len(tensors)
+    count = _mpi.broadcast(comm,count,0)
+    let result = []
+    for i in range(count):
+        let shape = []
+        if root:
+            shape = _t.shape(tensors[i])
+        let dimensions = _mpi.broadcast(comm,len(shape),0)
+        let elements = 1
+        for axis in range(dimensions):
+            let n = 0
+            if root:
+                n = shape[axis]
+            n = _mpi.broadcast(comm,n,0)
+            elements = elements*n
+            if not root:
+                push(shape,n)
+        let payload = nil
+        let issue = nil
+        try:
+            if root:
+                payload = _t.reshape(tensors[i]*1.0,[elements])
+            else:
+                payload = _t.zeros([elements],"float64")
+        catch error:
+            issue = error
+        _agree(comm,issue,"replica_buffer")
+        push(result,_t.readonly(_t.reshape(_mpi.broadcast(comm,payload,0),shape)))
+    return result
+
+def _broadcast_options(comm, options, root):
+    let output = {}
+    for key in _option_names:
+        let value = 0.0
+        let present = 0
+        if root and options != nil and key in keys(options):
+            present = 1
+            value = options[key]*1.0
+        if _mpi.broadcast(comm,present,0) == 1:
+            output[key] = _mpi.broadcast(comm,value,0)
+    return output
+
+def start(comm, model = nil, seed = 0, options = nil):
+    let root = _mpi.rank(comm) == 0
+    let parameters = nil
+    let old = nil
+    let step = 0
+    let issue = nil
+    if root:
+        try:
+            if type(model) == "string":
+                model = _nn.load(model)
+            if type(seed) != "int" or type(model) != "map":
+                raise {"code":"type","message":"rank zero requires a model and an Int64 seed"}
+            parameters = model["parameters"]
+            old = model["state"]
+            _validate_tensors(parameters)
+            _options(options)
+            if old != nil:
+                step = old["step"]
+                if old["kind"] != _adamw_kind or type(step) != "int" or step < 1:
+                    raise {"code":"nn_state","message":"distributed resume requires AdamW state"}
+                _options(old["options"])
+                let first = old["first_moment"]
+                let second = old["second_moment"]
+                _validate_tensors(first)
+                _validate_tensors(second)
+                if len(first) != len(parameters) or len(second) != len(parameters):
+                    raise {"code":"shape","message":"AdamW state and parameter counts differ"}
+                for i in range(len(parameters)):
+                    _native_nn.same_shape(parameters[i],first[i])
+                    _native_nn.same_shape(parameters[i],second[i])
+        catch error:
+            issue = error
+    _agree(comm,issue,"initialize")
+    if not root:
+        seed = 0
+    seed = _mpi.broadcast(comm,seed,0)
+    parameters = _broadcast_tensors(comm,parameters,root)
+    let config = _broadcast_options(comm,options,root)
+    step = _mpi.broadcast(comm,step,0)
+    let state = nil
+    if step != 0:
+        let first = nil
+        let second = nil
+        let old_config = nil
+        if root:
+            first = old["first_moment"]
+            second = old["second_moment"]
+            old_config = old["options"]
+        first = _broadcast_tensors(comm,first,root)
+        second = _broadcast_tensors(comm,second,root)
+        state = {"kind":_adamw_kind,"step":step,"first_moment":first,
+                 "second_moment":second,"options":_broadcast_options(comm,old_config,root)}
+    return {"parameters":parameters,"state":state,"seed":seed,"options":config}
+
+def partition(comm, samples):
+    if type(samples) != "int" or samples < 0 or samples > 16000000:
+        raise {"code":"shape","message":"partition requires a sample count within the array limit"}
+    let ranks = _mpi.size(comm)
+    let rank = _mpi.rank(comm)
+    let extra = samples%ranks
+    let count = int((samples-extra)/ranks)
+    let start = rank*count+extra
+    if rank < extra:
+        start = rank*(count+1)
+        count = count+1
+    return [start,start+count]
+
+def step(comm, replica, local_samples, objective = nil):
+    let parameters = nil
+    let gradients = nil
+    let loss = 0.0
+    let issue = nil
+    try:
+        parameters = replica["parameters"]
+        if type(local_samples) != "int" or local_samples < 0:
+            raise {"code":"shape","message":"local sample count must be a nonnegative Int64"}
+        if local_samples > 0:
+            let active = _nn.parameters(parameters)
+            let value = objective(active)
+            loss = _ad.value(value)
+            if not _numeric(loss):
+                raise {"code":"nonfinite","message":"training objective must return a finite scalar mean"}
+            if type(value) == "ad":
+                _nn.backward(value,active)
+                gradients = _nn.gradients(active)
+    catch error:
+        issue = error
+    _agree(comm,issue,"objective")
+    let samples = _mpi.allreduce(comm,local_samples,"sum")
+    if samples == 0:
+        raise {"code":"shape","message":"global training batch is empty"}
+    let scale = local_samples/samples
+    let buffers = []
+    try:
+        for i in range(len(parameters)):
+            let n = int(_t.bytes(parameters[i])/8)
+            let gradient = nil
+            if gradients != nil:
+                gradient = gradients[i]
+            if gradient == nil:
+                push(buffers,_t.zeros([n],"float64"))
+            else:
+                push(buffers,_t.reshape(gradient*scale,[n]))
+    catch error:
+        issue = error
+    _agree(comm,issue,"gradient_buffer")
+    let mean = _mpi.allreduce(comm,loss*(scale*1.0),"sum")
+    let averages = []
+    for i in range(len(buffers)):
+        let sum_gradient = _mpi.allreduce(comm,buffers[i],"sum")
+        push(averages,_t.reshape(sum_gradient,_t.shape(parameters[i])))
+    let next = nil
+    try:
+        if not _numeric(mean):
+            raise {"code":"nonfinite","message":"global mean loss is outside the Float64 range"}
+        next = _nn.adamw(parameters,averages,replica["state"],replica["options"])
+        let p = next["parameters"]
+        let state = next["state"]
+        for i in range(len(p)):
+            p[i] = _t.readonly(p[i])
+            state["first_moment"][i] = _t.readonly(state["first_moment"][i])
+            state["second_moment"][i] = _t.readonly(state["second_moment"][i])
+        next["seed"] = replica["seed"]
+        next["options"] = replica["options"]
+    catch error:
+        issue = error
+    _agree(comm,issue,"optimizer")
+    return {"replica":next,"loss":mean,"samples":samples}
+
+def save(comm, path, replica, max_bytes = nil):
+    let issue = nil
+    if _mpi.rank(comm) == 0:
+        try:
+            _nn.save(path,replica["parameters"],replica["state"],max_bytes)
+        catch error:
+            issue = error
+    _agree(comm,issue,"checkpoint")

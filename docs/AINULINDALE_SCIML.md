@@ -137,6 +137,69 @@ on the same grid and physics. It has been evaluated on the prescribed
 initial-field family.
 [Heat operator example](../examples/heat_operator.arda)
 
+### Periodic heat Fourier Neural Operator
+
+[The periodic heat example](../examples/heat_fno.arda) trains one FNO block
+on a unit-length periodic domain. It predicts the field at time $1/16$ and
+takes a spatially constant diffusivity as input. With $z=(\kappa-0.10)/0.06$,
+the pointwise features are $[u_0,zu_0,z^2u_0,z]$. A learned lift maps the
+features to six channels. A spectral convolution and pointwise affine map
+contribute to the same tanh activation. A final linear projection returns
+one temperature channel. The 432 stored Float64 parameters include the
+imaginary DC entries, which have zero effect on real outputs.
+
+`sciml.fourier_basis(points, modes)` precomputes read-only cosine and sine
+matrices with common normalization per mode. Mode indices run from zero
+to `modes-1`. Even-grid Nyquist lies outside the accepted mode range.
+`sciml.fourier_convolution(fields, basis, real_weights, imag_weights)`
+takes Float64 `[batch, points, in]` fields and two `[modes, in, out]` weight
+tensors. It multiplies each retained complex coefficient by its channel
+matrix and reconstructs a real `[batch, points, out]` tensor. Existing tensor
+AD differentiates inputs and both weight tensors. The projections cost
+$O(B N K(C_{\rm in}+C_{\rm out}))$ and mode-wise mixing costs
+$O(B K C_{\rm in} C_{\rm out})$ for batch size $B$, grid length $N$ and $K$
+retained frequencies. The basis stores $2NK$ Float64 values.
+
+Train on 28 seeded fields of 24 points with diffusivities 0.04 through 0.16
+in steps of 0.02. Initial fields contain a mean and the first four frequency
+pairs, with independent uniform coefficients in $[-0.5,0.5]$. Use Adam at
+0.008 for 1,000 steps, cycling batches of seven. The labels use Arda's
+explicit heat solver with 128 steps of size $1/2048$. Test 12 new field and
+diffusivity pairs at 0.05 through 0.15 in steps of 0.02, on the original grid
+and on 48 points. Both resolutions sample the same held-out fields. The model
+weights and retained frequencies stay fixed. The spectral baseline uses
+the same modal form as the earlier Dirichlet operator, with exact periodic
+multipliers at the midpoint diffusivity 0.10.
+
+| Held-out grid | FNO relative L2 median / worst | Fixed spectral relative L2 median / worst | FNO / fixed spectral / time-step solver per batch |
+| --- | ---: | ---: | ---: |
+| 24 points | 1.63% / 3.30% | 10.68% / 34.58% | 1.90 / 0.064 / 0.174 ms |
+| 48 points | 2.18% / 5.29% | 10.41% / 34.23% | 3.47 / 0.126 / 0.318 ms |
+
+The batch is 12 fields. Median training time was 2.31 seconds, and generating
+the training labels took 0.47 ms. Peak budgeted tensor memory through training
+was 169,328 bytes. The five-process timing method and CPU build are the same as
+below. The time stepper includes per-field input and output conversion. The
+FNO reduces the error of the fixed surrogate across this range of diffusivities.
+On this small fixture it takes about eleven times as long as direct time
+stepping. Generalization was checked for in-range scalar diffusivities and one
+finer resolution. Changing the boundary conditions, using spatially variable
+diffusivity or adding higher-frequency initial fields defines a different
+evaluation.
+
+```sh
+taskset -c 0 ./arda examples/heat_fno.arda
+```
+
+The reference test compares odd and even grids, multiple channels and strided
+fields against NumPy's real FFT. Finite differences independently check the
+gradients of the input and both weight tensors. A real FFT backend with a
+dedicated adjoint could improve scaling at larger mode counts. Li et al.
+introduce the Fourier layer and evaluate parameterized PDEs on multiple
+resolutions. Recent work on performance under parameter and discretization
+shifts motivates testing the two axes separately.
+[Independent reference](../tests/reference_sciml.py) · [Fourier Neural Operator](https://arxiv.org/abs/2010.08895) · [Failure modes in neural operators](https://arxiv.org/abs/2601.11428)
+
 ## Reproducing the measurements
 
 Measurements used Linux x86-64 on an Intel Xeon Platinum 8573C, GCC 14.2.0,
@@ -152,7 +215,7 @@ export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 taskset -c 0 python3 benchmarks/lora_training.py
 taskset -c 0 bash -c '
   for trial in 1 2 3 4 5; do
-    for example in neural_ode inverse_heat poisson_pinn heat_operator; do
+    for example in neural_ode inverse_heat poisson_pinn heat_operator heat_fno; do
       ./arda "examples/$example.arda" || exit
     done
   done
@@ -165,16 +228,17 @@ make test-reference
 
 | Configuration | Regression tests | Reference tests |
 | --- | ---: | ---: |
-| Portable | 387 passed, 2 skipped | 105 passed, 12 skipped |
-| Portable ASan/UBSan/LSan | 387 passed, 2 skipped | 105 passed, 12 skipped |
-| OpenBLAS/LAPACK | 387 passed, 2 skipped | 117 passed |
+| Portable | 388 passed, 2 skipped | 106 passed, 12 skipped |
+| Portable ASan/UBSan/LSan | 388 passed, 2 skipped | 106 passed, 12 skipped |
+| OpenBLAS/LAPACK | 388 passed, 2 skipped | 118 passed |
 
 The regression skips in these builds require LLVM or an OpenCL CPU
-provider. The portable reference skips require LAPACK. An LLVM/OpenMP build
-passed 13 focused backend and Scientific ML tests. The OpenMPI/OpenCL build
+provider. The portable reference skips require LAPACK. Before the FNO
+addition, an LLVM/OpenMP build passed 13 focused backend and Scientific ML tests. The OpenMPI/OpenCL build
 passed 20 single-host MPI tests and six device tests with the OpenCL CPU
 provider. Static and shared host ABI tests and all five Python interop tests
-passed. All four Scientific ML examples passed with sanitizers and GC stress.
+passed. The original four Scientific ML examples and the new FNO example
+passed with sanitizers and GC stress.
 Format, generated-source and MathML checks passed.
 
 The numerical reference tests compare LoRA and packed gradients including
@@ -184,10 +248,9 @@ gradients, PINN spatial derivatives and the discrete heat spectrum.
 
 The implementation is written using Arda's existing tensor operations
 and packed formats. The research lineage includes LoRA, QLoRA, Adafactor,
-Neural ODEs and PINNs. The heat example uses the classical discrete sine
-basis as a compact test of operator learning. Fourier Neural Operators and
-recent work on neural-operator failures motivate separate benchmarks over
-parameters and resolution.
+Neural ODEs and PINNs. The Dirichlet heat example uses the classical discrete sine basis as a
+compact test of operator learning. The periodic example uses Fourier layers
+with diffusivity conditioning and evaluates the same weights on two grids.
 [LoRA](https://arxiv.org/abs/2106.09685) · [QLoRA](https://arxiv.org/abs/2305.14314) · [Neural ODEs](https://arxiv.org/abs/1806.07366) · [FNO](https://arxiv.org/abs/2010.08895) · [Failure modes in neural operators](https://arxiv.org/abs/2601.11428)
 
 Owner-dependent hardware measurements are grouped in the final acceptance

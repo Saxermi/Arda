@@ -25,8 +25,8 @@ def predict(x,p):
     let q = nn.linear(x,p[0])
     let k = nn.linear(x,p[1])
     let v = nn.linear(x,p[2])
-    let attention = nn.softmax(t.matmul(q,t.permute(k,[1,0]))*0.5)
-    let h = nn.layer_norm(x + nn.linear(t.matmul(attention,v),p[3]))
+    let attention = nn.attention(q,k,v)
+    let h = nn.layer_norm(x + nn.linear(attention,p[3]))
     let f = nn.linear(nn.relu(nn.linear(h,p[4])),p[5])
     return nn.linear(t.slice(nn.layer_norm(h+f),0,0,1),p[6])
 

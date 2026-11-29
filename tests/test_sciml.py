@@ -79,10 +79,37 @@ class SciMLTests(unittest.TestCase):
             print(error["code"])
         """, "1.875 [-0.25, 1, 0.5]\nindex\nshape\nshape\nshape\nshape", stress=True)
 
+    def test_fourier_convolution_dc_and_domain(self):
+        self.run_code("""
+        import sciml
+        import tensor as t
+        let basis = sciml.fourier_basis(1,1)
+        let x = t.array([2],"float64",[1,1,1])
+        let r = t.array([3],"float64",[1,1,1])
+        let z = t.array([-4],"float64",[1,1,1])
+        print(t.tolist(sciml.fourier_convolution(x,basis,r,z)))
+        try:
+            sciml.fourier_basis(8,5)
+        catch error:
+            print(error["code"])
+        try:
+            t.put(basis["cosine"],[0,0],7)
+        catch error:
+            print(error["code"])
+        try:
+            sciml.fourier_convolution(t.zeros([1,1,2],"float64"),basis,r,z)
+        catch error:
+            print(error["code"])
+        try:
+            sciml.fourier_convolution(t.cast(x,"float32"),basis,r,z)
+        catch error:
+            print(error["code"])
+        """, "[[[6]]]\nshape\nreadonly\nshape\ndtype", stress=True)
+
     def test_training_examples_acceptance(self):
-        for name in ("neural_ode", "inverse_heat", "poisson_pinn", "heat_operator"):
+        for name in ("neural_ode", "inverse_heat", "poisson_pinn", "heat_operator", "heat_fno"):
             with self.subTest(example=name):
                 result = subprocess.run([test_arda.BIN, EXAMPLES / f"{name}.arda"],
                                         capture_output=True, text=True, timeout=30)
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(result.stdout.split()[0], name)
+                self.assertIn(result.stdout.split()[0], (name, f"{name}_train"))

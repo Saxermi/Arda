@@ -1323,6 +1323,11 @@ static const int arities[] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 2, 3, 2,
 _Static_assert(sizeof names / sizeof *names == sizeof arities / sizeof *arities, "ad arities");
 _Static_assert(AD_BASE + NO_GRAD == AD_NO_GRAD_ID, "no_grad native ID");
 
+const char *ad_name(int id) {
+    int op = id - AD_BASE;
+    return op >= 0 && (size_t)op < sizeof names / sizeof *names ? names[op] : NULL;
+}
+
 Val ad_call(VM *v, int id, int argc, Val *args) {
     int op = id - AD_BASE;
     if (op < 0 || (size_t)op >= sizeof names / sizeof *names ||

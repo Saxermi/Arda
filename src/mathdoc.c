@@ -1,4 +1,5 @@
 #include "analysis.h"
+#include "autodiff.h"
 #include "device.h"
 #include "dist.h"
 #include "lazy_graph.h"
@@ -66,7 +67,7 @@ typedef struct {
 #define RSVD_TEX NULL
 #endif
 
-enum { ODE_DESCRIPTORS = -1 };
+enum { ODE_DESCRIPTORS = -1, NN_DESCRIPTORS = -2, DISTNN_DESCRIPTORS = -3 };
 
 static const MathDescriptor registry[] = {
     {
@@ -348,6 +349,101 @@ static const MathDescriptor registry[] = {
                        "Dirichlet values.",
         .complexity = "O(local rows) work and local CSR storage, plus halo plan construction.",
     },
+    {
+        .family = NN_DESCRIPTORS,
+        .name = "linear",
+        .tex = {"Y=XW+b", "Y_{ij}=\\sum_k X_{ik}W_{kj}+b_j",
+                "X\\in\\mathbb{R}^{B\\times D},\\quad W\\in\\mathbb{R}^{D\\times H}",
+                "\\overline X=\\overline Y W^T,\\quad \\overline W=X^T\\overline Y"},
+        .algorithm = "Dense matrix multiplication with an optional broadcast bias.",
+        .assumptions = "Nonempty matching Float64 matrices. Omitted bias is zero.",
+        .complexity = "O(BDH) work for B samples, D inputs and H outputs.",
+        .backend = "arda-tensor",
+    },
+    {
+        .family = NN_DESCRIPTORS,
+        .name = "conv2d",
+        .tex = {"Y_{nhwo}=b_o+\\sum_{r,s,c} X_{n,hq+r-p,wq+s-p,c}W_{rsco}",
+                "Y_{\\mathrm{rows}}=X_{\\mathrm{patches}}W_{\\mathrm{flat}}+b"},
+        .algorithm = "Packs strided input patches and applies a dense matrix product.",
+        .assumptions = "NHWC Float64 inputs and HWIO filters, stride q and zero padding p.",
+        .complexity = "One dense multiply over all patches, with materialized patch storage.",
+        .backend = "arda-tensor",
+    },
+    {
+        .family = NN_DESCRIPTORS,
+        .name = "layer_norm",
+        .tex = {"Y_{ij}=\\gamma_j(X_{ij}-\\mu_i)/\\sqrt{\\sigma_i^2+\\varepsilon}+\\beta_j",
+                "\\mu_i=\\frac{1}{D}\\sum_j X_{ij},\\quad"
+                "\\sigma_i^2=\\frac{1}{D}\\sum_j(X_{ij}-\\mu_i)^2"},
+        .algorithm = "Centers each row, computes its mean squared deviation and rescales.",
+        .assumptions = "Nonempty Float64 rows with positive epsilon. Scale and bias are optional.",
+        .complexity = "Linear work and temporary storage in the number of elements.",
+        .backend = "arda-tensor",
+    },
+    {
+        .family = NN_DESCRIPTORS,
+        .name = "attention",
+        .tex = {"Y=\\operatorname{softmax}(QK^T/\\sqrt{d})V",
+                "A_{ij}=Q_iK_j^T/\\sqrt{d},\\quad"
+                "P_{ij}=\\frac{\\exp(A_{ij}-m_i)}{\\sum_k\\exp(A_{ik}-m_i)},\\quad"
+                "m_i=\\max_k A_{ik}",
+                "Q\\in\\mathbb{R}^{m\\times d},\\quad K\\in\\mathbb{R}^{n\\times d},\\quad"
+                "V\\in\\mathbb{R}^{n\\times v}",
+                "\\overline V=P^T\\overline Y,\\quad\\overline P=\\overline YV^T"},
+        .algorithm = "Single-head unmasked scaled dot-product attention with stable row softmax.",
+        .assumptions =
+            "Nonempty Float64 matrices with matching query/key depth and key/value rows.",
+        .complexity = "O(mn(d+v)) work and O(mn) attention storage for m queries and n keys.",
+        .backend = "arda-tensor",
+    },
+    {
+        .family = NN_DESCRIPTORS,
+        .name = "mse",
+        .tex = {"L=\\frac{1}{N}\\sum_i(\\widehat y_i-y_i)^2",
+                "\\frac{\\partial L}{\\partial \\widehat y_i}=\\frac{2}{N}(\\widehat y_i-y_i)"},
+        .algorithm = "Squares and averages all residual elements.",
+        .assumptions = "Matching nonempty Float64 prediction and target tensors.",
+        .complexity = "O(N) work and temporary storage for N residual elements.",
+        .backend = "arda-tensor",
+    },
+    {
+        .family = NN_DESCRIPTORS,
+        .name = "cross_entropy",
+        .tex = {"L=-\\frac{1}{B}\\sum_i\\log P_{i,y_i}",
+                "\\log P_{ij}=A_{ij}-m_i-\\log\\sum_k\\exp(A_{ik}-m_i),\\quad m_i=\\max_k A_{ik}",
+                "y_i\\in\\{0,\\ldots,C-1\\}",
+                "\\frac{\\partial L}{\\partial A_{ij}}=\\frac{P_{ij}-\\mathbf{1}_{j=y_i}}{B}"},
+        .algorithm = "Stable row log-softmax followed by zero-based label selection and mean.",
+        .assumptions = "B nonempty Float64 logit rows and one integer label per row.",
+        .complexity = "O(BC) work and temporary storage for B rows and C classes.",
+        .backend = "arda-tensor",
+    },
+    {
+        .family = AD_BASE,
+        .name = "vjp",
+        .tex = {"\\overline x=J_f(x)^T\\overline y",
+                "\\overline x=\\sum_j\\frac{\\partial y_j}{\\partial x}\\overline y_j",
+                "y=f(x),\\quad \\overline y\\in\\mathbb{R}^{\\operatorname{dim}(y)}",
+                "\\overline x=J_f(x)^TJ_g(f(x))^T\\overline z,\\quad z=g(f(x))"},
+        .algorithm = "Reverse sweep through the recorded operation graph, summing contributions.",
+        .assumptions = "Supported differentiable operations and a seed matching the output.",
+        .complexity = "Graph-dependent derivative work and active adjoints. No full Jacobian.",
+        .backend = "arda-autodiff",
+    },
+    {
+        .family = DISTNN_DESCRIPTORS,
+        .name = "step",
+        .tex = {"g=\\frac{\\sum_r n_r g_r}{\\sum_r n_r}",
+                "g_r=\\nabla_\\theta \\frac{1}{n_r}\\sum_{i\\in S_r}\\ell_i(\\theta),\\quad n_r>0",
+                "\\sum_r n_r>0,\\quad n_r=0\\Rightarrow n_r g_r=0",
+                "\\theta_{t+1}=\\operatorname{AdamW}(\\theta_t,g,t)"},
+        .algorithm =
+            "Reduces sample-weighted gradients, then applies the same AdamW update on every rank.",
+        .assumptions = "Disjoint local sample batches and replicas initialized from rank zero.",
+        .complexity = "One Float64 sum reduction per parameter tensor plus scalar collectives.",
+        .backend = "mpi",
+    },
 };
 
 static const MathDescriptor *descriptor_for(Val target) {
@@ -355,9 +451,14 @@ static const MathDescriptor *descriptor_for(Val target) {
     const char *name;
     if (isobj(target, O_FUNC)) {
         const Proto *proto = target.o->as.func.p;
-        if (strcmp(proto->path, "<stdlib:ode>"))
+        if (!strcmp(proto->path, "<stdlib:ode>"))
+            family = ODE_DESCRIPTORS;
+        else if (!strcmp(proto->path, "<stdlib:nn>"))
+            family = NN_DESCRIPTORS;
+        else if (!strcmp(proto->path, "<stdlib:distnn>"))
+            family = DISTNN_DESCRIPTORS;
+        else
             return NULL;
-        family = ODE_DESCRIPTORS;
         name = proto->name;
     } else if (isobj(target, O_NATIVE)) {
         int id = target.o->as.native.id;
@@ -365,6 +466,9 @@ static const MathDescriptor *descriptor_for(Val target) {
         switch (family) {
         case 0:
             name = native_builtin_name(id);
+            break;
+        case AD_BASE:
+            name = ad_name(id);
             break;
         case SCI_BASE:
             name = scientific_name(id);

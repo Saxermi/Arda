@@ -132,6 +132,14 @@ def log_softmax(logits):
     let shifted = logits - _nn.row_max(logits)
     return shifted - _t.log(_row_sum(_t.exp(shifted), rows))
 
+def attention(query, key, value):
+    _nn.features(query)
+    _nn.features(key)
+    _nn.features(value)
+    let depth = _t.shape(query)[1]
+    let logits = _t.matmul(query,_t.permute(key,[1,0]))*(1/sqrt(depth))
+    return _t.matmul(softmax(logits),value)
+
 def layer_norm(x, scale = nil, bias = nil, epsilon = 0.00001):
     let rows = _nn.features(x)
     _nn.bias(x, scale)
