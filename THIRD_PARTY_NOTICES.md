@@ -51,8 +51,9 @@ terms and component notices accompany the provider. [MPICH copyright](https://gi
 
 | Component | Use | License source |
 | --- | --- | --- |
-| Python 3 and its standard library | Build-time header generation, local tests and benchmark harnesses. | Python Software Foundation and historical notices. [Python license](https://docs.python.org/3/license.html) |
+| Python 3 and its standard library | Build-time header generation, local tests, benchmark harnesses and the optional developer CLI and language server. | Python Software Foundation and historical notices. [Python license](https://docs.python.org/3/license.html) |
 | latex2mathml 3.81.1 | Optional developer generator for the native presentation MathML table. Arda ships the generated formulas. | MIT, copyright Ronie Martinez. [Upstream license](https://github.com/roniemartinez/latex2mathml/blob/3.81.1/LICENSE) |
+| ipykernel and jupyter_client | Optional dependencies for the Arda Jupyter kernel and its local protocol tests. Installed separately. | BSD 3-Clause. [ipykernel license](https://github.com/ipython/ipykernel/blob/main/LICENSE) · [jupyter_client license](https://github.com/jupyter/jupyter_client/blob/main/LICENSE) |
 | NumPy | Optional reference validation and benchmarks. Listed in `requirements-dev.txt`. | BSD 3-Clause for the NumPy project. Built packages can carry additional bundled notices. [NumPy 2.3.5 license](https://github.com/numpy/numpy/blob/v2.3.5/LICENSE.txt) |
 | SciPy | Optional reference validation, Matrix Market comparison and solver benchmarks. Listed in `requirements-dev.txt`. | BSD 3-Clause for the SciPy project. Built packages can carry additional bundled notices. [SciPy 1.17.0 license](https://github.com/scipy/scipy/blob/v1.17.0/LICENSE.txt) |
 | Eigen | External C++ baseline discussed for the 0.18 dense benchmark. It is not linked or required by Arda. | Eigen 3.4 is primarily MPL 2.0, with component terms described by the project. [Eigen licensing](https://gitlab.com/libeigen/eigen/-/blob/3.4.0/COPYING.README) |

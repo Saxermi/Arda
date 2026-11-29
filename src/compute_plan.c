@@ -143,8 +143,12 @@ static bool fits(size_t available, size_t output, size_t workspace) {
 }
 
 static void checked_workspace(VM *v, size_t output, size_t workspace) {
-    if (!fits(tensor_memory_available(v), output, workspace))
-        vmerror_kind(v, "memory_budget", "compute output and workspace exceed the tensor budget");
+    size_t available = tensor_memory_available(v);
+    if (!fits(available, output, workspace))
+        vmerror_kind(
+            v, "memory_budget",
+            "compute needs %zu output bytes and %zu workspace bytes, with %zu bytes available",
+            output, workspace, available);
 }
 
 static double *reserve(VM *v, size_t bytes, Obj *first, Obj *second) {
@@ -450,6 +454,9 @@ Val compute_explain(VM *v, Val value) {
     field(v, map, "estimated_threads", thread_field(team));
     field(v, map, "workspace_bytes", integer((int64_t)p->workspace));
     field(v, map, "output_bytes", integer((int64_t)p->output));
+    size_t available = tensor_memory_available(v);
+    field(v, map, "available_bytes", integer((int64_t)available));
+    field(v, map, "fits_current_budget", boolean(fits(available, p->output, p->workspace)));
     field(v, map, "flops", integer((int64_t)p->flops));
     field(v, map, "logical_ram_bytes", number(p->logical_bytes));
     field(v, map, "logical_file_bytes", number(p->file_bytes));

@@ -155,8 +155,10 @@ int arda_eval(ArdaVM *vm, const char *source, const char *path) {
         return status ? status : ARDA_ARGUMENT;
     Proto *p;
     char message[sizeof vm->error.message];
-    if (prepare_source(source, path ? path : "<host>", 0, &p, message, sizeof message))
-        return error(vm, ARDA_COMPILE, "compile_error", message, 0);
+    FrontLocation location;
+    if (prepare_source_at(source, path ? path : "<host>", FRONT_COMPILE, &p, message,
+                          sizeof message, &location))
+        return error(vm, ARDA_COMPILE, "compile_error", message, location.line);
     vm->busy = true;
     remember_proto(&vm->core, p);
     status = vm_run(&vm->core, p);

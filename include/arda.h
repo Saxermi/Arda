@@ -9,7 +9,7 @@ extern "C" {
 #endif
 
 #define ARDA_ABI_VERSION 1u
-#define ARDA_VERSION "0.26.5"
+#define ARDA_VERSION "0.27.4"
 #define ARDA_DESCRIPTOR_VERSION 1u
 #define ARDA_MAX_RANK 8
 
@@ -84,6 +84,26 @@ const ArdaError *arda_last_error(const ArdaVM *vm);
 int arda_collect(ArdaVM *vm);
 /* Zero selects the default for each limit. */
 int arda_vm_limits(ArdaVM *vm, uint64_t instructions, size_t managed_bytes);
+
+/* Static frontend services. Sources and paths are NUL-terminated UTF-8.
+ * Tokens are borrowed only for the duration of the callback. Lines and
+ * columns are one-based UTF-8 byte coordinates. Start/end are byte offsets. */
+typedef struct {
+    int line, column;
+    char message[1024];
+} ArdaFrontendDiagnostic;
+
+typedef void (*ArdaTokenVisitor)(void *context, const char *kind, const char *text, int line,
+                                 int column, size_t start, size_t end);
+
+/* The visitor receives a borrowed, NUL-terminated JSON document. */
+typedef void (*ArdaSourceDocVisitor)(void *context, const char *json);
+int arda_source_doc(const char *source, const char *path, ArdaSourceDocVisitor visit, void *context,
+                    ArdaFrontendDiagnostic *diagnostic);
+
+int arda_source_check(const char *source, const char *path, ArdaFrontendDiagnostic *diagnostic);
+int arda_source_tokens(const char *source, const char *path, ArdaTokenVisitor visit, void *context,
+                       ArdaFrontendDiagnostic *diagnostic);
 
 /* Values are rooted until their last release. A VM must outlive its handles. */
 int arda_retain(ArdaValue *value);

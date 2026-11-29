@@ -51,6 +51,7 @@ def _load(path):
     lib = ct.CDLL(os.fspath(libpath))
     signatures = {
         "abi_version": (_U,), "version": (_S,), "vm_new": (_I, _U, _U, _PP),
+        "vm_limits": (_I, _P, ct.c_uint64, _Z),
         "vm_free": (_I, _P), "last_error": (ct.POINTER(_Error), _P), "collect": (_I, _P),
         "release": (None, _P), "eval": (_I, _P, _S, _S), "get": (_I, _P, _S, _PP),
         "set": (_I, _P, _S, _P), "call": (_I, _P, _P, _Z, _PP, _PP),
@@ -140,6 +141,14 @@ class VM:
     def collect(self):
         with self._lock:
             self._check(self._lib.arda_collect(self._open()))
+
+    def set_limits(self, *, instructions=0, managed_bytes=0):
+        """Set per-evaluation instruction and managed memory limits. Zero selects defaults."""
+        for value, size in ((instructions, 64), (managed_bytes, 8 * ct.sizeof(_Z))):
+            if type(value) is not int or not 0 <= value < (1 << size):
+                raise ValueError("Arda limits need nonnegative integers in range")
+        with self._lock:
+            self._check(self._lib.arda_vm_limits(self._open(), instructions, managed_bytes))
 
     def _value(self, fn, *args):
         value = Value(self, _P())

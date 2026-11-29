@@ -241,13 +241,26 @@ int64_t range_element(const Obj *range, uint64_t index) {
     return bits <= INT64_MAX ? (int64_t)bits : INT64_MIN + (int64_t)(bits - (UINT64_C(1) << 63));
 }
 
+static Val mpi_or_dist(VM *v, int id, int argc, Val *args, bool distributed) {
+    if (!v->mpi_profile)
+        return distributed ? dist_call(v, id, argc, args) : mpi_call(v, id, argc, args);
+    struct timespec before, after;
+    bool timed = clock_gettime(CLOCK_MONOTONIC, &before) == 0;
+    Val value = distributed ? dist_call(v, id, argc, args) : mpi_call(v, id, argc, args);
+    v->mpi_profile->calls++;
+    if (timed && clock_gettime(CLOCK_MONOTONIC, &after) == 0)
+        v->mpi_profile->seconds += (double)(after.tv_sec - before.tv_sec) +
+                                   1e-9 * (double)(after.tv_nsec - before.tv_nsec);
+    return value;
+}
+
 Val native_call(VM *v, int id, int argc, Val *a) {
     if (id >= LLM_BASE)
         return llm_call(v, id, argc, a);
     if (id >= NN_BASE)
         return nn_call(v, id, argc, a);
     if (id >= DIST_BASE)
-        return dist_call(v, id, argc, a);
+        return mpi_or_dist(v, id, argc, a, true);
     if (id >= DEVICE_BASE)
         return device_call(v, id, argc, a);
     if (id >= SYM_BASE)
@@ -255,7 +268,7 @@ Val native_call(VM *v, int id, int argc, Val *a) {
     if (id >= IR_BASE)
         return ir_call(v, id, argc, a);
     if (id >= MPI_BASE)
-        return mpi_call(v, id, argc, a);
+        return mpi_or_dist(v, id, argc, a, false);
     if (id >= MODEL_BASE)
         return model_call(v, id, argc, a);
     if (id >= CONTRACT_BASE)

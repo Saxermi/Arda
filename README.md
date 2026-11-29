@@ -8,7 +8,15 @@ Arda is an independent, open-source, research-driven scientific programming lang
 
 Its long-term goal is to combine scientifically validated numerical algorithms with adaptive execution, from ordinary laptops to distributed research clusters. The language brings native numerical data structures and algorithms to an indentation-based runtime for physics, engineering, and other computational research.
 
-**Development version** — Arda 0.26.5 — Distributed Training and ML Reports
+**Development version** — Arda 0.27.4 — Scientific Developer Tools
+
+Run, check, format, test and bundle scientific projects from the command
+line. Pin local package versions and source hashes in a lockfile, use
+Arda's language server and terminal debugger, and run persistent Arda
+cells in Jupyter. Profile CPU time, peak memory and I/O, export compute plans,
+and inspect formulas and assumptions in the CLI, editor or notebook. Verify
+dataset and source fingerprints before reproducing a run.
+[Developer tools and CPU tutorial](docs/IMLADRIS_TOOLS.md)
 
 Train small models with synchronous MPI data parallelism and replicated
 AdamW state. Export static formulas for layers, attention, losses and the

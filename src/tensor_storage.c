@@ -1249,6 +1249,7 @@ Val tensor_stream_stats(VM *v, Val path_value, Val block, bool plan_only, bool p
         close(fd);
         size_t available = tensor_memory_available(v);
         Obj *out = newobj(v, O_MAP);
+        report(v, out, "kind", objval(string(v, "stream_stats")));
         report(v, out, "elements", integer((int64_t)file.n));
         report(v, out, "block_elements", integer((int64_t)count));
         report(v, out, "workspace_bytes", integer((int64_t)bytes));

@@ -2,6 +2,36 @@
 
 All notable changes to Arda are recorded here. Planned features are documented in [ROADMAP.md](ROADMAP.md), not listed as implemented.
 
+## Unreleased
+
+- Run standalone sources directly in C and expose in-process static frontend services to the editor and notebook tools.
+- Reuse checked, content-addressed package snapshots with cache repair and explicit cleanup.
+- Track debug binding names and bytecode lifetimes while preserving stack slots for uncaptured locals. [Developer tools](docs/IMLADRIS_TOOLS.md)
+
+## 0.27.4 — Scientific documentation and reproduction (development)
+
+- Show static LaTeX and MathML, declared units, assumptions, cost bounds and plans in the CLI, LSP hover and Jupyter documentation cells.
+- Add opt-in residual verification to scientific reports and checksummed input manifests with explicit path approval and version checks.
+- Add rank-local MPI and Linux NUMA profiling, printable Slurm job templates and explicitly selected English and Elvish formatter modes. Require ASCII bare module names. [Scientific developer tools](docs/IMLADRIS_TOOLS.md#0274--scientific-documentation-and-reproduction)
+
+## 0.27.3 — Process profiling and plan inspection (development)
+
+- Report per-process CPU, wall time, peak RSS, managed memory, tensor memory and Linux I/O. Add repeated CLI benchmarks and report files.
+- Export compute and lazy graph plans as JSON, render DAGs as DOT, and report output, workspace and available bytes on planner budget failures. [Profiling and plan inspection](docs/IMLADRIS_TOOLS.md#0273--profiling-benchmarks-and-plan-inspection)
+
+## 0.27.2 — Editor tools, debugger and Jupyter (development)
+
+- Add a stdio language server with diagnostics, lexical completion, semantic highlighting, definition lookup and formatting edits.
+- Add a line debugger with breakpoints, stepping, call stack and binding inspection. Add an optional persistent Jupyter kernel through the host ABI. [Developer tools](docs/IMLADRIS_TOOLS.md#0272--editor-debugger-and-notebook)
+
+## 0.27.1 — Reproducible local projects (development)
+
+- Add TOML manifests, exact local and transitive dependency resolution, SHA-256 lockfiles and verified source snapshots for package imports. Add deterministic project bundles. [Project format](docs/IMLADRIS_TOOLS.md#0271--reproducible-local-projects)
+
+## 0.27.0 — Command line and diagnostics (development)
+
+- Add explicit run, REPL, syntax check, formatter, test, documentation, build and baseline profiling commands. Report frontend source columns and support JSON diagnostics. [CLI and diagnostics](docs/IMLADRIS_TOOLS.md#0270--cli-and-diagnostics)
+
 ## 0.26.5 — Distributed training and ML reports (development)
 
 - Add synchronous Float64 data-parallel AdamW with sample-weighted MPI reductions, rank-zero checkpoint restart and a rank-independent sample partition.

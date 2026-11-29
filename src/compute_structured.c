@@ -24,7 +24,10 @@ static void put(VM *v, Obj *map, const char *key, Val value) {
 static void check_budget(VM *v, size_t output, size_t workspace) {
     size_t available = tensor_memory_available(v);
     if (output > available || workspace > available - output)
-        vmerror_kind(v, "memory_budget", "structured plan exceeds available tensor memory");
+        vmerror_kind(v, "memory_budget",
+                     "structured apply needs %zu output bytes and %zu workspace bytes, "
+                     "with %zu bytes available",
+                     output, workspace, available);
 }
 
 Val structured_plan(VM *v, Val op, Val value) {
@@ -56,6 +59,10 @@ Val structured_explain(VM *v, Val value) {
         objval(string(v, p->input.buffer->as.buffer.mapped ? "mapped" : "heap")));
     put(v, report, "workspace_bytes", integer((int64_t)p->workspace));
     put(v, report, "output_bytes", integer((int64_t)p->output));
+    size_t available = tensor_memory_available(v);
+    put(v, report, "available_bytes", integer((int64_t)available));
+    put(v, report, "fits_current_budget",
+        boolean(p->output <= available && p->workspace <= available - p->output));
     put(v, report, "estimated_seconds", nil());
     put(v, report, "flops",
         p->op->type == O_SPARSE                  ? number(2.0 * (double)p->op->as.sparse.nnz)

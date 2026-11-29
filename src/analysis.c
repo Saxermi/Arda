@@ -311,6 +311,22 @@ static const struct FunctionAnalysis *resolved(VM *v, Val fn) {
     return a;
 }
 
+bool function_source_analysis(const Proto *p, SourceAnalysis *out) {
+    const struct FunctionAnalysis *a = p->analysis;
+    if (!a)
+        return false;
+    Bounds bounds = {0};
+    bool bounded = !a->recursive && evaluate(p, a->root, nil(), &bounds);
+    *out = (SourceAnalysis){.loops = a->loops,
+                            .loop_depth = a->rank,
+                            .branches = a->branches,
+                            .recursive = a->recursive,
+                            .bounded = bounded,
+                            .minimum = a->uncertain ? 0 : bounds.lo,
+                            .maximum = bounds.hi};
+    return true;
+}
+
 Val function_cost(VM *v, Val fn, Val spec) {
     const struct FunctionAnalysis *a = resolved(v, fn);
     if (!a)

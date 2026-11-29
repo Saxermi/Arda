@@ -550,6 +550,15 @@ void mpi_trace(VM *v, Obj *object) {
     markobj(v, r->vector);
 }
 
+bool mpi_profile_world(const VM *v, int *rank, int *ranks) {
+    if (!v->mpi || !v->mpi->world)
+        return false;
+    const Communicator *world = comm_data(v->mpi->world);
+    *rank = world->rank;
+    *ranks = world->size;
+    return true;
+}
+
 int mpi_shutdown(VM *v, int status) {
     if (!v->mpi)
         return status;
@@ -575,6 +584,13 @@ void mpi_trace(VM *v, Obj *o) {
     (void)v;
     (void)o;
 }
+bool mpi_profile_world(const VM *v, int *rank, int *ranks) {
+    (void)v;
+    (void)rank;
+    (void)ranks;
+    return false;
+}
+
 int mpi_shutdown(VM *v, int status) {
     (void)v;
     return status;

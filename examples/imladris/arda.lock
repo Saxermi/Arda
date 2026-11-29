@@ -1,0 +1,10 @@
+{
+  "packages": {
+    "temperature": {
+      "path": "vendor/temperature",
+      "sha256": "ca51e7748e1926ef41ddc31e4bd5cc71f87ef266467c3463472e711a149eacd6",
+      "version": "1.0.0"
+    }
+  },
+  "schema": 1
+}

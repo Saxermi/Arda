@@ -11,6 +11,20 @@ static void simple(Tokens *v, TokenType t, const char *s, int line) {
     add(v, (Token){.t = t, .lex = front_copystr(s), .line = line});
 }
 
+static int byte_column(const char *start, const char *at) {
+    size_t column = (size_t)(at - start);
+    return column < INT_MAX ? (int)column + 1 : INT_MAX;
+}
+
+static void position(Token *token, const char *src, const char *start, const char *end, int column,
+                     int nesting) {
+    if (!nesting) {
+        token->column = column;
+        token->start = (size_t)(start - src);
+        token->end = (size_t)(end - src);
+    }
+}
+
 static TokenType keyword(const char *s) {
     struct {
         const char *s;
@@ -82,12 +96,12 @@ static const char *field_end(const char *p, const char *path, int line) {
         }
         p++;
     }
-    front_lex_error(path, line, "unclosed interpolation field");
+    front_loc_error(path, line, 0, "unclosed interpolation field");
 }
 
 static const char *formatted(Tokens *out, const char *p, const char *path, int line, int nesting) {
     if (nesting >= 32)
-        front_lex_error(path, line, "formatted string nesting too deep");
+        front_loc_error(path, line, 0, "formatted string nesting too deep");
     char quote = *p++;
     size_t line_bytes = strcspn(p, "\r\n");
     char *literal = front_mem(line_bytes + 1);
@@ -113,7 +127,7 @@ static const char *formatted(Tokens *out, const char *p, const char *path, int l
             Tokens field = tokenize_at(source, path, line, nesting + 1);
             front_free(source);
             if (field.n <= 4)
-                front_lex_error(path, line, "empty interpolation field");
+                front_loc_error(path, line, 0, "empty interpolation field");
             simple(out, T_FFIELD, "{", line);
             for (int i = 0; i < field.n - 2; i++)
                 add(out, field.a[i]);
@@ -122,13 +136,13 @@ static const char *formatted(Tokens *out, const char *p, const char *path, int l
             front_free(field.a);
             p = end + 1;
         } else if (c == '}') {
-            front_lex_error(path, line, "unmatched brace in formatted string");
+            front_loc_error(path, line, 0, "unmatched brace in formatted string");
         } else {
             literal[n++] = c;
         }
     }
     if (*p != quote)
-        front_lex_error(path, line, "unterminated formatted string");
+        front_loc_error(path, line, 0, "unterminated formatted string");
     if (n)
         add(out, (Token){.t = T_STR, .lex = front_slice(literal, n), .line = line});
     front_free(literal);
@@ -142,13 +156,23 @@ Tokens tokenize(const char *src, const char *path) {
 
 static Tokens tokenize_at(const char *src, const char *path, int line, int nesting) {
     if (!utf8valid(src))
-        front_error("%s: invalid UTF-8", path);
+        front_loc_error(path, line, 1, "invalid UTF-8");
     Tokens out = {0};
     int bol = 1, depth = 0, ind[256] = {0}, ni = 0;
-    char delimiters[512];
-    const char *p = src;
-#define ERR(...) front_lex_error(path, line, __VA_ARGS__)
+    struct {
+        char token;
+        int line, column;
+    } delimiters[512];
+    const char *p = src, *line_start = src, *start = src;
+#define ERR(...)                                                                                   \
+    front_loc_error(path, line, nesting ? 0 : byte_column(line_start, start), __VA_ARGS__)
+#define STRUCTURAL(kind)                                                                           \
+    do {                                                                                           \
+        simple(&out, kind, "", line);                                                              \
+        position(&out.a[out.n - 1], src, p, p, byte_column(line_start, p), nesting);               \
+    } while (0)
     while (*p) {
+        start = p;
         if (bol) {
             int spaces = 0;
             while (*p == ' ' || *p == '\t') {
@@ -158,6 +182,7 @@ static Tokens tokenize_at(const char *src, const char *path, int line, int nesti
                 p++;
             }
             bol = 0;
+            start = p;
             if (!*p)
                 break;
             if (*p == '\r' || *p == '\n' || *p == '#' || (p[0] == '/' && p[1] == '/')) {
@@ -166,11 +191,11 @@ static Tokens tokenize_at(const char *src, const char *path, int line, int nesti
                     if (ni == 255)
                         ERR("indentation too deep");
                     ind[++ni] = spaces;
-                    simple(&out, T_INDENT, "", line);
+                    STRUCTURAL(T_INDENT);
                 } else {
                     while (spaces < ind[ni]) {
                         ni--;
-                        simple(&out, T_DEDENT, "", line);
+                        STRUCTURAL(T_DEDENT);
                     }
                     if (spaces != ind[ni])
                         ERR("inconsistent indentation");
@@ -179,11 +204,12 @@ static Tokens tokenize_at(const char *src, const char *path, int line, int nesti
         }
         if (*p == '\n' || *p == '\r') {
             if (!depth && out.n && out.a[out.n - 1].t != T_NL && out.a[out.n - 1].t != T_DEDENT)
-                simple(&out, T_NL, "", line);
+                STRUCTURAL(T_NL);
             if (*p == '\r' && p[1] == '\n')
                 p++;
             p++;
             line++;
+            line_start = p;
             bol = 1;
             continue;
         }
@@ -199,7 +225,9 @@ static Tokens tokenize_at(const char *src, const char *path, int line, int nesti
         const char *st = p;
         Token t = {.line = line};
         if (*p == 'f' && (p[1] == '\'' || p[1] == '"')) {
+            int first = out.n;
             p = formatted(&out, p + 1, path, line, nesting);
+            position(&out.a[first], src, st, p, byte_column(line_start, st), nesting);
             continue;
         }
         if (isalpha((unsigned char)*p) || *p == '_' || (unsigned char)*p >= 128) {
@@ -257,13 +285,17 @@ static Tokens tokenize_at(const char *src, const char *path, int line, int nesti
             case '{':
                 if (depth == 512)
                     ERR("nesting too deep");
-                delimiters[depth++] = c;
+                delimiters[depth].token = c;
+                delimiters[depth].line = line;
+                delimiters[depth++].column = nesting ? 0 : byte_column(line_start, st);
                 t.t = c == '(' ? T_LP : c == '[' ? T_LS : T_LB;
                 break;
             case ')':
             case ']':
             case '}':
-                if (!depth || delimiters[depth - 1] != (c == ')' ? '(' : c == ']' ? '[' : '{'))
+                if (!depth || delimiters[depth - 1].token != (c == ')'   ? '('
+                                                              : c == ']' ? '['
+                                                                         : '{'))
                     ERR("mismatched delimiter");
                 depth--;
                 t.t = c == ')' ? T_RP : c == ']' ? T_RS : T_RB;
@@ -331,17 +363,21 @@ static Tokens tokenize_at(const char *src, const char *path, int line, int nesti
             }
             t.lex = front_slice(st, (size_t)(p - st));
         }
+        position(&t, src, st, p, byte_column(line_start, st), nesting);
         add(&out, t);
     }
+    start = p;
     if (depth)
-        ERR("unclosed delimiter");
+        front_loc_error(path, delimiters[depth - 1].line, delimiters[depth - 1].column,
+                        "unclosed delimiter");
     if (out.n && out.a[out.n - 1].t != T_NL)
-        simple(&out, T_NL, "", line);
+        STRUCTURAL(T_NL);
     while (ni--)
-        simple(&out, T_DEDENT, "", line);
-    simple(&out, T_EOF, "", line);
+        STRUCTURAL(T_DEDENT);
+    STRUCTURAL(T_EOF);
     return out;
 #undef ERR
+#undef STRUCTURAL
 }
 
 void freetokens(Tokens *t) {

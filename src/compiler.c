@@ -6,12 +6,12 @@ typedef struct Loop {
     int *breaks, n, cap;
 } Loop;
 typedef struct {
-    int key, next, slot;
+    int key, next, slot, scope, first;
     bool captured;
 } Local;
 
 typedef struct {
-    int parent, first, begin_slot, end_slot;
+    int parent, first, begin_slot, end_slot, exit_ip;
     bool heap;
 } Scope;
 
@@ -45,7 +45,7 @@ static Proto *proto(const char *name, const char *path) {
 }
 
 static void err(C *c, Node *n, const char *s) {
-    front_error("%s:%d: %s", c->p->path, n->line, s);
+    front_loc_error(c->p->path, n->line, 0, "%s", s);
 }
 
 static int emit(C *c, Op op, int arg, int line) {
@@ -107,6 +107,7 @@ static void scope(C *c, int line) {
 }
 
 static void unscope(C *c, int line) {
+    c->scopes[c->scope].exit_ip = c->p->count;
     emit(c, OP_UNSCOPE, c->scope, line);
     c->scope = c->scopes[c->scope].parent;
 }
@@ -137,7 +138,11 @@ static int declare_local(C *c, int name) {
     }
     int i = c->nlocals++;
     Scope *s = &c->scopes[c->scope];
-    c->locals[i] = (Local){.key = name, .next = s->first, .captured = !c->isfn};
+    c->locals[i] = (Local){.key = name,
+                           .next = s->first,
+                           .scope = c->scope,
+                           .first = c->p->count + 1,
+                           .captured = !c->isfn};
     s->first = i;
     return i;
 }
@@ -299,6 +304,17 @@ static void lower_instructions(C *c) {
         p->code[written++] = in;
     }
     targets[p->count] = written;
+    if (front_debug_enabled() && c->nlocals) {
+        p->debug_count = c->nlocals;
+        p->debug_locals = front_mem((size_t)c->nlocals * sizeof(DebugLocal));
+        for (int i = 0; i < c->nlocals; i++) {
+            const Local *local = &c->locals[i];
+            int first = i < p->arity ? 0 : local->first;
+            int end = local->scope ? c->scopes[local->scope].exit_ip : p->count;
+            p->debug_locals[i] = (DebugLocal){local->key, targets[first], targets[end],
+                                              local->captured ? -1 : local->slot};
+        }
+    }
     p->count = written;
     for (int i = 0; i < written; i++) {
         Instr *in = &p->code[i];
@@ -347,6 +363,7 @@ static void exit_handlers(C *c, int keep, int line) {
 static void function(C *c, Node *n) {
     Proto *p = proto(n->str, c->p->path);
     p->root = c->p->root;
+    p->definition_line = n->line;
     p->arity = n->n_names;
     p->required = p->arity;
     p->params = front_mem(sizeof(char *) * (size_t)p->arity);
@@ -849,6 +866,7 @@ void freeproto(Proto *p) {
     front_free(p->annotations);
     front_free(p->return_annotation);
     front_free(p->param_slots);
+    front_free(p->debug_locals);
     front_free(p->params);
     front_free(p->mathir);
     front_free(p->analysis);

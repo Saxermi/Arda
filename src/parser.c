@@ -21,8 +21,9 @@ static int match(Parser *p, TokenType t) {
 }
 
 static void err(Parser *p, const char *msg) {
-    front_error("%s:%d: %s (got %s '%s')", p->path, peek(p)->line, msg, tokname(peek(p)->t),
-                peek(p)->lex);
+    Token *token = peek(p);
+    front_loc_error(p->path, token->line, token->column, "%s (got %s '%s')", msg, tokname(token->t),
+                    token->lex);
 }
 
 static Token *expect(Parser *p, TokenType t) {
@@ -384,6 +385,10 @@ static Node *stmt(Parser *p) {
         Token *m = peek(p);
         if (!match(p, T_ID) && !match(p, T_STR))
             err(p, "module name or quoted relative path");
+        if (m->t == T_ID &&
+            strspn(m->lex, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_") !=
+                strlen(m->lex))
+            front_loc_error(p->path, m->line, m->column, "bare module names must use ASCII");
         n->str = m->lex;
         if (match(p, T_AS)) {
             n->names = front_mem(sizeof(char *));
