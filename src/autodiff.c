@@ -1,6 +1,8 @@
 #include "autodiff.h"
 #include "activation_store.h"
 #include "cpu_kernels.h"
+#include "nn.h"
+#include "quant_kernels.h"
 
 static bool is_tensor(Val x) {
     return isobj(x, O_ARRAY) || isobj(x, O_TYPED_TENSOR);
@@ -54,6 +56,7 @@ static unsigned saved_values(ADOperation op, bool left, bool right) {
     switch (op) {
     case AD_MUL:
     case AD_MATMUL:
+    case AD_NN_CONV:
     case AD_SPARSE_MATVEC:
         return (left ? 2u : 0u) | (right ? 1u : 0u);
     case AD_CHECKPOINT:
@@ -63,8 +66,11 @@ static unsigned saved_values(ADOperation op, bool left, bool right) {
     case AD_SIN:
     case AD_COS:
     case AD_LOG:
+    case AD_RELU:
     case AD_POW:
         return 1;
+    case AD_NN_CLASS:
+        return 2;
     case AD_EXP:
     case AD_SQRT:
     case AD_TANH:
@@ -160,6 +166,8 @@ static double unary(VM *v, ADOperation op, double x, double exponent, bool track
         return sqrt(x);
     case AD_TANH:
         return tanh(x);
+    case AD_RELU:
+        return x <= 0 ? 0 : x;
     case AD_POW:
         return pow(x, exponent);
     default:
@@ -183,6 +191,8 @@ static double unary_derivative(ADOperation op, double x, double z, double expone
         return 0.5 / z;
     case AD_TANH:
         return 1 - z * z;
+    case AD_RELU:
+        return x > 0;
     case AD_POW:
         return exponent == 0 ? 0 : exponent == 1 ? 1 : exponent * pow(x, exponent - 1);
     default:
@@ -688,7 +698,68 @@ static void matrix_edges(const Sweep *s, const TypedTensor *x, const TypedTensor
     }
 }
 
-static void layout_edges(const Sweep *s, const TypedTensor *x, const TypedTensor *z) {
+static void quant_gemm_edges(const Sweep *s, const TypedTensor *input) {
+    if (!s->parents[0] || !input->n)
+        return;
+    const QuantizedMatrix *q = &s->node->right.o->as.quantized;
+    size_t width = (size_t)input->shape[1];
+    for (int row = 0; row < q->rows; row++)
+        for (size_t block = 0; block < q->blocks_per_row; block++) {
+            double values[QUANT_BLOCK];
+            size_t count = quant_read_block(q, row, block, values);
+            for (size_t i = 0; i < count; i++) {
+                size_t source = (block * QUANT_BLOCK + i) * width;
+                for (size_t sample = 0; sample < width; sample++)
+                    edge(s, 0, source + sample, (size_t)row * width + sample, values[i], 0);
+            }
+        }
+}
+
+static const double *packed_saved(const TypedTensor *t) {
+    return !t->buffer->as.buffer.offload && typed_contiguous(t)
+               ? (const double *)typed_element(t, (ptrdiff_t)t->offset)
+               : NULL;
+}
+
+static void conv_edges(const Sweep *s, const TypedTensor *x, const TypedTensor *w,
+                       const TypedTensor *z) {
+    const int *axes = s->node->axes;
+    int kh = axes[0], kw = axes[1], rows_per_tile = axes[6];
+    size_t outputs = (size_t)w->shape[3], inputs = (size_t)w->shape[2];
+    size_t rows = z->n / outputs;
+    const double *saved_x = packed_saved(x), *saved_w = packed_saved(w);
+    for (size_t start = 0; start < rows; start += rows_per_tile) {
+        size_t stop = start + rows_per_tile;
+        if (stop > rows)
+            stop = rows;
+        for (size_t row = start; row < stop; row++)
+            for (int ky = 0; ky < kh; ky++)
+                for (int kx = 0; kx < kw; kx++) {
+                    size_t xi;
+                    if (!nn_patch_window(x, axes, row, ky, kx, &xi))
+                        continue;
+                    size_t wi = ((size_t)ky * kw + kx) * inputs * outputs;
+                    for (size_t c = 0; c < inputs; c++, xi++) {
+                        double value = !s->parents[1] ? 0
+                                       : saved_x      ? saved_x[xi]
+                                                      : saved_item(s->vm, x, xi);
+                        double tx = tangent_at(s->tangents[0], xi);
+                        for (size_t o = 0; o < outputs; o++, wi++) {
+                            size_t zi = row * outputs + o;
+                            if (s->parents[0]) {
+                                double weight = saved_w ? saved_w[wi] : saved_item(s->vm, w, wi);
+                                edge(s, 0, xi, zi, weight, tangent_at(s->tangents[1], wi));
+                            }
+                            if (s->parents[1])
+                                edge(s, 1, wi, zi, value, tx);
+                        }
+                    }
+                }
+    }
+}
+
+static void layout_edges(const Sweep *s, const TypedTensor *x, const TypedTensor *y,
+                         const TypedTensor *z) {
     TensorAD *n = s->node;
     if (n->operation == AD_SUM || n->operation == AD_MEAN) {
         int axis = n->axis;
@@ -709,6 +780,10 @@ static void layout_edges(const Sweep *s, const TypedTensor *x, const TypedTensor
     }
     for (size_t i = 0; i < z->n; i++) {
         size_t xi = i;
+        if (n->operation == AD_NN_PATCHES && !nn_patch_source(x, n->axes, i, &xi))
+            continue;
+        if (n->operation == AD_NN_CLASS)
+            xi = i * (size_t)n->axis + (size_t)saved_item(s->vm, y, i);
         if (n->operation == AD_AT)
             xi = (size_t)n->axis;
         if (n->operation == AD_VIEW)
@@ -808,10 +883,18 @@ static void visit_node(VM *v, TensorAD *n, Obj *stop, Val *work, bool forward, V
     case AD_VIEW:
     case AD_SLICE:
     case AD_AT:
-        layout_edges(&s, &x, &z);
+    case AD_NN_PATCHES:
+    case AD_NN_CLASS:
+        layout_edges(&s, &x, &y, &z);
         break;
     case AD_MATMUL:
         matrix_edges(&s, &x, &y, &z);
+        break;
+    case AD_NN_CONV:
+        conv_edges(&s, &x, &y, &z);
+        break;
+    case AD_QUANT_GEMM:
+        quant_gemm_edges(&s, &x);
         break;
     case AD_SPARSE_MATVEC:
         sparse_edges(&s, &x, &y);
@@ -1239,6 +1322,11 @@ static const char *const names[] = {
 static const int arities[] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 2, 3, 2, 2, 2, 2, 2, 1, 3};
 _Static_assert(sizeof names / sizeof *names == sizeof arities / sizeof *arities, "ad arities");
 _Static_assert(AD_BASE + NO_GRAD == AD_NO_GRAD_ID, "no_grad native ID");
+
+const char *ad_name(int id) {
+    int op = id - AD_BASE;
+    return op >= 0 && (size_t)op < sizeof names / sizeof *names ? names[op] : NULL;
+}
 
 Val ad_call(VM *v, int id, int argc, Val *args) {
     int op = id - AD_BASE;

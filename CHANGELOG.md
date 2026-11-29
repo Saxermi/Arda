@@ -2,6 +2,34 @@
 
 All notable changes to Arda are recorded here. Planned features are documented in [ROADMAP.md](ROADMAP.md), not listed as implemented.
 
+## 0.26.5 — Distributed training and ML reports (development)
+
+- Add synchronous Float64 data-parallel AdamW with sample-weighted MPI reductions, rank-zero checkpoint restart and a rank-independent sample partition.
+- Add scaled dot-product attention, static ML equations and bounded training and Llama inference reports. [API and validation](docs/AINULINDALE_DISTRIBUTED.md)
+
+## 0.26.4 — Scientific machine learning (development)
+
+- Add checkpointed terminal objectives and sparse observation loss. Ship and verify CPU examples for Neural ODE fitting, inverse heat diffusivity, a Poisson PINN and a learned spectral heat operator. Add a differentiable Fourier convolution and a parameterized periodic heat FNO with cross-grid tests. [Examples and verification](docs/AINULINDALE_SCIML.md)
+
+## 0.26.3 — Memory-efficient fine-tuning (development)
+
+- Add Float64 LoRA, frozen packed Q4/Q8 adapter training and factored Adafactor for matrices. Reuse weighted gradient accumulation, activation offload and Adam/AdamW checkpoints. [API and measurements](docs/AINULINDALE_SCIML.md#0263-fine-tuning)
+
+## 0.26.2 — Out-of-core Llama inference (development)
+
+- Add mapped GGUF and bounded row streaming with a reusable read window, optional weight cache, next-layer prefetch hints, batched prompt evaluation and I/O counters. Validate with TinyLlama 1.1B. [Inference guide and results](docs/AINULINDALE_INFERENCE.md)
+
+## 0.26.1 — CPU Llama inference (development)
+
+- Add a portable Llama GGUF v3 decoder with SentencePiece, RMSNorm, grouped-query attention, RoPE, SwiGLU, seeded sampling and a budgeted Float32 KV cache. Support Q4_0, Q8_0 and Q6_K projections and compare token IDs and logits with independent references.
+
+## 0.26.0 — CPU neural network foundations (development)
+
+- Add a Float64 `nn` module with linear and convolution layers, ReLU and tanh, layer normalization, stable softmax and cross-entropy, regression losses and classification accuracy.
+- Reuse tensor AD for weighted gradient accumulation and activation checkpointing. Add typed SGD, Adam and AdamW and a checksummed parameter and optimizer checkpoint.
+- Add runnable regression, MLP and small Transformer encoder training examples with independent NumPy checks and reproducible timings. [Training guide and results](docs/AINULINDALE_NN.md)
+- Add opt-in tiled Conv2D with bounded patch workspace and streamed SGD, Adam and AdamW with atomic checkpoint publication and read-only state mapping. [Resource measurements](docs/AINULINDALE_NN.md#tiled-convolution-and-streamed-optimizer-updates)
+
 ## 0.25.8 — HPC acceptance tools (development)
 
 - Add a Slurm example and a reproducible strong/weak scaling runner for SpMV, halo traffic, load balance and checkpoint I/O. Document single-host results and the outstanding hardware checks. [HPC acceptance](docs/ANCALAGON_HPC.md#0258-cluster-acceptance)

@@ -1,0 +1,42 @@
+import ad
+import numc as n
+import opt
+import pde
+import sciml
+import sim
+
+let points = 24
+let pi = 3.141592653589793
+let dx = 1.0/(points+1)
+let grid = pde.grid([points],dx,"dirichlet")
+let model = sim.heat(grid)
+let initial = n.zeros(points)
+for i in range(points):
+    initial[i] = sin(pi*(i+1)/(points+1))
+let steps = 64
+let dt = 0.00048828125
+let time = steps*dt
+let diffusivity = 0.23
+let probes = [3,11,20]
+let truth = pde.heat(grid,initial,diffusivity,time,dt)["solution"]
+let readings = n.array([truth[probes[0]],truth[probes[1]],truth[probes[2]]])
+def observations(field):
+    return sciml.probe_loss(field,probes,readings)
+def objective(theta):
+    let k = ad.exp(theta[0])
+    if k*2*dt >= dx*dx:
+        return {"value":1e308*1e308,"gradient":n.zeros(1)}
+    let report = sim.terminal_objective(model,0,initial,k,time,dt,observations,
+                                        {"checkpoint_stride":8})
+    # Scale the loss and gradient together for the L-BFGS stopping tolerance.
+    return {"value":1000*report["value"],"gradient":n.array([1000*k*report["parameter_gradient"]])}
+
+let start = monotonic()
+let fit = opt.lbfgs(objective,n.array([ad.log(0.06)]),1e-10,80)
+let seconds = monotonic()-start
+let estimated = ad.exp(fit["solution"][0])
+let eigenvalue = 4*ad.pow(sin(pi/(2*(points+1))),2)/(dx*dx)
+let analytic = (1-ad.pow(readings[1]/initial[probes[1]],1.0/steps))/(dt*eigenvalue)
+if not fit["converged"] or abs(estimated-analytic) > 0.000001:
+    raise {"code":"verification","message":"heat diffusivity fit missed the discrete reference"}
+print("inverse_heat",estimated,analytic,fit["value"]/1000,seconds)

@@ -1,4 +1,5 @@
 #include "dist.h"
+#include "llm.h"
 #include "device.h"
 #include "lazy_graph.h"
 #include "compute_structured.h"
@@ -249,6 +250,9 @@ static void trace(VM *v, Obj *o) {
     case O_DIST_MATRIX:
         dist_trace(v, o);
         break;
+    case O_LLM:
+        llm_trace(v, o);
+        break;
     case O_SYMBOLIC:
         sym_trace(v, o);
         break;
@@ -417,6 +421,9 @@ static void release(VM *v, Obj *o) {
         break;
     case O_TENSOR_OUTPUT:
         tensor_output_abort(o);
+        break;
+    case O_LLM:
+        llm_release(v, o);
         break;
     case O_LIST:
     case O_TUPLE:

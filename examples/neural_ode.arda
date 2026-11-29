@@ -1,0 +1,52 @@
+import ad
+import numc as n
+import opt
+import sim
+import tensor as t
+
+# A two-parameter tanh network supplies the derivative to the RK4 solver.
+def rate(time,y,theta):
+    let amplitude = t.at(theta,[0])
+    let slope = t.at(theta,[1])
+    return amplitude*ad.tanh(slope*y)
+
+def exact(y0,t):
+    let z = (ad.exp(y0)-ad.exp(-y0))*ad.exp(-0.8*t)/2
+    return ad.log(z+sqrt(1+z*z))
+
+let model = sim.rk4(rate)
+let train = [[-2,0.5],[-1.25,1],[-0.3,1.5],[0.45,1],[1.2,1.5],[2,1]]
+let schedule = {"checkpoint_stride":4,"max_saved_states":32}
+def objective(theta):
+    let loss = 0.0
+    let gradient = n.zeros(2)
+    for pair in train:
+        let y0 = pair[0]
+        let time = pair[1]
+        let target = exact(y0,time)
+        def terminal(y):
+            let residual = y-target
+            return [residual*residual/2,residual]
+        let result = sim.terminal_objective(model,0,y0,theta,time,0.125,terminal,schedule)
+        loss = loss+result["value"]
+        gradient = gradient+result["parameter_gradient"]
+    return {"value":loss/len(train),"gradient":gradient/len(train)}
+
+let initial = n.array([-0.35,0.7])
+let initial_loss = objective(initial)["value"]
+let start = monotonic()
+let fit = opt.lbfgs(objective,initial,1e-10,80)
+let seconds = monotonic()-start
+let theta = fit["solution"]
+let error = 0.0
+let count = 0
+for y0 in [-1.7,-0.6,0.75,1.8]:
+    for time in [0.25,0.5,0.75,1,1.25]:
+        let predicted = sim.solve(model,0,y0,theta,time,0.125)["solution"]
+        let residual = predicted-exact(y0,time)
+        error = error+residual*residual
+        count = count+1
+let rmse = sqrt(error/count)
+if not fit["converged"] or rmse > 0.00001:
+    raise {"code":"verification","message":"Neural ODE failed its trajectory check"}
+print("neural_ode",initial_loss,fit["value"],rmse,theta[0],theta[1],seconds)

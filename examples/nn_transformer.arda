@@ -1,0 +1,64 @@
+import nn
+import tensor as t
+import compute as c
+
+# A single-head encoder classifies a query token using three context tokens.
+def sequence(example):
+    let polarity = 1
+    if example % 2 == 0:
+        polarity = -1
+    let features = [0,0,0,1]
+    for token in range(3):
+        push(features, polarity * (0.5 + ((example+token*3)%7)/8))
+        push(features, ((example*3+token)%9-4)/8)
+        push(features, (token-1)/2)
+        push(features, 0)
+    return [t.array(features,"float64",[4,4]),t.array([example%2],"int64")]
+
+def weight(rows, cols, seed):
+    let values = []
+    for i in range(rows*cols):
+        push(values,(((i+1)*13+seed*11)%29-14)/40)
+    return t.array(values,"float64",[rows,cols])
+
+def predict(x,p):
+    let q = nn.linear(x,p[0])
+    let k = nn.linear(x,p[1])
+    let v = nn.linear(x,p[2])
+    let attention = nn.attention(q,k,v)
+    let h = nn.layer_norm(x + nn.linear(attention,p[3]))
+    let f = nn.linear(nn.relu(nn.linear(h,p[4])),p[5])
+    return nn.linear(t.slice(nn.layer_norm(h+f),0,0,1),p[6])
+
+def evaluate(data,p):
+    let loss = 0
+    let accuracy = 0
+    for sample in data:
+        let logits = predict(sample[0],p)
+        loss = loss + nn.cross_entropy(logits,sample[1])
+        accuracy = accuracy + nn.accuracy(logits,sample[1])
+    return [loss/len(data),accuracy/len(data)]
+
+let train = []
+let test = []
+for i in range(12):
+    if i < 8:
+        push(train,sequence(i))
+    else:
+        push(test,sequence(i))
+let p = [weight(4,4,1),weight(4,4,2),weight(4,4,3),weight(4,4,4),
+         weight(4,8,5),weight(8,4,6),weight(4,2,7)]
+let initial = evaluate(train,p)
+let state = nil
+let start = monotonic()
+for step in range(80):
+    let tracked = nn.parameters(p)
+    for sample in train:
+        nn.backward(nn.cross_entropy(predict(sample[0],tracked),sample[1]),tracked,1)
+    let update = nn.adam(p,nn.gradients(tracked),state,{"lr":0.03})
+    p = update["parameters"]
+    state = update["state"]
+let seconds = monotonic()-start
+let held_out = evaluate(test,p)
+print("transformer",initial[0],held_out[0],held_out[1],seconds,
+      c.memory_stats()["peak_budgeted_bytes"])

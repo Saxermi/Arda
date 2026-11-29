@@ -1,0 +1,51 @@
+tol nn
+tol tensor as t
+tol compute as c
+
+# Classify the sign of x*y. The held-out set uses a different point sequence.
+caro dataset(n, offset):
+    esta features = []
+    esta labels = []
+    an i in range(n):
+        esta j = i + offset
+        esta quadrant = j % 4
+        esta x = (j*11 % 19 + 5)/24
+        esta y = (j*7 % 17 + 5)/22
+        esta label = 0
+        qui quadrant < 2:
+            x = -x
+        qui quadrant % 2 == 0:
+            y = -y
+        qui quadrant == 0 or quadrant == 3:
+            label = 1
+        push(features,x)
+        push(features,y)
+        push(labels,label)
+    nan [t.array(features,"float64",[n,2]),t.array(labels,"int64")]
+
+caro weights(rows, cols, skip):
+    esta values = []
+    an i in range(rows*cols):
+        push(values,(((i+skip)*17+7)%23-11)/13)
+    nan t.array(values,"float64",[rows,cols])
+
+caro predict(x,p):
+    nan nn.linear(nn.relu(nn.linear(x,p[0],p[1])),p[2],p[3])
+
+esta train = dataset(64,0)
+esta test = dataset(32,64)
+esta params = [weights(2,8,0),t.zeros([8],"float64"),
+               weights(8,2,16),t.zeros([2],"float64")]
+esta state = mun
+esta start_loss = nn.cross_entropy(predict(train[0],params),train[1])
+esta start = monotonic()
+an step in range(180):
+    esta tracked = nn.parameters(params)
+    nn.backward(nn.cross_entropy(predict(train[0],tracked),train[1]),tracked)
+    esta next_state = nn.adamw(params,nn.gradients(tracked),state,{"lr":0.03})
+    params = next_state["parameters"]
+    state = next_state["state"]
+esta seconds = monotonic()-start
+esta output = predict(test[0],params)
+pedo("mlp",start_loss,nn.cross_entropy(output,test[1]),nn.accuracy(output,test[1]),seconds,
+      c.memory_stats()["peak_budgeted_bytes"])

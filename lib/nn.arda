@@ -1,0 +1,200 @@
+import "std:_nn" as _nn
+import "std:tensor" as _t
+import "std:ad" as _ad
+import "std:quant" as _quant
+import "std:random" as _random
+let relu = _nn.relu
+let tanh = _ad.tanh
+let accuracy = _nn.accuracy
+let sgd = _nn.sgd
+let adam = _nn.adam
+let adamw = _nn.adamw
+let checkpoint = _ad.checkpoint
+let save = _nn.save
+let load = _nn.load
+let map_state = _nn.map_state
+
+def sgd_stream(path, params, grads, lr, tile_elements = 4096, byte_limit = nil):
+    return _nn.sgd_stream(path, params, grads, lr, tile_elements, byte_limit)
+
+def adam_stream(path, params, grads, state, options = nil, tile_elements = 4096, byte_limit = nil):
+    return _nn.adam_stream(path, params, grads, state, options, tile_elements, byte_limit)
+
+def adamw_stream(path, params, grads, state, options = nil, tile_elements = 4096, byte_limit = nil):
+    return _nn.adamw_stream(path, params, grads, state, options, tile_elements, byte_limit)
+
+def linear(x, weights, bias = nil):
+    _nn.features(x)
+    _nn.features(weights)
+    _nn.bias(weights, bias)
+    let out = _t.matmul(x, weights)
+    if type(bias) != "nil":
+        return out + bias
+    return out
+
+def lora_init(in_features, out_features, rank, seed = 0):
+    if type(in_features) != "int" or type(out_features) != "int" or type(rank) != "int" or rank < 1 or rank > in_features or rank > out_features:
+        raise {"code":"shape","message":"LoRA rank must fit both positive layer dimensions"}
+    if in_features > 16000000 / rank or out_features > 16000000 / rank:
+        raise {"code":"shape","message":"LoRA factors exceed the tensor limit"}
+    let limit = 1/sqrt(in_features)
+    let generator = _random.generator(seed)
+    let a = _t.reshape(_random.uniform(generator,-limit,limit,in_features*rank),[in_features,rank])
+    return [a,_t.zeros([rank,out_features],"float64")]
+
+def _lora_output(x, primal, down, up, alpha, bias, activation_plan):
+    _nn.features(primal)
+    let a = _t.shape(down)
+    let b = _t.shape(up)
+    let y = _t.shape(primal)
+    if len(a) != 2 or len(b) != 2 or a[1] < 1 or b[0] != a[1] or b[1] != y[1]:
+        raise {"code":"shape","message":"LoRA factors must have shapes [in,rank] and [rank,out]"}
+    if (type(alpha) != "float" and type(alpha) != "int") or not (alpha > 0) or alpha-alpha != 0:
+        raise {"code":"domain","message":"LoRA alpha must be finite and positive"}
+    let projected = linear(x,down)
+    if activation_plan != nil:
+        projected = _ad.offload(projected,activation_plan)
+    let out = primal + linear(projected,up)*(alpha/a[1])
+    if type(bias) != "nil":
+        _nn.bias(out,bias)
+        out = out + _ad.detach(bias)
+    return out
+
+def lora_linear(x, weights, down, up, alpha = 1.0, bias = nil, activation_plan = nil):
+    return _lora_output(x,linear(x,_ad.detach(weights)),down,up,alpha,bias,activation_plan)
+
+def qlora_linear(x, packed, down, up, alpha = 1.0, bias = nil, activation_plan = nil):
+    _nn.features(x)
+    let base = _t.permute(_quant.frozen_gemm(packed,_t.permute(x,[1,0])),[1,0])
+    return _lora_output(x,base,down,up,alpha,bias,activation_plan)
+
+def adafactor(parameter, gradient, state, lr):
+    let p = _ad.detach(parameter)
+    let g = _ad.detach(gradient)
+    _nn.same_shape(p,g)
+    _nn.features(p)
+    if not (lr > 0) or lr-lr != 0:
+        raise {"code":"domain","message":"Adafactor learning rate must be finite and positive"}
+    let shape = _t.shape(p)
+    let step = 1
+    let square = _nn.finite(g*g) + 1e-30
+    let row = _t.mean(square,1)
+    let column = _t.mean(square,0)
+    if state != nil:
+        if type(state) != "map":
+            raise {"code":"nn_state","message":"Adafactor state must be a map"}
+        let old = state["step"]
+        if type(old) != "int" or old < 1 or old == 9223372036854775807:
+            raise {"code":"nn_state","message":"invalid Adafactor step"}
+        _nn.same_shape(row,state["row"])
+        _nn.same_shape(column,state["column"])
+        step = old+1
+        let weight = _ad.pow(step,-0.8)
+        row = (1-weight)*state["row"]+weight*row
+        column = (1-weight)*state["column"]+weight*column
+    let inverse = _t.reshape(_t.sqrt(_t.mean(row)/row),[shape[0],1]) / _t.sqrt(column)
+    let update = _nn.finite(g * inverse)
+    let rms = sqrt(_t.mean(_nn.finite(update*update)))
+    let clipped = rms
+    if clipped < 1:
+        clipped = 1
+    return {"parameter":_nn.finite(p-lr/clipped*update), "state":{"row":row,"column":column,"step":step}}
+
+def conv2d(x, kernel, bias = nil, stride = 1, padding = 0):
+    let image = _t.shape(x)
+    let shape = _t.shape(kernel)
+    if len(image) != 4 or len(shape) != 4 or image[3] != shape[2] or shape[3] <= 0:
+        raise {"code":"shape","message":"conv2d expects NHWC input and HWIO kernel"}
+    _nn.bias(kernel, bias)
+    let patches = _nn.patches(x, shape[0], shape[1], stride, padding)
+    let weights = _t.reshape(kernel, [shape[0]*shape[1]*shape[2], shape[3]])
+    let y = _t.reshape(linear(patches[0], weights, bias),
+                       [image[0], patches[1], patches[2], shape[3]])
+    return y
+
+def conv2d_tiled(x, kernel, bias = nil, stride = 1, padding = 0, tile_rows = 32):
+    _nn.bias(kernel, bias)
+    let y = _nn.conv_tiled(x, kernel, stride, padding, tile_rows)
+    if type(bias) != "nil":
+        return y + bias
+    return y
+
+def _row_sum(x, rows):
+    return _t.reshape(_t.sum(x, 1), [rows, 1])
+
+def softmax(logits):
+    let rows = _nn.features(logits)
+    let e = _t.exp(logits - _nn.row_max(logits))
+    return e / _row_sum(e, rows)
+
+def log_softmax(logits):
+    let rows = _nn.features(logits)
+    let shifted = logits - _nn.row_max(logits)
+    return shifted - _t.log(_row_sum(_t.exp(shifted), rows))
+
+def attention(query, key, value):
+    _nn.features(query)
+    _nn.features(key)
+    _nn.features(value)
+    let depth = _t.shape(query)[1]
+    let logits = _t.matmul(query,_t.permute(key,[1,0]))*(1/sqrt(depth))
+    return _t.matmul(softmax(logits),value)
+
+def layer_norm(x, scale = nil, bias = nil, epsilon = 0.00001):
+    let rows = _nn.features(x)
+    _nn.bias(x, scale)
+    _nn.bias(x, bias)
+    if not (epsilon > 0) or epsilon-epsilon != 0:
+        raise {"code":"domain","message":"layer norm epsilon must be finite and positive"}
+    let centered = x - _t.reshape(_t.mean(x, 1), [rows, 1])
+    let variance = _t.reshape(_t.mean(centered*centered, 1), [rows, 1])
+    let out = centered / _t.sqrt(_nn.finite(variance + epsilon))
+    if type(scale) != "nil":
+        out = out * scale
+    if type(bias) != "nil":
+        out = out + bias
+    return out
+
+def mse(predicted, expected):
+    _nn.same_shape(predicted, expected)
+    let error = predicted - expected
+    return _t.mean(error * error)
+
+def rmse(predicted, expected):
+    return sqrt(_ad.value(mse(_ad.value(predicted), _ad.value(expected))))
+
+def cross_entropy(logits, labels):
+    return -_t.mean(_nn.class_values(log_softmax(logits), labels))
+
+def batches(features, targets, batch_size):
+    let n = _nn.dataset_size(features, targets)
+    if type(batch_size) != "int" or batch_size < 1:
+        raise {"code":"domain","message":"batch size must be a positive integer"}
+    if batch_size > n:
+        batch_size = n
+    if n > 0:
+        for start in range(0, n, batch_size):
+            let stop = start + batch_size
+            yield [_t.slice(features, 0, start, stop), _t.slice(targets, 0, start, stop)]
+
+def parameters(values):
+    let tracked = []
+    for value in values:
+        push(tracked, _ad.variable(value))
+    return tracked
+
+def gradients(parameters):
+    let values = []
+    for p in parameters:
+        push(values, _ad.grad(p))
+    return values
+
+def zero_grad(parameters):
+    for p in parameters:
+        _ad.zero_grad(p)
+
+def backward(loss, parameters, samples = nil):
+    let options = {"retain":parameters,"consume":true}
+    if samples != nil:
+        options["samples"] = samples
+    _ad.backward(loss, nil, options)

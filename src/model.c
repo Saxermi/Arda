@@ -79,15 +79,24 @@ static bool layout_valid(Model *file, bool gguf) {
     return true;
 }
 
-static void close_model(Model *file) {
+void model_close_file(Model *file) {
     for (size_t i = 0; i < file->count; i++)
         free(file->items[i].name);
     free(file->items);
-    close(file->fd);
+    if (file->entries)
+        for (size_t i = 0; i < file->metadata; i++)
+            free(file->entries[i].name);
+    free(file->entries);
+    if (file->fd >= 0)
+        close(file->fd);
+    file->fd = -1;
+    file->items = NULL;
+    file->entries = NULL;
+    file->count = file->metadata = 0;
 }
 
 static _Noreturn void reject(VM *v, Model *file) {
-    close_model(file);
+    model_close_file(file);
     vmerror_kind(v, file->error_code ? file->error_code : "file_format", "%s",
                  file->error ? file->error : "invalid model header");
 }
@@ -116,48 +125,73 @@ static Val info(VM *v, const Model *file, bool gguf) {
     return objval(out);
 }
 
-static bool same_file(Model *file, const struct stat *initial) {
+bool model_unchanged(Model *file) {
     struct stat current;
+    const struct stat *initial = &file->identity;
     return !fstat(file->fd, &current) && initial->st_size == current.st_size &&
            initial->st_mtim.tv_sec == current.st_mtim.tv_sec &&
            initial->st_mtim.tv_nsec == current.st_mtim.tv_nsec;
 }
 
+const ModelMeta *model_meta(const Model *file, const char *name) {
+    size_t lo = 0, hi = file->entries ? file->metadata : 0;
+    while (lo < hi) {
+        size_t mid = lo + (hi - lo) / 2;
+        int order = strcmp(name, file->entries[mid].name);
+        if (!order)
+            return file->entries + mid;
+        if (order < 0)
+            hi = mid;
+        else
+            lo = mid + 1;
+    }
+    return NULL;
+}
+
+const ModelTensor *model_find(const Model *file, const char *name) {
+    for (size_t i = 0; i < file->count; i++)
+        if (!strcmp(name, file->items[i].name))
+            return file->items + i;
+    return NULL;
+}
+
+bool model_open_file(Model *file, const char *path, bool inference) {
+    *file = (Model){.fd = open(path, O_RDONLY | O_CLOEXEC | O_NONBLOCK), .inference = inference};
+    if (file->fd < 0)
+        return model_problem(file, "io", "cannot open model file");
+    if (fstat(file->fd, &file->identity) || !S_ISREG(file->identity.st_mode) ||
+        file->identity.st_size < 8)
+        return model_problem(file, "file_format", "expected a regular GGUF or SafeTensors file");
+    file->bytes = (uint64_t)file->identity.st_size;
+    unsigned char magic[4];
+    if (!model_read(file, 0, magic, sizeof magic))
+        return false;
+    bool gguf = !memcmp(magic, "GGUF", 4);
+    file->gguf = gguf;
+    if (inference && !gguf)
+        return model_problem(file, "encoding", "inference requires GGUF v3");
+    if (!(gguf ? model_gguf(file) : model_safetensors(file)) || !layout_valid(file, gguf))
+        return false;
+    return model_unchanged(file) ||
+           model_problem(file, "mutation", "model file changed during header read");
+}
+
 static Val import_model(VM *v, const char *path, const char *name) {
     vm_require_file_access(v);
     tensor_file_require_little_endian(v);
-    Model file = {.fd = open(path, O_RDONLY | O_CLOEXEC | O_NONBLOCK)};
-    if (file.fd < 0)
-        vmerror_kind(v, "io", "cannot open model file");
-    struct stat initial;
-    if (fstat(file.fd, &initial) || !S_ISREG(initial.st_mode) || initial.st_size < 8) {
-        model_problem(&file, "file_format", "expected a regular GGUF or SafeTensors file");
+    Model file;
+    if (!model_open_file(&file, path, false))
         reject(v, &file);
-    }
-    file.bytes = (uint64_t)initial.st_size;
-    unsigned char magic[4];
-    if (!model_read(&file, 0, magic, sizeof magic))
-        reject(v, &file);
-    bool gguf = !memcmp(magic, "GGUF", 4);
-    if (!(gguf ? model_gguf(&file) : model_safetensors(&file)) || !layout_valid(&file, gguf))
-        reject(v, &file);
-    if (!same_file(&file, &initial)) {
-        model_problem(&file, "mutation", "model file changed during header read");
-        reject(v, &file);
-    }
     if (!name) {
-        Val result = info(v, &file, gguf);
-        close_model(&file);
+        Val result = info(v, &file, file.gguf);
+        model_close_file(&file);
         return result;
     }
-    size_t i = 0;
-    while (i < file.count && strcmp(name, file.items[i].name))
-        i++;
-    if (i == file.count) {
+    const ModelTensor *item = model_find(&file, name);
+    if (!item) {
         model_problem(&file, "not_found", "model tensor name is absent");
         reject(v, &file);
     }
-    const ModelTensor *item = file.items + i;
     size_t bytes = (size_t)(item->end - item->start);
     if (!typed_materializable(&item->tensor) || bytes > tensor_memory_available(v)) {
         model_problem(&file, "memory_budget",
@@ -167,8 +201,8 @@ static Val import_model(VM *v, const char *path, const char *name) {
     TypedTensor tensor = item->tensor;
     tensor.buffer = buffer_new(v, bytes);
     bool read = model_read(&file, file.data + item->start, tensor.buffer->as.buffer.data, bytes);
-    bool unchanged = same_file(&file, &initial);
-    close_model(&file);
+    bool unchanged = model_unchanged(&file);
+    model_close_file(&file);
     if (!read || !unchanged) {
         tensor_buffer_discard(v, tensor.buffer);
         vmerror_kind(v, !unchanged ? "mutation" : "io", "model tensor read did not complete");

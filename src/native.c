@@ -5,6 +5,8 @@
 #include "model_internal.h"
 #include "mpi_runtime.h"
 #include "numeric_ir.h"
+#include "nn.h"
+#include "llm.h"
 #include "analysis.h"
 #include "autodiff.h"
 #include "simulation_checkpoint.h"
@@ -87,8 +89,9 @@ static const char *typename(Val v) {
                                   "dist_matrix",
                                   "device_buffer",
                                   "device_csr",
-                                  "device_event"};
-        _Static_assert(sizeof n / sizeof *n == O_DEVICE_EVENT + 1, "object type names");
+                                  "device_event",
+                                  "llama_session"};
+        _Static_assert(sizeof n / sizeof *n == O_LLM + 1, "object type names");
         return n[v.o->type];
     }
     }
@@ -239,6 +242,10 @@ int64_t range_element(const Obj *range, uint64_t index) {
 }
 
 Val native_call(VM *v, int id, int argc, Val *a) {
+    if (id >= LLM_BASE)
+        return llm_call(v, id, argc, a);
+    if (id >= NN_BASE)
+        return nn_call(v, id, argc, a);
     if (id >= DIST_BASE)
         return dist_call(v, id, argc, a);
     if (id >= DEVICE_BASE)
@@ -667,6 +674,10 @@ Obj *named_native_module(VM *v, const char *name, const char *const *names, size
 }
 
 Obj *native_module(VM *v, const char *name) {
+    if (!strcmp(name, "llm"))
+        return llm_module(v);
+    if (!strcmp(name, "_nn"))
+        return nn_module(v);
     if (!strcmp(name, "device"))
         return device_module(v);
     if (!strcmp(name, "dist"))

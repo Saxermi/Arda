@@ -1,0 +1,30 @@
+import llm
+import mlreport
+
+let m = llm.open("model.gguf", {"weights":"stream","context":64,"batch_tokens":16,
+                                "io_bytes":262144,"cache_bytes":65536})
+let ids = llm.encode(m,"Once upon a time")
+let prompt_tokens = len(ids)
+let eos = llm.stats(m)["eos"]
+
+let start = monotonic()
+let logits = llm.prefill(m,ids)
+let prefill = monotonic()-start
+let token = llm.sample(logits)
+let ttft = monotonic()-start
+
+let decoded = 0
+start = monotonic()
+for i in range(12):
+    if token == eos:
+        break
+    push(ids,token)
+    if i < 11:
+        logits = llm.step(m,token)
+        token = llm.sample(logits)
+        decoded = decoded+1
+let decode = monotonic()-start
+
+print(llm.decode(m,ids))
+print(mlreport.inference(m,prompt_tokens,prefill,decoded,decode,ttft))
+llm.close(m)

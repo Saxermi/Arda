@@ -16,6 +16,7 @@ typedef enum {
     AD_LOG,
     AD_SQRT,
     AD_TANH,
+    AD_RELU,
     AD_POW,
     AD_SUM,
     AD_MEAN,
@@ -25,6 +26,10 @@ typedef enum {
     AD_SLICE,
     AD_AT,
     AD_MATMUL,
+    AD_NN_PATCHES,
+    AD_NN_CONV,
+    AD_QUANT_GEMM,
+    AD_NN_CLASS,
     AD_SPARSE_MATVEC,
     AD_CHECKPOINT,
     AD_CONSUMED
@@ -54,6 +59,7 @@ void ad_trace_checkpoint(VM *v, const TensorAD *node);
 
 Val ad_sparse_matvec(VM *v, Obj *pattern, Val values, Val input);
 Val ad_primal(Val value);
+const char *ad_name(int id);
 void ad_validate(VM *v, Val value);
 Val ad_unary(VM *v, ADOperation op, Val input, Val exponent);
 Val ad_record(VM *v, ADOperation op, Val value, Val left, Val right, int axis, const int *axes);

@@ -1,6 +1,6 @@
 # Scientific research in Arda
 
-This directory records the mathematics behind Arda's scientific features and compares candidates for future milestones. The [roadmap](../ROADMAP.md) tracks scope and sequencing. The [decision log](../DECISIONS.md) records the outcome of project discussions. The source and tests establish implemented behavior. This inventory covers Arda through 0.16.5 and the implemented Vilya changes on the 0.17 development branch.
+This directory records the mathematics behind Arda's scientific features and compares candidates for future milestones. The [roadmap](../ROADMAP.md) tracks scope and sequencing. The [decision log](../DECISIONS.md) records the outcome of project discussions. The source and tests establish implemented behavior.
 
 | Implemented | Planned or experimental candidates |
 | --- | --- |
@@ -23,7 +23,10 @@ This directory records the mathematics behind Arda's scientific features and com
 | [Tiled kernels, fusion, ACE plans and CPU controls](implemented/cpu-compute.md) | [Automatic scheduling and accelerators](planned/computing-systems.md) |
 | [Host ABI and scientific tensor interchange](../docs/EARENDIL_INTEROP.md) | |
 | [Verified numerical IR and ordered scheduling](../docs/FEANOR_IR.md) | LattnerEtAl2021, EisenhoferEtAl2026, KrynskiEtAl2026 |
-| | [Scientific ML, quantization and memory-efficient training](planned/machine-learning.md) |
+| [Small CPU neural networks and tensor AD](../docs/AINULINDALE_NN.md) | [Scientific ML, quantization and memory-efficient training](planned/machine-learning.md) |
+| [LoRA and scientific ML reference problems](../docs/AINULINDALE_SCIML.md) | [Advanced fine-tuning and operator learning](planned/machine-learning.md) |
+| [Llama GGUF, causal attention and out-of-core weights](../docs/AINULINDALE_INFERENCE.md) | Larger models, optimized quantized activation products and fine-tuning |
+| [Synchronous data-parallel ML and run reports](../docs/AINULINDALE_DISTRIBUTED.md) | Gradient buckets and optimizer-state sharding |
 | [Explicit devices and distributed sparse HPC](../docs/ANCALAGON_HPC.md) | MPIForum41, HestenesStiefel1952, LaceyEtAl2025 |
 
 ## Read and update an entry

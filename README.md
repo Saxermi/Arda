@@ -8,11 +8,31 @@ Arda is an independent, open-source, research-driven scientific programming lang
 
 Its long-term goal is to combine scientifically validated numerical algorithms with adaptive execution, from ordinary laptops to distributed research clusters. The language brings native numerical data structures and algorithms to an indentation-based runtime for physics, engineering, and other computational research.
 
-**Published version** — Arda 0.16.5 — Scientific Types
+**Development version** — Arda 0.26.5 — Distributed Training and ML Reports
 
-*Development codename: Mithril*
+Train small models with synchronous MPI data parallelism and replicated
+AdamW state. Export static formulas for layers, attention, losses and the
+chain rule. Record timings, memory and accuracy tolerances with
+`mlreport` and the experiment manifest API.
+[Distributed training and ML reporting](docs/AINULINDALE_DISTRIBUTED.md) · [0.26 cloud acceptance](docs/AINULINDALE_ACCEPTANCE.md)
 
-**Development version** — Arda 0.25.8 — Accelerated, Hybrid, and Distributed HPC
+Train low-rank adapters with `nn.lora_linear` or `nn.qlora_linear`. The base
+weights remain frozen while gradients continue through the layer. Arda includes
+CPU examples for Neural ODEs, diffusivity estimation from sparse probes, a
+Poisson PINN and operator learning for 1D heat. The Fourier Neural Operator
+example takes thermal diffusivity as an input and evaluates on a finer grid.
+[Fine-tuning and scientific ML results](docs/AINULINDALE_SCIML.md)
+
+Use `llm` to run a supported Llama GGUF model on a CPU. The module offers
+SentencePiece tokenization, a budgeted KV cache, quantized weight projections,
+and resident, mapped or streamed weights. TinyLlama 1.1B ran on the bounded
+streaming path in cloud validation. [Inference API and measurements](docs/AINULINDALE_INFERENCE.md)
+
+Use `nn` to train small Float64 models with Arda's tensor autodiff. The module
+includes affine and convolution layers, ReLU, layer normalization, stable
+softmax and cross-entropy, SGD, Adam and AdamW. Use tiled convolution and
+stream optimizer updates to checkpoints under an explicit tensor budget.
+[Training guide and NumPy results](docs/AINULINDALE_NN.md)
 
 Use explicit `device` buffers, transfers and events on the CPU or an optional
 OpenCL backend. With `MPI=1`, `dist` builds row-sharded tensors and CSR,
@@ -30,9 +50,8 @@ Embed Arda through its public C ABI or the Python adapter. Exchange dense
 NumPy arrays and SciPy CSR matrices, and inspect or load supported GGUF and
 SafeTensors files. [Interoperability and ownership](docs/EARENDIL_INTEROP.md)
 
-Use the optional `MPI=1` build for explicit communication between ranks.
 AMDE can write MathML and record versioned provenance for supported native
-and host-registered functions. [MPI and metadata](docs/EARENDIL_INTEROP.md#0233-mpi-foundations)
+and host-registered functions. [Interoperability and metadata](docs/EARENDIL_INTEROP.md)
 
 Arda supports tuples, sets, lazy generators, named arguments, annotations,
 formatted strings and context managers. The VM exposes opt-in resource limits
@@ -118,7 +137,7 @@ Arda is intended to support multiple levels of computing without forcing users t
 | Multicore workstation | Parallel numerical kernels, cache-aware scheduling, NUMA-aware placement and optional accelerators |
 | Research cluster | MPI, distributed tensors and sparse matrices, domain decomposition, distributed solvers and parallel I/O |
 
-The planned **Adaptive Compute Engine (ACE)** will use problem structure, shape, precision requirements, available memory, compute capacity and communication costs to select among supported execution strategies. It will not silently lower precision, introduce a lossy approximation or allocate a dense representation of a huge sparse operator.
+The **Adaptive Compute Engine (ACE)** exposes plans for selected dense kernels, lazy graphs, file-backed operations and distributed SpMV. Those plans show kernel choices and memory requirements. Broader selection across precision, compute targets and communication layouts is roadmap work.
 
 Beyond-RAM execution is not a promise that an SSD performs like RAM. Disk-backed algorithms must explicitly control data movement and working storage, and their practical speed depends on I/O bandwidth and access patterns. Very large quantized model inference is an experimental research goal, not a guarantee of interactive performance; full pretraining of a 70B model on an ordinary laptop is not a project target.
 
@@ -246,7 +265,34 @@ def magnitude(x, y):
 print(magnitude(3, 4))
 ```
 
-The 0.17 development examples use both keyword styles. For lazy ranges, import precedence, and caught error maps, see [Vilya runtime contracts](docs/VILYA_RUNTIME.md).
+The examples use both keyword styles. For lazy ranges, import precedence, and caught error maps, see [Vilya runtime contracts](docs/VILYA_RUNTIME.md).
+
+## Train a small CPU model
+
+```arda
+tol nn
+import tensor as t
+
+let x = t.array([1, 2], "float64", [2, 1])
+let target = 2*x
+esta parameters = [t.zeros([1, 1], "float64")]
+let tracked = nn.parameters(parameters)
+let loss = nn.mse(nn.linear(x, tracked[0]), target)
+nn.backward(loss, tracked)
+let updated = nn.sgd(parameters, nn.gradients(tracked), 0.1)
+pedo(t.tolist(updated[0]))
+```
+
+The first step updates the weight from `0` to `1`. Run the full reference
+models with the default C11 build.
+
+```sh
+./arda examples/nn_regression.arda
+./arda examples/nn_mlp.arda
+./arda examples/nn_transformer.arda
+```
+
+[Neural network API, checkpoints and validation](docs/AINULINDALE_NN.md)
 
 ## Implemented features
 
@@ -259,14 +305,16 @@ them. [ACE and AMDE guide](docs/PALANTIR_ACE.md)
 | --- | --- |
 | Language | Dynamic typing, indentation, lexical scopes, first-class functions, closures, recursion, default parameters, lambdas, list comprehensions, classes, single inheritance, exceptions, modules, UTF-8 strings |
 | Runtime | Bytecode compiler and stack VM, incremental marking GC, weak string interning, bytecode-root collection, recoverable frontend errors in REPL/imports |
-| Numerical arrays | Float64 dense tensors (rank 1–8), trailing-axis broadcasting, strided views, reductions, rank-two matrix multiplication and linear solves |
+| Numerical arrays | Typed dense tensors (rank 1–8), broadcasting, strided views, batched matrix multiplication, reductions and budgeted file access |
 | CPU kernels | Portable C, SSE2 elementwise arithmetic, blocked matrix multiplication with runtime-dispatched AVX2 on supported x86 CPUs; optional CBLAS and LAPACK |
 | Numerical methods | Composite quadrature, radix-2 FFT/IFFT, RK4, adaptive Dormand–Prince RK45, L-BFGS |
-| Differentiation | Scalar reverse-mode AD, SGD and Adam vector updates |
+| Differentiation | Scalar and Float64 tensor AD with reverse mode, JVP, VJP, checkpoint replay and activation offload for supported graphs |
+| Neural networks | CPU Float64 layers, classification and regression losses, weighted gradient accumulation, SGD, Adam/AdamW and model checkpoints |
+| Transformer inference | CPU Llama GGUF v3 with SentencePiece, grouped-query attention, budgeted KV storage and streamed quantized weights |
 | Large structured problems | Krylov solvers for dense, sparse, structured and matrix-free operators, including 1–8D Poisson and geometric Multigrid |
 | Sparse matrices | Immutable COO/CSR, typed assembly, CSR algebra, Matrix Market I/O, sparse memory budget |
-
-Tensor AD, general multithreading, GPU execution, MPI, disk-backed tensors and general mathematical introspection remain roadmap goals.
+| Parallel and distributed execution | Optional OpenMP, OpenCL and MPI, with explicit device transfers, row shards, distributed sparse solvers and checkpoints |
+| Compilation and embedding | Public development C ABI and Python adapter, numerical IR and optional LLVM JIT/AOT for supported Float64 regions |
 
 ## Native sparse matrices
 
@@ -426,7 +474,7 @@ Blocks use `:` and spaces for indentation; semicolons and indentation tabs are r
 ./arda
 ```
 
-The REPL accepts one statement per line and blocks terminated by a blank line. `:quit` exits. Since 0.13.1, syntax errors no longer terminate the REPL. Unhandled errors in scripts return nonzero status. No stable serialized bytecode or public embedding API yet.
+The REPL accepts one statement per line and blocks terminated by a blank line. `:quit` exits. Syntax errors return control to the REPL. Unhandled errors in scripts return nonzero status. The development C ABI supports embedding and Python interop. [Embedding guide](docs/EARENDIL_INTEROP.md)
 
 | Path | Purpose |
 | --- | --- |
@@ -477,7 +525,10 @@ make test-reference
 
 `make sanitize` enables ASan, UBSan and leak detection. `make format` and `make format-check` require clang-format. Generated module headers should not be formatted by hand.
 
-0.14.0 passed 136 regular and nine independent reference methods locally in all three build configurations; see the [0.14.0 sparse foundations report](docs/MORIA_0.14.0.md). The 0.13.1 maintenance report records 126 regular and eight independent reference test methods passing in default, BLAS/LAPACK and sanitizer builds on Debian 13/GCC 14.2. These are historical local results, not GitHub CI results or a general numerical correctness guarantee. Historical performance measurements are in `benchmarks/`; compare only under matching configurations and accuracy requirements.
+The 0.26.0 report records Float64 model training, independent NumPy results,
+gradient checks and measured CPU runtime. The 0.25 report records device and
+single-host MPI validation and the remaining hardware acceptance cases.
+[Neural network validation](docs/AINULINDALE_NN.md) · [Device and MPI validation](docs/ANCALAGON_HPC.md#0258-cluster-acceptance)
 
 ## Roadmap: from laptops to HPC
 
@@ -503,14 +554,16 @@ make test-reference
 
 Read the [full master roadmap](ROADMAP.md) for detailed subversions, architecture, benchmark targets, research references, and development codenames.
 
-The roadmap extends mathematical queries with nested loop and control-flow analysis, `getPlan()`, `verify()` and bounded `trace()`. Execution tracing and verification will be optional, with no per-element logging in the normal high-performance path. Planned memory and compute engines will combine sparse and structured representations, SIMD, parallel execution, memory mapping, streaming, quantization and optional MPI/GPU backends. These are goals, not present features. Full 70B-model training on ordinary laptops is not a project promise.
+The development build includes small CPU models, low-rank fine-tuning, MPI
+data-parallel training and Llama GGUF inference with mapped and streamed weights.
+The roadmap tracks larger inference workloads and scientific developer tools.
 
 ## Limitations and safety
 
 - The runtime is not sandboxed; run only trusted scripts. Arda code can access files with the process's permissions.
 - Heap-backed dense tensors have a 16,000,000-element cap and a rank limit of eight. File-backed tensors may be larger and support bounded block reads. [File access limits](research/implemented/typed-tensors.md#tensor-files)
 - Numerical error and convergence depend on conditioning and problem structure; independent reference tests are not formal guarantees.
-- The portable runtime is single-threaded; external BLAS may manage its own threads. No general GPU, MPI, JIT or package manager yet.
+- The portable CPU build executes serially. Optional libraries and build flags enable multithreaded kernels, accelerator execution, MPI or JIT for supported operations.
 - The C API, numerical APIs and language semantics are experimental and may change before 1.0.
 
 ## License and attribution

@@ -1,0 +1,69 @@
+# Bounded observations for explicitly measured training and inference runs.
+import "std:compute" as _c
+import "std:llm" as _llm
+import "std:tensor" as _t
+
+def _finite(x):
+    return (type(x) == "int" or type(x) == "float") and x-x == 0
+
+def _tolerances(values):
+    let checked = {}
+    if values != nil:
+        if type(values) != "map" or len(keys(values)) > 32:
+            raise {"code":"shape","message":"tolerances must be a map with at most 32 entries"}
+        for key in keys(values):
+            let value = values[key]
+            if type(key) != "string" or len(key) < 1 or len(key) > 128 or not _finite(value) or value < 0:
+                raise {"code":"domain","message":"tolerances require nonnegative finite values and short names"}
+            checked[key] = value
+    return checked
+
+def _rate(count, seconds):
+    if type(count) != "int" or count < 0 or not _finite(seconds) or seconds < 0:
+        raise {"code":"domain","message":"measurements need a nonnegative count and finite duration"}
+    if count == 0:
+        return nil
+    if seconds == 0:
+        raise {"code":"domain","message":"nonempty measurements require a positive duration"}
+    let rate = count/seconds
+    if not _finite(rate):
+        raise {"code":"nonfinite","message":"throughput exceeds Float64 range"}
+    return rate
+
+def training(parameters, loss_curve, samples, seconds, tolerances = nil, ranks = 1, seed = nil):
+    if type(parameters) != "list" or len(parameters) == 0:
+        raise {"code":"shape","message":"training report needs a nonempty parameter list"}
+    if type(loss_curve) != "list" or len(loss_curve) > 2048:
+        raise {"code":"shape","message":"training report supports up to 2048 loss observations"}
+    if type(ranks) != "int" or ranks < 1 or (seed != nil and type(seed) != "int"):
+        raise {"code":"domain","message":"training report requires a positive rank count and optional Int64 seed"}
+    let bytes = 0
+    let elements = 0
+    for p in parameters:
+        let size = _t.bytes(p)
+        if _t.dtype(p) != "float64" or size == 0 or bytes > 9223372036854775807-size:
+            raise {"code":"shape","message":"training report requires nonempty Float64 parameters"}
+        bytes = bytes+size
+        elements = elements+int(size/8)
+    let curve = []
+    for loss in loss_curve:
+        if not _finite(loss):
+            raise {"code":"nonfinite","message":"loss observations must be finite scalars"}
+        push(curve,loss)
+    return {"schema_version":1,"kind":"training","parameters":elements,
+            "parameter_bytes":bytes,"ranks":ranks,"seed":seed,"samples":samples,"seconds":seconds,
+            "samples_per_second":_rate(samples,seconds),"loss_curve":curve,
+            "memory":_c.memory_stats(),"tolerances":_tolerances(tolerances)}
+
+def inference(session, prefill_tokens, prefill_seconds, decode_tokens, decode_seconds,
+              ttft_seconds = nil, tolerances = nil):
+    if ttft_seconds != nil and (not _finite(ttft_seconds) or ttft_seconds < 0):
+        raise {"code":"domain","message":"time to first token must be finite and nonnegative"}
+    let prefill_rate = _rate(prefill_tokens,prefill_seconds)
+    let decode_rate = _rate(decode_tokens,decode_seconds)
+    let stats = _llm.stats(session)
+    return {"schema_version":1,"kind":"inference","parameters":stats["parameters"],
+            "prefill":{"tokens":prefill_tokens,"seconds":prefill_seconds,"tokens_per_second":prefill_rate},
+            "decode":{"tokens":decode_tokens,"seconds":decode_seconds,"tokens_per_second":decode_rate},
+            "ttft_seconds":ttft_seconds,"context":stats["context"],"session":stats,
+            "memory":_c.memory_stats(),"tolerances":_tolerances(tolerances)}

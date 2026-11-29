@@ -333,7 +333,8 @@ typedef enum {
     O_DIST_MATRIX,
     O_DEVICE_BUFFER,
     O_DEVICE_CSR,
-    O_DEVICE_EVENT
+    O_DEVICE_EVENT,
+    O_LLM
 } OType;
 
 typedef struct {

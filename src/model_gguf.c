@@ -1,8 +1,6 @@
 #include "model_internal.h"
 #include "record_io.h"
 
-enum { GGUF_UINT32 = 4, GGUF_BOOL = 7, GGUF_STRING = 8, GGUF_ARRAY = 9 };
-
 typedef struct {
     Model *file;
     uint64_t pos, limit, buffer_at;
@@ -104,44 +102,54 @@ static bool read_values(Reader *r, uint32_t type, uint64_t count) {
     return true;
 }
 
-static bool read_value(Reader *r, const char *key, uint32_t type) {
-    if (!strcmp(key, "general.alignment")) {
+static bool read_value(Reader *r, ModelMeta *entry, uint32_t type) {
+    entry->array = type == GGUF_ARRAY;
+    entry->count = 1;
+    if (entry->array && (!read32(r, &type) || !read64(r, &entry->count)))
+        return false;
+    entry->type = type;
+    entry->start = r->pos;
+    bool ok;
+    if (!strcmp(entry->name, "general.alignment")) {
         uint32_t align;
-        if (type != GGUF_UINT32 || !read32(r, &align) || align < 8 || align > 4096 ||
-            (align & (align - 1)))
+        if (entry->array || type != GGUF_UINT32 || !read32(r, &align) || align < 8 ||
+            align > 4096 || (align & (align - 1)))
             return false;
         r->file->alignment = align;
-        return true;
-    }
-    if (type != GGUF_ARRAY)
-        return read_values(r, type, 1);
-    uint64_t count;
-    return read32(r, &type) && read64(r, &count) && read_values(r, type, count);
+        ok = true;
+    } else
+        ok = read_values(r, type, entry->count);
+    entry->end = r->pos;
+    return ok;
 }
 
 static int compare_keys(const void *a, const void *b) {
-    return strcmp(*(char *const *)a, *(char *const *)b);
+    return strcmp(((const ModelMeta *)a)->name, ((const ModelMeta *)b)->name);
 }
 
 static bool metadata(Reader *r, uint64_t count) {
     if (count > MODEL_MAX_ENTRIES)
         return model_problem(r->file, "limit", "GGUF metadata count exceeds the supported limit");
-    char **keys = calloc((size_t)count + 1, sizeof *keys);
+    ModelMeta *keys = calloc((size_t)count + 1, sizeof *keys);
     if (!keys)
         return model_problem(r->file, "allocation", "cannot allocate GGUF metadata keys");
     bool ok = true;
     for (size_t i = 0; i < count && ok; i++) {
         uint32_t type;
-        keys[i] = read_string(r, MODEL_MAX_NAME);
-        ok = keys[i] && *keys[i] && read32(r, &type) && read_value(r, keys[i], type);
+        keys[i].name = read_string(r, MODEL_MAX_NAME);
+        ok = keys[i].name && *keys[i].name && read32(r, &type) && read_value(r, keys + i, type);
     }
     if (ok) {
         qsort(keys, (size_t)count, sizeof *keys, compare_keys);
         for (size_t i = 1; i < count && ok; i++)
-            ok = strcmp(keys[i - 1], keys[i]) != 0;
+            ok = strcmp(keys[i - 1].name, keys[i].name) != 0;
+    }
+    if (ok && r->file->inference) {
+        r->file->entries = keys;
+        return true;
     }
     for (size_t i = 0; i < count; i++)
-        free(keys[i]);
+        free(keys[i].name);
     free(keys);
     return ok;
 }
@@ -165,6 +173,23 @@ static DType scalar(uint32_t type) {
     }
 }
 
+int model_quant_block(uint32_t encoding, int *bytes) {
+    switch (encoding) {
+    case GGUF_Q4_0:
+        *bytes = 18;
+        return 32;
+    case GGUF_Q8_0:
+        *bytes = 34;
+        return 32;
+    case GGUF_Q6_K:
+        *bytes = 210;
+        return 256;
+    default:
+        *bytes = 0;
+        return 0;
+    }
+}
+
 static bool tensor(Reader *r, ModelTensor *item) {
     item->name = read_string(r, MODEL_MAX_NAME);
     uint32_t rank, encoding;
@@ -182,14 +207,20 @@ static bool tensor(Reader *r, ModelTensor *item) {
     if (!read32(r, &encoding) || !read64(r, &item->start))
         return false;
     DType type = scalar(encoding);
-    if (type == DT_COUNT)
+    int block_bytes, block = model_quant_block(encoding, &block_bytes);
+    bool blocked = r->file->inference && block;
+    if (type == DT_COUNT && !blocked)
         return model_problem(r->file, "encoding", "unsupported GGUF tensor encoding");
-    if (!model_layout(r->file, item, type, rank, shape))
+    if (blocked && (rank != 2 || shape[rank - 1] % block))
+        return model_problem(r->file, "shape", "GGUF block-quantized row is misaligned");
+    if (!model_layout(r->file, item, blocked ? DT_F32 : type, rank, shape))
         return false;
-    uint64_t bytes = item->tensor.n * dtype_info[type].size;
+    uint64_t bytes =
+        blocked ? item->tensor.n / block * block_bytes : item->tensor.n * dtype_info[type].size;
     if (bytes > UINT64_MAX - item->start)
         return false;
     item->end = item->start + bytes;
+    item->encoding = encoding;
     return true;
 }
 

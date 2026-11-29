@@ -2,6 +2,64 @@
 
 Record the question, evidence, decision or recommendation, and when to revisit it. Use **Proposed** while a decision is open and **Accepted** once it is agreed. Link to the benchmark or roadmap that supports each entry.
 
+## 2026-11-29 — Replicated MPI training and explicit ML measurements
+
+**Status** — Implemented in 0.26.5 and open to owner revision
+
+- **Optimizer state.** Synchronize the initial model and checkpoint from rank zero, reduce the gradient as a sample-weighted mean, and update a complete AdamW replica on every rank. This reuses the validated optimizer and keeps each rank ready for the next batch. Each rank retains all parameters and moments. A root-only optimizer would avoid duplicate optimizer work and need a parameter broadcast per update. Sharding could reduce moment storage and would require a separate distributed ownership and restart protocol.
+- **Communication.** Reduce one Float64 vector per parameter tensor. This preserves tensor boundaries and keeps packing logic small. Gradient buckets could reduce collective startup costs for many small layers at the cost of explicit packing, additional transient storage and bucket ownership tests.
+- **Reporting.** Register static ML formulas and collect bounded observed metrics through explicit calls. This keeps measurement code outside the regular training and inference paths. Automatic per-operation tracing could expose finer timings and would add event storage, instrumentation overhead and a trace retention policy.
+
+[API, references and local measurements](docs/AINULINDALE_DISTRIBUTED.md)
+
+## 2026-11-29 — Fourier Neural Operator for periodic heat
+
+**Status** — Implemented alongside the fixed Dirichlet reference in 0.26.4 and open to owner revision
+
+- **Fourier path.** Multiply the retained spectrum by a learned complex channel matrix at each mode. Apply cosine and sine projections in real Float64 tensor operations so the existing AD engine differentiates the layer at arbitrary grid lengths. The direct projections cost work proportional to grid length times retained modes and store both bases. A batched real FFT plus an adjoint could scale better as grids and mode counts grow. It would require transform and dtype API work and tests for normalization, Hermitian symmetry and Nyquist handling.
+- **Conditioning.** Supply temperature, scaled diffusivity and two pointwise interaction features to a small FNO block. These features help represent the smooth dependence of mode damping on the diffusivity. A deeper model with only raw temperature and diffusivity could learn its own features and would need a separate training and validation budget. The periodic reference tests interpolation in a spatially constant diffusivity and transfers the same weights from 24 to 48 points. The classical solver accepts the diffusivity directly and remains the faster route for this known PDE fixture.
+
+[Architecture and measurements](docs/AINULINDALE_SCIML.md#periodic-heat-fourier-neural-operator)
+
+## 2026-11-29 — Low-rank adaptation and scientific ML baselines
+
+**Status** — Implemented in 0.26.3–0.26.4 and open to owner revision
+
+- **Adapters.** Train two Float64 factors and treat the base and bias as constants. The input derivative still includes the base matrix. This reduces trainable storage and optimizer moments while constraining the update to the chosen rank. Full fine-tuning can fit unrestricted updates and increases gradient and optimizer state. The packed path reuses the symmetric Q4/Q8 decoder in both sweeps. NF4 with quantized scales would need a new layout, kernels and model-level validation.
+- **Optimizer.** Keep one row and one column moment per matrix and expose the step and learning rate explicitly. This reduces persistent state and uses an approximation to element-wise second moments. Adam keeps the element-wise first and second moments and offers a different convergence and storage trade-off. The adapter benchmark uses Adam for both arms to isolate the change in trainable parameters.
+- **Simulation gradients.** Differentiate the executed RK4 or heat steps and replay under the existing checkpoint budget. This preserves the derivative of the discrete objective and incurs replay cost. A continuous adjoint could use fewer retained states with a separate backward integrator. It would need tests for disagreement with discrete gradients and for backward integration error.
+- **PINN.** Encode zero endpoint values in the trial field and evaluate analytic spatial derivatives within the trainable graph. This gives exact boundary values and a short gradient path for this ansatz. General nested spatial AD would support a wider choice of networks and equations, with added differentiation and validation work. The classical solver computes the solution on its grid without training. Grid refinement can reduce its discretization error.
+- **Heat operator.** Learn an 8-by-8 map on a fixed Dirichlet sine basis. This keeps inference and parameter count small and restricts the supported domain to the trained grid, physics and initial-field family. The separate periodic Fourier Neural Operator evaluates parameter conditioning and grid transfer. A DeepONet could handle other input and query grids with its own architecture, training labels and generalization tests. For known fixed physics, the direct discrete sine solution reaches rounding-level accuracy with zero training cost.
+
+[Contracts, provenance and measurements](docs/AINULINDALE_SCIML.md)
+
+## 2026-11-29 — Llama GGUF and bounded CPU inference
+
+**Status** — Implemented in 0.26.1–0.26.2 and open to owner revision
+
+- **Numerical baseline.** Target the bias-free Llama GGUF decoder with SentencePiece and Float32 KV entries. Keep Float64 activation products using decoded weight blocks. This gives agreement with an independent dequantized reference. Packed activation products as used by llama.cpp can improve throughput and would require an explicit accuracy target for the changed rounding and generated token differences.
+- **Weight access.** Offer resident, mapped and streamed execution for the same tensors. Streaming bounds the charged I/O buffers and reduces process RSS for the 1.1B fixture. It rereads uncached weights during decode. A larger cache or more aggressive asynchronous reads could reduce repeat read costs while increasing memory and runtime complexity.
+
+[Inference and out-of-core measurements](docs/AINULINDALE_INFERENCE.md)
+
+## 2026-11-29 — Bounded convolution and optimizer updates
+
+**Status** — Implemented as explicit options in 0.26.0 and open to owner revision
+
+- **Convolution.** Pack a tile of output positions for each GEMM call. The AD node reads input and filter values for each window during backward. This avoids the full patch allocation, at the cost of repeated packing and GEMM dispatch. An implicit or direct forward kernel could reduce packing and calls. It would add its own cache, layout and derivative validation work.
+- **Optimizer publication.** Compute each update once per tile and write the parameters and moments at their final file offsets. Record a SHA-256 digest of the staged snapshot and publish by atomic rename. This bounds tensor scratch and preserves earlier state when an update fails. The approach uses temporary disk space and a sequential checksum pass. In-place updates on owned buffers could remove much of the I/O and would need alias and failure recovery rules.
+
+[Resource contracts and measurements](docs/AINULINDALE_NN.md#tiled-convolution-and-streamed-optimizer-updates)
+
+## 2026-11-29 — Float64 training baseline and explicit optimizer state
+
+**Status** — Implemented in 0.26.0 and open to owner revision
+
+- **Layers and AD.** Compose Float64 tensor operations with the existing AD engine. Convolution lowers to a packed patch matrix and GEMM. This reuses the tested matrix product and supports gradients through the same graph, at the cost of patch workspace and generic backward scheduling. Direct or tiled convolution could limit temporary memory and would add separate backward kernels and validation.
+- **Optimizer state and persistence.** Updates return new parameters and moments in an explicit order. A checksummed checkpoint stores their values and shapes, so the same step can resume with unchanged hyperparameters. This simplifies comparisons and avoids mutation through aliases. New buffers and checkpoint packing raise transient memory. An owned in-place state or streaming tensor container could reduce peak memory and would require lifetime, partial-write and atomicity rules.
+
+[Training contracts and benchmark](docs/AINULINDALE_NN.md)
+
 ## 2026-11-28 — Distributed checkpoint publication and explicit HPC plans
 
 **Status** — Implemented in 0.25.6–0.25.8 and open to owner revision

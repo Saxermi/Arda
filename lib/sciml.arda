@@ -1,0 +1,103 @@
+import "std:nn" as _nn
+import "std:tensor" as _t
+import "std:numc" as _nc
+import "std:high" as _high
+
+def probe_loss(field, indices, observations):
+    if type(field) != "array" or len(_nc.shape(field)) != 1 or type(indices) != "list" or len(indices) == 0:
+        raise {"code":"shape","message":"probe loss requires a NumC vector and nonempty index list"}
+    if type(observations) != "array" or len(_nc.shape(observations)) != 1 or len(indices) != len(observations):
+        raise {"code":"shape","message":"expected one NumC observation per probe"}
+    let seed = _nc.zeros(len(field))
+    let square = 0.0
+    for j in range(len(indices)):
+        let i = indices[j]
+        if type(i) != "int" or i < 0 or i >= len(field):
+            raise {"code":"index","message":"probe index is outside the field"}
+        let residual = field[i]-observations[j]
+        if not _high.finite(residual):
+            raise {"code":"nonfinite","message":"probe residual must be finite"}
+        seed[i] = seed[i] + residual/len(indices)
+        square = square + residual*residual
+    let loss = square/(2*len(indices))
+    if not _high.finite(loss):
+        raise {"code":"nonfinite","message":"probe loss must be finite"}
+    return [loss,seed]
+
+# u(x)=x(1-x) N(x), with N a single-hidden-layer tanh network.
+# Compute spatial derivatives analytically within the parameter AD graph.
+def poisson_trial(x, input_weights, hidden_bias, output_weights):
+    let input = _t.shape(x)
+    let weights = _t.shape(output_weights)
+    if len(input) != 2 or input[1] != 1 or len(weights) != 2 or weights[1] != 1:
+        raise {"code":"shape","message":"Poisson trial expects one input coordinate and one output"}
+    let hidden = _nn.tanh(_nn.linear(x,input_weights,hidden_bias))
+    let slope = (1-hidden*hidden)*input_weights
+    let curvature = -2*hidden*slope*input_weights
+    let net = _nn.linear(hidden,output_weights)
+    let first = _nn.linear(slope,output_weights)
+    let second = _nn.linear(curvature,output_weights)
+    let boundary = x*(1-x)
+    return {"value":boundary*net,"forcing":2*net-2*(1-2*x)*first-boundary*second}
+
+def sine_basis(points, modes):
+    if type(points) != "int" or type(modes) != "int" or modes < 1 or points < modes or points > 16000000/modes:
+        raise {"code":"shape","message":"sine basis requires 1 <= modes <= points within the tensor limit"}
+    let basis = _t.zeros([points,modes],"float64")
+    let pi = 3.141592653589793
+    let scale = sqrt(2/(points+1))
+    for i in range(points):
+        for j in range(modes):
+            _t.put(basis,[i,j],scale*sin(pi*(i+1)*(j+1)/(points+1)))
+    return basis
+
+def spectral_operator(fields, basis, weights):
+    let coefficients = _nn.linear(fields,basis)
+    let transformed = _nn.linear(coefficients,weights)
+    return _nn.linear(transformed,_t.permute(basis,[1,0]))
+
+# Positive frequencies 0..modes-1, excluding the even-grid Nyquist mode.
+# Real and imaginary parts share the same normalization, which cancels
+# between the forward projection and reconstruction.
+def fourier_basis(points, modes):
+    if (type(points) != "int" or type(modes) != "int" or modes < 1 or points < 1
+        or points > 16000000/modes or 2*modes > points+1):
+        raise {"code":"shape","message":"Fourier basis requires positive dimensions within the tensor limit and excludes Nyquist"}
+    let cosine = _t.zeros([points,modes],"float64")
+    let sine = _t.zeros([points,modes],"float64")
+    let dc = 1/sqrt(points)
+    let scale = sqrt(2/points)
+    let tau = 6.283185307179586
+    for i in range(points):
+        _t.put(cosine,[i,0],dc)
+        for k in range(1,modes):
+            let phase = tau*((i*k)%points)/points
+            _t.put(cosine,[i,k],scale*cos(phase))
+            _t.put(sine,[i,k],scale*sin(phase))
+    return {"cosine":_t.readonly(cosine), "sine":_t.readonly(sine)}
+
+def fourier_convolution(fields, basis, real_weights, imag_weights):
+    let shape = _t.shape(fields)
+    let cosine = basis["cosine"]
+    let sine = basis["sine"]
+    let grid = _t.shape(cosine)
+    let quadrature = _t.shape(sine)
+    let real = _t.shape(real_weights)
+    let imag = _t.shape(imag_weights)
+    if len(shape) != 3 or len(grid) != 2 or len(quadrature) != 2 or len(real) != 3 or len(imag) != 3:
+        raise {"code":"shape","message":"Fourier convolution requires [batch,points,in] fields and [modes,in,out] weights"}
+    if (shape[0] < 1 or shape[2] < 1 or real[2] < 1 or grid[0] < 1 or grid[1] < 1
+        or 2*grid[1] > grid[0]+1 or grid[0] != shape[1] or grid[0] != quadrature[0] or grid[1] != quadrature[1]
+        or real[0] != grid[1] or real[1] != shape[2] or imag[0] != real[0] or imag[1] != real[1] or imag[2] != real[2]):
+        raise {"code":"shape","message":"Fourier convolution field, basis or weight dimensions do not match"}
+    if (_t.dtype(fields) != "float64" or _t.dtype(cosine) != "float64"
+        or _t.dtype(sine) != "float64" or _t.dtype(real_weights) != "float64"
+        or _t.dtype(imag_weights) != "float64"):
+        raise {"code":"dtype","message":"Fourier convolution uses Float64 fields, basis and weights"}
+    let channels = _t.permute(fields,[0,2,1])
+    let a = _t.permute(_t.matmul(channels,cosine),[2,0,1])
+    let b = _t.permute(_t.matmul(channels,sine),[2,0,1])
+    # Store minus the imaginary part of the input and output Fourier coefficients.
+    let u = _t.matmul(a,real_weights)+_t.matmul(b,imag_weights)
+    let v = _t.matmul(b,real_weights)-_t.matmul(a,imag_weights)
+    return _t.matmul(cosine,_t.permute(u,[1,0,2]))+_t.matmul(sine,_t.permute(v,[1,0,2]))

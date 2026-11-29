@@ -5,7 +5,11 @@
 #include "activation_store.h"
 #include "cpu_kernels.h"
 #include "compute_source.h"
+#include "distnn_source.h"
+#include "mlreport_source.h"
 #include "numerics_source.h"
+#include "nn_source.h"
+#include "sciml_source.h"
 #include "ode_source.h"
 #include "sim_source.h"
 #include "opt_source.h"
@@ -1093,6 +1097,10 @@ static void module_import(VM *v, Frame *f, const char *name) {
         {"sim", "<stdlib:sim>", sim_source},
         {"opt", "<stdlib:opt>", opt_source},
         {"numerics", "<stdlib:numerics>", numerics_source},
+        {"nn", "<stdlib:nn>", nn_source},
+        {"distnn", "<stdlib:distnn>", distnn_source},
+        {"mlreport", "<stdlib:mlreport>", mlreport_source},
+        {"sciml", "<stdlib:sciml>", sciml_source},
         {"uncertainty", "<stdlib:uncertainty>", uncertainty_source},
     };
     if (standard || bare) {

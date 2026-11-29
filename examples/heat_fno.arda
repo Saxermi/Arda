@@ -1,0 +1,152 @@
+# A one-dimensional Fourier Neural Operator for parameterized periodic heat.
+import ad
+import compute as c
+import nn
+import numc as n
+import pde
+import random as r
+import sciml
+import stats as st
+import tensor as t
+
+let modes = 5
+let width = 6
+let final_time = 0.0625
+let dt = 0.00048828125
+let tau = 6.283185307179586
+let train_k = [0.04,0.06,0.08,0.10,0.12,0.14,0.16]
+let test_k = [0.05,0.07,0.09,0.11,0.13,0.15]
+let train_points = 24
+let batches = 4
+let temperature = t.array([1,0,0,0],"float64",[4,1])
+
+def data(points, diffusivities, samples, seed):
+    let rng = r.generator(seed)
+    let values = []
+    let count = len(diffusivities)*samples
+    for i in range(count):
+        let k = diffusivities[i%len(diffusivities)]
+        let z = (k-0.1)/0.06
+        let coeff = r.uniform(rng,-0.5,0.5,2*modes-1)
+        for j in range(points):
+            let x = coeff[0]
+            let angle = tau*j/points
+            for m in range(1,modes):
+                x = x + coeff[2*m-1]*cos(m*angle) + coeff[2*m]*sin(m*angle)
+            # A quadratic pointwise lift exposes smooth diffusivity dependence.
+            push(values,x)
+            push(values,z*x)
+            push(values,z*z*x)
+            push(values,z)
+    return t.array(values,"float64",[count,points,4])
+
+def solve(fields, diffusivities):
+    let shape = t.shape(fields)
+    let points = shape[1]
+    let grid = pde.grid([points],1.0/points,"periodic")
+    let outputs = []
+    for i in range(shape[0]):
+        let row = t.slice(fields,0,i,i+1)
+        let field = t.to_numc(t.reshape(row,[points]))
+        let k = diffusivities[i%len(diffusivities)]
+        let y = pde.heat(grid,field,k,final_time,dt)["solution"]
+        for j in range(points):
+            push(outputs,y[j])
+    return t.array(outputs,"float64",[shape[0],points,1])
+
+def predict(fields,basis,weights):
+    let h = t.matmul(fields,weights[0])
+    let g = sciml.fourier_convolution(h,basis,weights[1],weights[2])
+    return t.matmul(nn.tanh(g+t.matmul(h,weights[3])+weights[4]),weights[5])
+
+let rng = r.generator(2604)
+def random_tensor(shape,count,scale):
+    return t.reshape(r.uniform(rng,-scale,scale,count),shape)
+let params = [random_tensor([4,width],4*width,0.4),
+              random_tensor([modes,width,width],modes*width*width,0.15),
+              random_tensor([modes,width,width],modes*width*width,0.15),
+              random_tensor([width,width],width*width,0.2),
+              t.zeros([width],"float64"),
+              random_tensor([width,1],width,0.4)]
+let train = data(train_points,train_k,batches,671)
+let plan = sciml.fourier_basis(train_points,modes)
+let start = monotonic()
+let labels = solve(t.matmul(train,temperature),train_k)
+let data_time = monotonic()-start
+let state = nil
+start = monotonic()
+for step in range(1000):
+    let offset = (step%batches)*len(train_k)
+    let x = t.slice(train,0,offset,offset+len(train_k))
+    let y = t.slice(labels,0,offset,offset+len(train_k))
+    let active = nn.parameters(params)
+    let loss = nn.mse(predict(x,plan,active),y)
+    nn.backward(loss,active)
+    let next = nn.adam(params,nn.gradients(active),state,{"lr":0.008})
+    params = next["parameters"]
+    state = next["state"]
+let seconds = monotonic()-start
+print("heat_fno_train",seconds,data_time,c.memory_stats()["peak_budgeted_bytes"])
+
+def errors(out, truth):
+    let relative = []
+    let worst = 0.0
+    for i in range(t.shape(truth)[0]):
+        let expected = t.slice(truth,0,i,i+1)
+        let difference = t.slice(out,0,i,i+1)-expected
+        let error = sqrt(t.sum(difference*difference)/t.sum(expected*expected))
+        push(relative,error)
+        if error > worst:
+            worst = error
+    return [st.median(n.array(relative)),worst]
+
+# Apply the same fixed spectral model structure as the Dirichlet baseline,
+# with the exact periodic multipliers for the midpoint diffusivity.
+def midpoint_model(points,basis):
+    let count = 2*modes-1
+    let b = t.zeros([points,count],"float64")
+    let d = t.zeros([count,count],"float64")
+    for j in range(points):
+        t.put(b,[j,0],t.at(basis["cosine"],[j,0]))
+        for m in range(1,modes):
+            t.put(b,[j,2*m-1],t.at(basis["cosine"],[j,m]))
+            t.put(b,[j,2*m],t.at(basis["sine"],[j,m]))
+    t.put(d,[0,0],1)
+    for m in range(1,modes):
+        let sine = sin(tau*m/(2*points))
+        let factor = ad.pow(1-dt*0.1*4*points*points*sine*sine,final_time/dt)
+        t.put(d,[2*m-1,2*m-1],factor)
+        t.put(d,[2*m,2*m],factor)
+    return [b,d]
+
+for points in [train_points,2*train_points]:
+    # The same held-out coefficient/field pairs sampled on both grids.
+    let test = data(points,test_k,2,794)
+    let basis = sciml.fourier_basis(points,modes)
+    let initial_field = t.matmul(test,temperature)
+    let reference = solve(initial_field,test_k)
+    let out = predict(test,basis,params)
+    let fno_error = errors(out,reference)
+    let midpoint = midpoint_model(points,basis)
+    let shape = t.shape(test)
+    let initial = t.reshape(initial_field,[shape[0],points])
+    let fixed = sciml.spectral_operator(initial,midpoint[0],midpoint[1])
+    let fixed_error = errors(t.reshape(fixed,[shape[0],points,1]),reference)
+    if not (fno_error[0] <= 0.035 and fno_error[1] <= 0.08 and fno_error[0] < fixed_error[0]):
+        raise {"code":"verification","message":"FNO missed its held-out accuracy target"}
+    let fno_times = []
+    let step_times = []
+    let fixed_times = []
+    for repeat in range(7):
+        collect()
+        start = monotonic()
+        predict(test,basis,params)
+        push(fno_times,monotonic()-start)
+        start = monotonic()
+        solve(initial_field,test_k)
+        push(step_times,monotonic()-start)
+        start = monotonic()
+        sciml.spectral_operator(initial,midpoint[0],midpoint[1])
+        push(fixed_times,monotonic()-start)
+    print("heat_fno_test",points,fno_error[0],fno_error[1],fixed_error[0],fixed_error[1],
+          st.median(n.array(fno_times)),st.median(n.array(step_times)),st.median(n.array(fixed_times)))
