@@ -1,0 +1,17 @@
+import llm
+
+let m = llm.open("model.gguf", {"weights":"stream","context":64,"batch_tokens":16,
+                                "io_bytes":262144,"cache_bytes":65536})
+let ids = llm.encode(m,"Once upon a time")
+let logits = llm.prefill(m,ids)
+let eos = llm.stats(m)["eos"]
+for i in range(12):
+    let token = llm.sample(logits)
+    if token == eos:
+        break
+    push(ids,token)
+    if i < 11:
+        logits = llm.step(m,token)
+print(llm.decode(m,ids))
+print(llm.stats(m))
+llm.close(m)

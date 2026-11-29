@@ -1,6 +1,6 @@
 # Scientific machine learning and low-memory inference
 
-**Status** — Arda 0.26.0 implements [small Float64 CPU models](../../docs/AINULINDALE_NN.md) with tensor AD, stable softmax, SGD, Adam/AdamW, and checksummed training state. The first Q4/Q8 and low-precision CPU kernels are [implemented in 0.18.3](../implemented/quantization.md). Compatible model inference and later training milestones follow the roadmap.
+**Status** — Arda implements [small Float64 CPU models](../../docs/AINULINDALE_NN.md) with tensor AD and [CPU Llama GGUF inference](../../docs/AINULINDALE_INFERENCE.md) with mapped or streamed weights in 0.26.2. Larger inference workloads and later training milestones follow the roadmap.
 
 | Capability | Baseline and alternatives | Reliability, cost and hardware | Recommended validation |
 | --- | --- | --- | --- |

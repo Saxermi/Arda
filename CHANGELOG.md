@@ -2,6 +2,14 @@
 
 All notable changes to Arda are recorded here. Planned features are documented in [ROADMAP.md](ROADMAP.md), not listed as implemented.
 
+## 0.26.2 — Out-of-core Llama inference (development)
+
+- Add mapped GGUF and bounded row streaming with a reusable read window, optional weight cache, next-layer prefetch hints, batched prompt evaluation and I/O counters. Validate with TinyLlama 1.1B. [Inference guide and results](docs/AINULINDALE_INFERENCE.md)
+
+## 0.26.1 — CPU Llama inference (development)
+
+- Add a portable Llama GGUF v3 decoder with SentencePiece, RMSNorm, grouped-query attention, RoPE, SwiGLU, seeded sampling and a budgeted Float32 KV cache. Support Q4_0, Q8_0 and Q6_K projections and compare token IDs and logits with independent references.
+
 ## 0.26.0 — CPU neural network foundations (development)
 
 - Add a Float64 `nn` module with linear and convolution layers, ReLU and tanh, layer normalization, stable softmax and cross-entropy, regression losses and classification accuracy.

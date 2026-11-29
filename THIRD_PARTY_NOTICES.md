@@ -56,10 +56,13 @@ terms and component notices accompany the provider. [MPICH copyright](https://gi
 | NumPy | Optional reference validation and benchmarks. Listed in `requirements-dev.txt`. | BSD 3-Clause for the NumPy project. Built packages can carry additional bundled notices. [NumPy 2.3.5 license](https://github.com/numpy/numpy/blob/v2.3.5/LICENSE.txt) |
 | SciPy | Optional reference validation, Matrix Market comparison and solver benchmarks. Listed in `requirements-dev.txt`. | BSD 3-Clause for the SciPy project. Built packages can carry additional bundled notices. [SciPy 1.17.0 license](https://github.com/scipy/scipy/blob/v1.17.0/LICENSE.txt) |
 | Eigen | External C++ baseline discussed for the 0.18 dense benchmark. It is not linked or required by Arda. | Eigen 3.4 is primarily MPL 2.0, with component terms described by the project. [Eigen licensing](https://gitlab.com/libeigen/eigen/-/blob/3.4.0/COPYING.README) |
+| llama.cpp b6000 | Optional independent CPU comparison via `benchmarks/llama_reference.c`. | MIT, with additional notices for release binary components. [llama.cpp license](https://github.com/ggml-org/llama.cpp/blob/b6000/LICENSE) |
 
 ## Formats, references and project identity
 
 Arda implements Matrix Market exchange against the NIST format description. The bibliography records scientific attribution and contains bibliographic metadata and links. Papers, reference implementations, standard text, model weights and input datasets have their own terms. For any future reuse, record the source revision, license, changes and notice requirements here. [Matrix Market](https://math.nist.gov/MatrixMarket/formats.html) · [Bibliography](research/REFERENCES.bib)
+
+The Llama benchmarks use externally obtained TinyStories and TinyLlama GGUF files. The TinyLlama repository lists Apache-2.0. The inference guide records the artifact hashes and links to the upstream model terms. [Validation artifacts](docs/AINULINDALE_INFERENCE.md#reproduction-and-sources)
 
 Literary inspiration is described in the README. Use original logos, artwork and documentation. Permission to use Arda under MIT applies to Arda's licensed material. [Project attribution](README.md#license-and-attribution)
 

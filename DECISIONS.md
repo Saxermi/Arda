@@ -2,6 +2,15 @@
 
 Record the question, evidence, decision or recommendation, and when to revisit it. Use **Proposed** while a decision is open and **Accepted** once it is agreed. Link to the benchmark or roadmap that supports each entry.
 
+## 2026-11-29 — Llama GGUF and bounded CPU inference
+
+**Status** — Implemented in 0.26.1–0.26.2 and open to owner revision
+
+- **Numerical baseline.** Target the bias-free Llama GGUF decoder with SentencePiece and Float32 KV entries. Keep Float64 activation products using decoded weight blocks. This gives agreement with an independent dequantized reference. Packed activation products as used by llama.cpp can improve throughput and would require an explicit accuracy target for the changed rounding and generated token differences.
+- **Weight access.** Offer resident, mapped and streamed execution for the same tensors. Streaming bounds the charged I/O buffers and reduces process RSS for the 1.1B fixture. It rereads uncached weights during decode. A larger cache or more aggressive asynchronous reads could reduce repeat read costs while increasing memory and runtime complexity.
+
+[Inference and out-of-core measurements](docs/AINULINDALE_INFERENCE.md)
+
 ## 2026-11-29 — Bounded convolution and optimizer updates
 
 **Status** — Implemented as explicit options in 0.26.0 and open to owner revision

@@ -8,7 +8,12 @@ Arda is an independent, open-source, research-driven scientific programming lang
 
 Its long-term goal is to combine scientifically validated numerical algorithms with adaptive execution, from ordinary laptops to distributed research clusters. The language brings native numerical data structures and algorithms to an indentation-based runtime for physics, engineering, and other computational research.
 
-**Development version** — Arda 0.26.0 — CPU Neural Network Foundations
+**Development version** — Arda 0.26.2 — CPU Llama Inference and Out-of-Core Weights
+
+Use `llm` to run a supported Llama GGUF model on a CPU. The module offers
+SentencePiece tokenization, a budgeted KV cache, quantized weight projections,
+and resident, mapped or streamed weights. TinyLlama 1.1B ran on the bounded
+streaming path in cloud validation. [Inference API and measurements](docs/AINULINDALE_INFERENCE.md)
 
 Use `nn` to train small Float64 models with Arda's tensor autodiff. The module
 includes affine and convolution layers, ReLU, layer normalization, stable
@@ -292,6 +297,7 @@ them. [ACE and AMDE guide](docs/PALANTIR_ACE.md)
 | Numerical methods | Composite quadrature, radix-2 FFT/IFFT, RK4, adaptive Dormand–Prince RK45, L-BFGS |
 | Differentiation | Scalar and Float64 tensor AD with reverse mode, JVP, VJP, checkpoint replay and activation offload for supported graphs |
 | Neural networks | CPU Float64 layers, classification and regression losses, weighted gradient accumulation, SGD, Adam/AdamW and model checkpoints |
+| Transformer inference | CPU Llama GGUF v3 with SentencePiece, grouped-query attention, budgeted KV storage and streamed quantized weights |
 | Large structured problems | Krylov solvers for dense, sparse, structured and matrix-free operators, including 1–8D Poisson and geometric Multigrid |
 | Sparse matrices | Immutable COO/CSR, typed assembly, CSR algebra, Matrix Market I/O, sparse memory budget |
 | Parallel and distributed execution | Optional OpenMP, OpenCL and MPI, with explicit device transfers, row shards, distributed sparse solvers and checkpoints |
@@ -535,10 +541,9 @@ single-host MPI validation and the remaining hardware acceptance cases.
 
 Read the [full master roadmap](ROADMAP.md) for detailed subversions, architecture, benchmark targets, research references, and development codenames.
 
-After the small CPU training models in 0.26.0, the roadmap covers one compatible
-Transformer inference architecture, out-of-core model execution, and bounded
-fine-tuning experiments. Larger inference workloads will be measured with
-their model format, context size, I/O and hardware recorded.
+The development build includes small CPU training models and a Llama GGUF
+inference path with mapped and streamed weights. The roadmap next covers
+bounded fine-tuning experiments and larger inference validation workloads.
 
 ## Limitations and safety
 

@@ -9,7 +9,7 @@ extern "C" {
 #endif
 
 #define ARDA_ABI_VERSION 1u
-#define ARDA_VERSION "0.26.0"
+#define ARDA_VERSION "0.26.2"
 #define ARDA_DESCRIPTOR_VERSION 1u
 #define ARDA_MAX_RANK 8
 
