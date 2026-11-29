@@ -34,10 +34,13 @@ let error = nn.rmse(result["value"],exact)/sqrt(t.mean(exact*exact))
 let points = 64
 let grid_x = coordinates(points,1,points+1)
 let grid = pde.grid([points],1.0/(points+1),"dirichlet")
-let b = t.to_numc(t.reshape(pi*pi*t.sin(pi*grid_x),[points]))
+let grid_exact = t.reshape(t.sin(pi*grid_x),[points])
+let b = t.to_numc(pi*pi*grid_exact)
 let numerical = pde.poisson(grid,b)["solution"]
-let against_solver = nn.rmse(
-    t.reshape(sciml.poisson_trial(grid_x,p[0],p[1],p[2])["value"],[points]),numerical)
+let grid_prediction = t.reshape(sciml.poisson_trial(grid_x,p[0],p[1],p[2])["value"],[points])
+let grid_norm = sqrt(t.mean(grid_exact*grid_exact))
+let grid_error = nn.rmse(grid_prediction,grid_exact)/grid_norm
+let solver_error = nn.rmse(numerical,grid_exact)/grid_norm
 if error > 0.003 or abs(t.at(result["value"],[0,0])) > 1e-14 or abs(t.at(result["value"],[100,0])) > 1e-14:
     raise {"code":"verification","message":"PINN did not reach the Poisson accuracy or boundary check"}
-print("poisson_pinn",first,residual,error,against_solver,seconds)
+print("poisson_pinn",first,residual,error,grid_error,solver_error,seconds)

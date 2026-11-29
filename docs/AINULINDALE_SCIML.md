@@ -101,7 +101,7 @@ derivatives in the terminal seed.
 | --- | --- | --- |
 | [Neural ODE](../examples/neural_ode.arda) | Analytical trajectory for $y'=-0.8\tanh(y)$. Train on six initial-value/time pairs and evaluate 20 separate pairs. | Held-out RMSE $2.42\times10^{-8}$. Coefficients −0.7999998573 and 1.0000008055. Median fit 30.0 ms. |
 | [Inverse heat](../examples/inverse_heat.arda) | Recover diffusivity on 24 interior nodes from three terminal probes on a sine mode after 64 explicit time steps. The discrete mode amplification supplies a closed-form estimate. | Fitted 0.230000000000000 against 0.229999999999995. Median fit 7.55 ms. The synthetic observations are noise-free. |
-| [Poisson PINN](../examples/poisson_pinn.arda) | Train a width-eight tanh network for 900 Adam steps on 48 interior collocation points. Compare with $\sin(\pi x)$ on 101 points and a separate 64-node finite-difference solve. | Relative L2 $1.58\times10^{-4}$ for the PINN and $6.73\times10^{-5}$ for finite differences on their respective grids. Median PINN training 280 ms. |
+| [Poisson PINN](../examples/poisson_pinn.arda) | Train a width-eight tanh network for 900 Adam steps on 48 interior collocation points. Compare with $\sin(\pi x)$ on 101 points and a separate 64-node finite-difference solve. | On the same 64 nodes, relative L2 against the analytic solution is $6.73\times10^{-5}$ for the PINN and $1.95\times10^{-4}$ for finite differences. The PINN also reaches $6.73\times10^{-5}$ on the 101-point evaluation grid. Median PINN training 280 ms. |
 
 The PINN uses `sciml.poisson_trial` to evaluate the value and forcing
 $-u''$ with a trial function $u=x(1-x)N(x)$. This enforces zero endpoints.
