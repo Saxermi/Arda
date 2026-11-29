@@ -2,6 +2,43 @@
 
 All notable changes to Arda are recorded here. Planned features are documented in [ROADMAP.md](ROADMAP.md), not listed as implemented.
 
+## 0.25.8 — HPC acceptance tools (development)
+
+- Add a Slurm example and a reproducible strong/weak scaling runner for SpMV, halo traffic, load balance and checkpoint I/O. Document single-host results and the outstanding hardware checks. [HPC acceptance](docs/ANCALAGON_HPC.md#0258-cluster-acceptance)
+
+## 0.25.7 — ACE-HPC planning and reports (development)
+
+- Inspect current MPI placement and halo traffic, check incremental workspace per rank and shared-memory group, and select local or distributed SpMV for the assigned ranks.
+- Add an opt-in measured run report, a bounded ring profile and strong/weak efficiency calculations from supplied timings.
+
+## 0.25.6 — Distributed checkpoint and restart (development)
+
+- Stream each dense Float64 shard with a SHA-256 digest, publish a single generation manifest after coordinated success, and restart on the same logical partition.
+
+## 0.25.5 — Distributed sparse solvers (development)
+
+- Add distributed SpMV, CG and block-Jacobi PCG with independent global residual verification and partitioned Dirichlet Poisson assembly.
+
+## 0.25.4 — Distributed dense and CSR storage (development)
+
+- Add row-sharded Float64 vectors and tensors, local CSR construction with Int64 global indices and reusable sparse halo exchange plans.
+
+## 0.25.3 — MPI hardening (development)
+
+- Add request polling, communicator duplication and ordered subgroups. Share a collective preflight with the distributed numerical module.
+
+## 0.25.2 — Explicit hybrid device pipelines (development)
+
+- Add a double-buffered CPU/OpenCL AXPY schedule with explicit offload, transfer, workspace and wait accounting.
+
+## 0.25.1 — Optional OpenCL compute (development)
+
+- Add explicit OpenCL device selection, Float32 and checked Float64 kernels for elementwise operations, sum, matrix multiplication and CSR SpMV.
+
+## 0.25.0 — Device API and CPU reference (development)
+
+- Add bounded device storage, upload and download, events, synchronization and CPU reference kernels. [Device and distributed HPC](docs/ANCALAGON_HPC.md)
+
 ## 0.24.3 — Symbolic algebra and parallel lowering (development)
 
 - Add bounded symbolic rewrites, domain-checked differentiation, real evaluation and TeX inspection.

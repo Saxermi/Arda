@@ -1,0 +1,16 @@
+# Build with MPI=1 and run: mpirun -n 4 ./arda examples/distributed_poisson.arda
+import mpi
+import dist as d
+import tensor as t
+
+let world = mpi.init()
+let global_rows = 64
+let a = d.poisson(world,8,8)
+let local = d.partition(world,global_rows)
+let exact = d.vector(world,global_rows,t.zeros([local["local_rows"]],"float64")+1.0)
+let rhs = d.spmv(world,a,exact)
+let solved = d.pcg(world,a,rhs,{"block":8,"rtol":0.00000000001})
+if not solved["converged"]:
+    raise "Poisson solve did not converge"
+if mpi.rank(world) == 0:
+    print(solved["iterations"],solved["relative_residual"])

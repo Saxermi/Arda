@@ -366,15 +366,25 @@ Matrix Market, Dokumentation, ASan/UBSan/LSan, GC-Stress, automatisierte SciPy-R
 *Development codename: Ancalagon*
 
 - **0.25.0:** Device API: allocation, transfer, event, synchronize, kernel capabilities, CPU-Backend als Referenz, GPU-Fehler an VM melden. CPU und GPU-Speicher nicht gleichsetzen; Unified Memory nicht als grenzenlos behandeln.
+  - **Umgesetzt** — CPU-Referenzbackend mit typisierten Puffern, expliziten Transfers, Events und Speicherbudget. [Vertrag](docs/ANCALAGON_HPC.md#0250-device-api)
 - **0.25.1:** Ein optionales GPU/iGPU-Backend (CUDA, Vulkan Compute, HIP oder anderes nach Zielhardware/Benchmarks), elementwise, reductions, GEMM und ausgewählte Sparse-Kernels, dtype capability checks; Float64 nicht auf jeder GPU sinnvoll schnell. Keine versteckten Kopien.
+  - **Umgesetzt** — Optionales OpenCL für Float32 und geprüftes Float64 mit elementweisen Operationen, Reduktion, GEMM und CSR-SpMV. Auf dem Cloud-Softwareprovider geprüft. Hardwaremessung offen. [Vertrag](docs/ANCALAGON_HPC.md#0251-optional-opencl)
 - **0.25.2:** Asynchrone Pipelines, CPU/iGPU/GPU-Hybridausführung, Device-Offloading, Partitionierung großer Arbeitslasten, Prefetch, ggf. MoE-expert placement. Datentransfer/Sync-Kosten im Plan. Weitere GPU-Backends bleiben optional; MPI wird über die folgenden HPC-Unterversionen ergänzt.
+  - **Umgesetzt** — Explizite CPU/OpenCL-AXPY-Pipeline mit zwei Puffersätzen sowie Transfer-, Workspace- und Wartezeitbericht. [Vertrag](docs/ANCALAGON_HPC.md#0252-bounded-hybrid-pipeline)
 - **0.25.3:** MPI-Grundmodul aus 0.23 härten, Prozessgruppen, Kommunikations- und Synchronisationsvertrag, mehrknotige Tests mit Open MPI/MPICH. Nichtblockierende Transfers, sichere Request- und Buffer-Lebensdauer. Keine impliziten collectives aus GC.
+  - **Umgesetzt** — MPI-Polling, unabhängige Kommunikatoren, geordnete Gruppen und koordinierte kollektive Vorprüfung. Mehrknotenmessung folgt auf realer Clusterhardware. [Vertrag](docs/ANCALAGON_HPC.md#0253-mpi-request-and-group-semantics)
 - **0.25.4:** verteilte Dense-Tensoren/Vektoren, zeilenweise CSR, globale 64-Bit-Indizes, lokale 32-Bit-Indizes wo möglich, partitionierte Konstruktion ohne zentrale Vollmatrix. Halo-Pläne und Ghost-Werte, globale Norm/Reduktion, optional Block-Cyclic für Dense später. `dist` API v1.
+  - **Umgesetzt** — Zeilenweise verteilte Dense-Tensoren und CSR mit 64-Bit-Globalindizes, kompakten lokalen Indizes und wiederverwendbaren Halo-Plänen. [Vertrag](docs/ANCALAGON_HPC.md#0254-distributed-dense-shards-and-csr)
 - **0.25.5:** verteiltes SpMV, mindestens ein nativer validierter distributed CG/PCG für SPD, Domain Decomposition und Block-Jacobi; PETSc/hypre als optionale erweiterte Backends. Distributed Poisson mit globaler Residuenprüfung und Rank-Fehlerkoordination. GMRES/AMG/Parallel-FFT später abhängig von Bedarf.
+  - **Umgesetzt** — Verteiltes SpMV, CG und Block-Jacobi-PCG mit lokal aufgebautem Dirichlet-Poisson und global nachgerechnetem Residuum. [Vertrag](docs/ANCALAGON_HPC.md#0255-distributed-spmv-pcg-and-poisson)
 - **0.25.6:** paralleles I/O via MPI-IO oder Parallel HDF5 optional, lokale Shards + globales Manifest, koordinierter atomarer Checkpoint, Checksums, Restart zunächst mit gleicher Partition; Repartition-Restart später. Kein Gather des vollständigen Outputs auf Rank 0.
+  - **Umgesetzt** — Koordinierte POSIX-Shards mit SHA-256, atomarem Manifest und Wiederanlauf auf derselben Zeilenpartition. [Vertrag](docs/ANCALAGON_HPC.md#0256-checkpoint-and-restart)
 - **0.25.7:** ACE-HPC: Topologie, Kommunikation, per-rank/per-node Budget, Thread/Ranks-Layout, Netzwerkprofil, lokale vs verteilte Pläne nur innerhalb zugewiesener Ressourcen. `getScaling`, `getCommunication`, `getTopology`, `getPartition`, `getEfficiency` mit Schätz-/Messlabel; Trace-Summaries, keine globalen Vollsnapshots.
+  - **Umgesetzt** — Explizite SpMV-Pläne mit Rank- und Knotengruppenbudget, Halo-Messung, Ringprofil und Auswertung von Strong/Weak Scaling. [Vertrag](docs/ANCALAGON_HPC.md#0257-ace-hpc-plans-and-measurements)
 - **0.25.8:** Slurm-Beispiele (srun, CPU-Binding, Aufgaben/Threads/RAM), echte Cluster-Tests, strong/weak scaling, Kommunikation, I/O und Lastbalance. CPU-only MPI-Pfad obligatorisch für den stabilen HPC-Release; GPU-aware MPI/NCCL, weitere GPUs und massive Skalierung optional/experimentell.
+  - **Cloud-Teil umgesetzt** — Slurm-Beispiel und Messprogramm für Strong/Weak Scaling, Kommunikation, I/O und Lastbalance. Ein-Knoten-Test mit Open MPI und MPICH. Die reale Cluster-Abnahme bleibt bei 0.28.5 eingeplant. [Abnahmebericht](docs/ANCALAGON_HPC.md#0258-cluster-acceptance)
 - **Gate:** Bei implementiertem GPU-Backend CPU/GPU-Vergleich innerhalb Toleranz, kontrolliertes Fehlverhalten ohne GPU, Benchmarks inkl. Transfers und Energie. CPU-only-Release bleibt vollständig nutzbar. HPC-Gate zusätzlich: verteiltes SpMV/PCG gegen serielle und unabhängige Referenz, globales Residuum, keine zentrale Vollmaterialisierung, reale Mehrknoten-Tests und dokumentierte Skalierung.
+  - **Cloud-Abnahme** — CPU-only MPI, unabhängige numerische Referenz und OpenCL über PoCL geprüft. GPU-Hardware/Energie folgen bei der physischen Abnahme, Mehrknoten-MPI bei 0.28.5. [Offene Hardwareprüfungen](docs/ANCALAGON_HPC.md#0258-cluster-acceptance)
 
 ### Arda 0.26 — Machine Learning Inference and Training
 
@@ -429,6 +439,9 @@ Für die 1.0-Abnahme aus dem finalen Quellarchiv die vollständige Testmatrix au
 Laufzeit- und Referenztests sowie passenden Sanitizer prüfen.
 Die [große ACE-Dateireduktion](#15-ausstehende-abnahmetests-vor-10) auf einem
 Rechner mit ausreichend freiem Speicherplatz ausführen.
+Auf unterstützter GPU/iGPU die [Ancalagon-Referenzen](docs/ANCALAGON_HPC.md#0258-cluster-acceptance)
+für Float32 und gegebenenfalls Float64 ausführen. Transfers, Energie und Thermik
+bei CPU- und Hybridlauf mitprotokollieren.
 
 ### Arda 0.29 — Release Candidate
 

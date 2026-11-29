@@ -1,0 +1,15 @@
+import mpi
+import tensor as t
+import dist as d
+
+let world = mpi.init()
+let a = d.poisson(world,16,16)
+let rows = d.partition(world,256)
+let ones = d.vector(world,256,t.zeros([rows["local_rows"]],"float64")+1)
+let plan = d.plan_spmv(world,a,{"rank_bytes":1048576,"node_bytes":16777216})
+let result = d.run_spmv(world,a,ones)
+d.checkpoint(world,"poisson-state",result["x"],1048576)
+let restored = d.restart(world,"poisson-state",1048576)
+let sum = d.sum(world,restored)
+if mpi.rank(world) == 0:
+    print(plan["path"],plan["fits"],sum)

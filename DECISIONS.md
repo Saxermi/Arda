@@ -2,6 +2,26 @@
 
 Record the question, evidence, decision or recommendation, and when to revisit it. Use **Proposed** while a decision is open and **Accepted** once it is agreed. Link to the benchmark or roadmap that supports each entry.
 
+## 2026-11-28 — Distributed checkpoint publication and explicit HPC plans
+
+**Status** — Implemented in 0.25.6–0.25.8 and open to owner revision
+
+- **Checkpoints.** Publish a small manifest by atomic rename after independent, checksummed rank writes. The shared filesystem and the existing Arda file support suffice. Immutable generations let in-flight readers finish and leave the previous manifest intact when a write fails. Each checkpoint creates a file per rank, and old generations consume space until the caller retires them. Collective MPI-IO or parallel HDF5 could reduce file counts and improve striping, with new layout, publication and cluster validation work.
+- **ACE-HPC.** Plan SpMV for the existing communicator. Report the exact planned payload separately from measured wait time. Check incremental workspace against rank and shared-memory group limits and use the local path when the matrix has no halo exchanges. Explicit calls keep topology discovery and profiling out of the existing solver. An allocation-aware automatic tuner could choose layouts for future launches and would require a scheduler contract, model calibration and evidence from real nodes.
+
+[Checkpoint and ACE-HPC contracts](docs/ANCALAGON_HPC.md#0256-checkpoint-and-restart)
+
+## 2026-11-28 — Explicit devices and row-distributed numerical kernels
+
+**Status** — Implemented in 0.25.0–0.25.5 and open to owner revision
+
+- **Device provider and ownership.** Use the portable CPU backend as reference and an opt-in OpenCL provider for device buffers and kernels. OpenCL covers GPUs from several vendors and supports a CPU test provider. An explicit upload snapshot costs host RAM and a copy while ensuring the submitted data remain stable. CUDA could unlock tuned NVIDIA libraries and would narrow the first provider's hardware range. A pinned-host-buffer API could avoid snapshot copies and would need an explicit promise forbidding writes until completion.
+- **Hybrid scheduling.** Partition an AXPY range explicitly and bound the OpenCL side to two reusable slots. This overlaps host arithmetic with submitted device work and exposes transfer and wait costs. The caller chooses placement and tile size. An ACE-selected fraction would save manual tuning and would need measured transfer rates, launch overhead and workload-specific calibration.
+- **Distribution and communication.** Use balanced row ranges, Int64 global indices and per-rank compact CSR. Precompute each unique ghost and use a nonblocking all-to-all-v exchange for values. This can overlap local-only rows and avoids gathering full vectors. Per-peer metadata grows with communicator size. A graph communicator and neighborhood collectives could reduce that metadata at the cost of another communicator lifecycle and scaling study.
+- **Solver and preconditioner.** Provide CG and bounded local block-Jacobi PCG, and verify success with the recomputed global residual. Local factors trade setup and memory for convergence behavior that depends on the matrix and partition. Algebraic multigrid or PETSc can add stronger global coupling for difficult systems and additional backend and verification costs.
+
+[Device and distributed contracts, validation and measurements](docs/ANCALAGON_HPC.md)
+
 ## 2026-11-28 — Optional native codegen, symbolic domains and parallel regions
 
 **Status** — Implemented in 0.24.2–0.24.3 and open to owner revision

@@ -1,3 +1,4 @@
+#include "device.h"
 #include "ir_codegen.h"
 #include "compute_topology.h"
 #include "autodiff.h"
@@ -667,7 +668,9 @@ void vm_init(VM *v, int stress) {
 
 void vm_destroy(VM *v) {
     ir_codegen_destroy(v);
+    device_drain(v);
     destroy_objects(v);
+    device_destroy(v);
     tensor_pool_trim(v);
     free(v->compute_state);
     compute_release_affinity(v);

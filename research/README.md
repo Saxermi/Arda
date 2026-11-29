@@ -24,6 +24,7 @@ This directory records the mathematics behind Arda's scientific features and com
 | [Host ABI and scientific tensor interchange](../docs/EARENDIL_INTEROP.md) | |
 | [Verified numerical IR and ordered scheduling](../docs/FEANOR_IR.md) | LattnerEtAl2021, EisenhoferEtAl2026, KrynskiEtAl2026 |
 | | [Scientific ML, quantization and memory-efficient training](planned/machine-learning.md) |
+| [Explicit devices and distributed sparse HPC](../docs/ANCALAGON_HPC.md) | MPIForum41, HestenesStiefel1952, LaceyEtAl2025 |
 
 ## Read and update an entry
 

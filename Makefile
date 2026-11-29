@@ -10,6 +10,8 @@ OPENMP ?= 0
 HWLOC ?= 0
 FFI ?= 0
 MPI ?= 0
+OPENCL ?= 0
+OPENCL_LDLIBS ?= -lOpenCL
 LLVM ?= 0
 LLVM_CONFIG ?= llvm-config
 MPICC ?= mpicc
@@ -48,6 +50,10 @@ LLVM_LDLIBS ?= $(shell $(LLVM_CONFIG) --ldflags --link-shared --libs core native
 override CPPFLAGS += -DARDA_LLVM $(LLVM_CPPFLAGS)
 override LDLIBS += $(LLVM_LDLIBS)
 endif
+ifeq ($(OPENCL),1)
+override CPPFLAGS += -DARDA_OPENCL $(OPENCL_CPPFLAGS)
+override LDLIBS += $(OPENCL_LDLIBS)
+endif
 ifeq ($(MPI),1)
 override CC = $(MPICC)
 override CPPFLAGS += -DARDA_MPI
@@ -61,7 +67,7 @@ override CFLAGS += -O1 -fsanitize=address,undefined -fno-omit-frame-pointer -fno
 override LDFLAGS += -fsanitize=address,undefined -no-pie
 endif
 
-BUILD := build/blas$(BLAS)-lapack$(LAPACK)-sanitize$(SANITIZE)$(if $(filter 1,$(LTO)),-lto)$(if $(filter 1,$(VECMATH)),-vecmath)$(if $(filter 1,$(OPENMP)),-openmp)$(if $(filter 1,$(HWLOC)),-hwloc)$(if $(filter 1,$(FFI)),-ffi)$(if $(filter 1,$(MPI)),-mpi)$(if $(filter 1,$(LLVM)),-llvm)
+BUILD := build/blas$(BLAS)-lapack$(LAPACK)-sanitize$(SANITIZE)$(if $(filter 1,$(LTO)),-lto)$(if $(filter 1,$(VECMATH)),-vecmath)$(if $(filter 1,$(OPENMP)),-openmp)$(if $(filter 1,$(HWLOC)),-hwloc)$(if $(filter 1,$(FFI)),-ffi)$(if $(filter 1,$(MPI)),-mpi)$(if $(filter 1,$(LLVM)),-llvm)$(if $(filter 1,$(OPENCL)),-opencl)
 override CFLAGS += -fPIC
 SRC := $(wildcard src/*.c)
 OBJ := $(patsubst src/%.c,$(BUILD)/%.o,$(SRC))

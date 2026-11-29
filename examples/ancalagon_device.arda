@@ -1,0 +1,14 @@
+# Run on the portable CPU backend. The OpenCL build also supports explicit
+# device selection with "opencl" (GPU) and "opencl_cpu" (CPU provider).
+import device as d
+import tensor as t
+
+let backend = "cpu"
+let x = d.alloc(backend,[4],"float64")
+let y = d.alloc(backend,[4],"float64")
+let z = d.alloc(backend,[4],"float64")
+d.upload(x,t.array([1.0,2.0,3.0,4.0],"float64"))
+d.upload(y,t.array([10.0,20.0,30.0,40.0],"float64"))
+d.enqueue("axpy",z,x,y,0.5)
+let result = d.wait(d.download(z))
+print(t.tolist(result))

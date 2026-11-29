@@ -12,7 +12,13 @@ Its long-term goal is to combine scientifically validated numerical algorithms w
 
 *Development codename: Mithril*
 
-**Development version** — Arda 0.24.3 — Optimizing Compiler
+**Development version** — Arda 0.25.8 — Accelerated, Hybrid, and Distributed HPC
+
+Use explicit `device` buffers, transfers and events on the CPU or an optional
+OpenCL backend. With `MPI=1`, `dist` builds row-sharded tensors and CSR,
+exchanges sparse halos, solves distributed SPD problems and checkpoints
+dense shards. Inspect workspace, traffic and measured MPI wait in explicit
+SpMV runs. [Device and distributed HPC](docs/ANCALAGON_HPC.md)
 
 Compile straight-line Float64 tensor functions into an explicitly budgeted
 numerical plan with `ir.compile`. Inspect the selected kernel, result shape

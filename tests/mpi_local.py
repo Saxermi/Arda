@@ -17,14 +17,21 @@ class MpiTests(unittest.TestCase):
             path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
             program = shlex.split(os.environ.get("MPIEXEC", "mpirun"))
             flags = shlex.split(os.environ.get("MPIEXEC_FLAGS", ""))
-            proc = subprocess.run([*program, *flags, "-n", str(ranks), BIN, "--gc-stress", path],
-                                  cwd=directory, text=True, capture_output=True, timeout=25)
+            # MPI launchers can interleave writes from different ranks.
+            capture = Path(directory) / "capture.sh"
+            capture.write_text('#!/bin/sh\nexec "$@" >"rank-output-$$.txt"\n', encoding="utf-8")
+            capture.chmod(0o700)
+            proc = subprocess.run([*program, *flags, "-n", str(ranks), capture,
+                                   BIN, "--gc-stress", path], cwd=directory,
+                                  text=True, capture_output=True, timeout=25)
+            stdout = [line for result in Path(directory).glob("rank-output-*.txt")
+                      for line in result.read_text(encoding="utf-8").splitlines()]
         if fail:
             self.assertNotEqual(proc.returncode, 0)
             self.assertIn(fail, proc.stderr)
         else:
             self.assertEqual(proc.returncode, 0, proc.stderr)
-        return sorted(proc.stdout.splitlines())
+        return sorted(stdout)
 
     def test_allreduce_broadcast_scatter_and_gather(self):
         self.assertEqual(self.run_world("""

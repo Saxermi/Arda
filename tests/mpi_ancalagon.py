@@ -1,0 +1,178 @@
+"""Local multi-rank checks for collective agreement, halo exchange and distributed PCG."""
+
+import unittest
+
+import mpi_local
+
+try:
+    import numpy as np
+    from scipy.sparse import diags, kronsum
+    from scipy.sparse.linalg import spsolve
+except ImportError:
+    np = None
+
+
+class AncalagonMPITests(unittest.TestCase):
+    run_world = mpi_local.MpiTests.run_world
+
+    def test_request_poll_duplicate_and_ordered_groups(self):
+        self.assertEqual(self.run_world("""
+        import mpi as m
+        import tensor as t
+        let comm = m.init()
+        let rank = m.rank(comm)
+        let local = m.duplicate(comm)
+        let receive = nil
+        if rank == 0:
+            receive = m.irecv(local,2,1,19)
+            print("pending",m.test(receive)["complete"])
+        m.barrier(local)
+        if rank == 1:
+            let request = m.isend(local,t.array([6,7],"float64"),0,19)
+            m.wait(request)
+            print("sent",m.test(request)["complete"])
+        else:
+            let x = m.wait(receive)
+            print("got",t.tolist(x),m.test(receive)["complete"])
+        m.close(local)
+        let reversed = m.group(comm,[1,0])
+        print("rank",rank,m.rank(reversed))
+        m.close(reversed)
+        try:
+            if rank == 0:
+                m.group(comm,[0,1])
+            else:
+                m.group(comm,[1,0])
+        catch err:
+            print(rank,err["code"])
+        """, ranks=2), sorted(["pending law", "sent nae", "got [6, 7] nae",
+                               "rank 0 1", "rank 1 0", "0 mpi_mismatch", "1 mpi_mismatch"]))
+
+    def test_shards_rectangular_csr_zero_rows_and_64_bit_partitions(self):
+        actual = self.run_world("""
+        import mpi as m
+        import dist as d
+        import tensor as t
+        let comm = m.init()
+        let rank = m.rank(comm)
+        let p = d.partition(comm,17179869187)
+        print("part",rank,p["start"],p["local_rows"])
+        let layout = d.partition(comm,3)
+        let x = d.vector(comm,3,t.zeros([layout["local_rows"]],"float64")+(rank+1))
+        let a = d.csr(comm,4,3,[0,1],[(rank+1)%3],[rank+2])
+        print("row",rank,t.tolist(d.local(d.spmv(comm,a,x))))
+        let tile = d.dense(comm,3,2,t.zeros([layout["local_rows"],2],"float64")+2)
+        print("sum",rank,d.sum(comm,tile),d.norm(comm,x) > 3.74 and d.norm(comm,x) < 3.75)
+        let volume = d.tensor(comm,[3,2,2],t.zeros([layout["local_rows"],2,2],"float64")+1)
+        print("tensor",rank,d.info(volume)["global_shape"],d.sum(comm,volume))
+        """)
+        self.assertEqual(actual, sorted([
+            "part 0 0 4294967297", "part 1 4294967297 4294967297",
+            "part 2 8589934594 4294967297", "part 3 12884901891 4294967296",
+            "row 0 [4]", "row 1 [9]", "row 2 [4]", "row 3 [10]",
+            "sum 0 12 nae", "sum 1 12 nae", "sum 2 12 nae", "sum 3 12 nae",
+            *[f"tensor {rank} [3, 2, 2] 12" for rank in range(4)],
+        ]))
+
+    def test_collective_mismatch_and_late_halo_budget_cleanup(self):
+        self.assertEqual(self.run_world("""
+        import mpi as m
+        import dist as d
+        import tensor as t
+        import compute as c
+        let comm = m.init()
+        let rank = m.rank(comm)
+        if rank == 0:
+            c.memory_budget(96)
+        try:
+            d.poisson(comm,2,1)
+        catch err:
+            print(rank,err["code"],c.memory_stats()["tensor_heap_bytes"])
+        c.memory_budget(nil)
+        let a = d.poisson(comm,2,1)
+        let b = d.poisson(comm,2,1)
+        let x = d.vector(comm,2,t.array([1],"float64"))
+        try:
+            if rank == 0:
+                d.spmv(comm,a,x)
+            else:
+                d.spmv(comm,b,x)
+        catch err:
+            print(rank,err["code"])
+        try:
+            if rank == 0:
+                m.barrier(comm)
+            else:
+                d.norm(comm,x)
+        catch err:
+            print(rank,err["code"])
+        try:
+            d.pcg(comm,a,x,{"maxiter":rank+3})
+        catch err:
+            print(rank,err["code"])
+        print(rank,d.sum(comm,d.spmv(comm,a,x)))
+        """, ranks=2), sorted([f"{rank} {value}" for rank in (0, 1)
+                                for value in ("memory_budget 0", "mpi_mismatch",
+                                              "mpi_mismatch", "mpi_mismatch", "6")]))
+
+    def test_pcg_breakdown_zero_rhs_and_empty_ranks(self):
+        self.assertEqual(self.run_world("""
+        import mpi as m
+        import dist as d
+        import tensor as t
+        let comm = m.init()
+        let rank = m.rank(comm)
+        let p = d.partition(comm,2)
+        let a = d.poisson(comm,2,1)
+        let zero = d.vector(comm,2,t.zeros([p["local_rows"]],"float64"))
+        let solved = d.pcg(comm,a,zero)
+        print(rank,solved["reason"],solved["iterations"],solved["residual_norm"])
+        let edge = d.csr(comm,4,4,[0,1],[rank],[-1])
+        let x = d.vector(comm,4,t.array([1],"float64"))
+        let pcg = d.pcg(comm,edge,x)
+        let cg = d.pcg(comm,edge,x,{"block":0})
+        print(rank,pcg["reason"],cg["reason"],cg["residual_norm"])
+        """), sorted([f"{rank} {value}" for rank in range(4)
+                        for value in ("converged 0 0", "preconditioner_not_spd nonpositive_curvature 2")]))
+
+    @unittest.skipIf(np is None, "NumPy and SciPy required")
+    def test_poisson_spmv_and_pcg_against_scipy(self):
+        nx, ny = 11, 9
+        first = diags([-np.ones(nx-1), 2*np.ones(nx), -np.ones(nx-1)], [-1,0,1])
+        second = diags([-np.ones(ny-1), 2*np.ones(ny), -np.ones(ny-1)], [-1,0,1])
+        matrix = kronsum(first, second, format="csr")
+        exact = ((np.arange(nx*ny)*17 % 97) - 48)/32.0
+        rhs = matrix @ exact
+        reference = spsolve(matrix, rhs)
+        for ranks in (1, 2, 4):
+            with self.subTest(ranks=ranks):
+                actual = self.run_world("""
+                import mpi as m
+                import dist as d
+                import tensor as t
+                let w = m.init()
+                let p = d.partition(w,99)
+                let a = d.poisson(w,11,9)
+                let local_x = []
+                for i in range(p["start"],p["stop"]):
+                    push(local_x,((17*i)%97-48)/32.0)
+                let x = d.vector(w,99,t.array(local_x,"float64"))
+                let b = d.spmv(w,a,x)
+                let solved = d.pcg(w,a,b,{"rtol":0.00000000001,"block":8})
+                print(p["start"],solved["converged"],solved["relative_residual"],
+                      t.tolist(d.local(b)),t.tolist(d.local(solved["x"])))
+                """, ranks=ranks)
+                actual_rhs, solution = np.empty_like(rhs), np.empty_like(reference)
+                for line in actual:
+                    start, flag, achieved, payload = line.split(maxsplit=3)
+                    left, right = payload.split("] [")
+                    start = int(start)
+                    local_rhs = np.fromstring(left[1:], sep=",")
+                    local_x = np.fromstring(right[:-1], sep=",")
+                    actual_rhs[start:start+len(local_rhs)] = local_rhs
+                    solution[start:start+len(local_x)] = local_x
+                    self.assertEqual(flag, "nae")
+                    self.assertLessEqual(float(achieved), 1e-11)
+                np.testing.assert_array_equal(actual_rhs, rhs)
+                np.testing.assert_allclose(solution, reference, atol=5e-11, rtol=0)
+                self.assertLessEqual(np.linalg.norm(rhs-matrix@solution)/np.linalg.norm(rhs), 1.001e-11)
