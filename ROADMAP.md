@@ -422,6 +422,7 @@ Matrix Market, Dokumentation, ASan/UBSan/LSan, GC-Stress, automatisierte SciPy-R
 - **0.27.4:** `arda doc`, IDE/Notebook-Formelansicht, Assumptions/Units/Cost/Plan, verifizierte Berichte und Reproduzierbarkeitsmanifest. `compute.reproduce` prüft Inputs und Version, nicht automatisch untrusted Programme ausführen. Profiler für MPI, I/O, NUMA und Slurm-Jobvorlagen; keine heimlichen Clusterjobs. Elbisch/Englisch-Formattermodus, Dialekt-Tokenäquivalenztests, ASCII-Modulnamen und barrierearme wissenschaftliche Tutorials.
   - **Umgesetzt** — Statische Formeln und Metadaten in CLI, LSP und Jupyter, Residuenprüfung beim Berichtsexport und explizite Eingabe-/Versionsprüfung. MPI pro Rank, NUMA unter Linux und Slurm-Vorlagenerzeugung. Dialektmodi und ASCII-Modulnamen. [Dokumentation und Reproduktion](docs/IMLADRIS_TOOLS.md#0274--scientific-documentation-and-reproduction)
 - **Gate:** Frische Ubuntu-Installation, Projekt anlegen, Daten importieren, wissenschaftliches Beispiel ausführen, testen, profilieren und exportieren ohne C-Änderungen.
+  - **Cloud-Abnahme abgeschlossen** — Aus dem Git-Quellarchiv in einem frischen Ubuntu-24.04-Container gebaut. Neues Projekt, Matrix-Market-Import, numerische Referenz, Profil, Bericht und verifiziertes Wiederöffnen geprüft. [Abnahmebericht](docs/IMLADRIS_TOOLS.md#ubuntu-2404-release-acceptance)
 
 ### Arda 0.28 — Scientific and Performance Validation
 

@@ -278,6 +278,46 @@ make format-check check-generated
 ARDA_BIN="$PWD/arda" PYTHONPATH=tests python -m unittest notebook_imladris -v
 ```
 
+### Ubuntu 24.04 release acceptance
+
+The release gate ran as an unprivileged user on a fresh Ubuntu 24.04.5
+LTS x86-64 container from the official image
+`ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b`.
+The implementation commit `7cb3887` (tree
+`131d119be57ecb9ce612716f5bf5f8a4cad3e548`) was archived before building
+with GCC 13.3 and Python 3.12.3. Build and project files were written to
+a temporary filesystem.
+
+1. Created a new project manifest for `science.arda`, imported the
+   Matrix Market matrix and ran a separate `arda test` that checked
+   every component and the solver residual.
+2. Solved the system with Arda and independently with SciPy 1.17.0.
+   The Arda solution was `[1, 2, 3]`, with relative residual zero and
+   agreement with SciPy within `1e-13` relative tolerance.
+3. Exported static formulas, profiling and benchmark JSON, an HTML
+   report, a plan with 24 bytes of output and zero workspace, and a
+   checksummed reproduction manifest. Reloaded the manifest, verified
+   both approved inputs and rejected the matrix after a byte change.
+4. Created two byte-identical source bundles, extracted one into a
+   separate project directory and supplied the input matrix again.
+   The restored project passed its test and reproduced the original
+   solution and reports. The generated Slurm template passed `sh -n`.
+
+| Ubuntu build | Regression tests | Numerical references |
+| --- | ---: | ---: |
+| GCC portable | 407 passed, 2 optional skips | 107 passed, 12 LAPACK skips |
+| GCC ASan/UBSan/LSan | 406 passed, 3 optional skips | — |
+| OpenBLAS/LAPACK | 407 passed, 2 optional skips | 119 passed |
+
+Open MPI 4.1.6 passed all 23 local tests, including reports from both
+ranks of the profiling case. The static and shared C host tests, five
+Python interop tests, Jupyter protocol test, formatting, embedded source
+checks and generated MathML all passed.
+
+This gate covers the scientific developer workflow on Ubuntu. Physical
+storage and laptop measurements are tracked in the final pre-1.0
+acceptance. [CPU tutorial](#cpu-tutorial--solve-a-three-cell-steady-state-balance)
+
 ### 0.27.3–0.27.4 cloud results
 
 | Cloud build | Regression tests passed | Numerical reference tests passed |
@@ -302,8 +342,8 @@ nine samples, the median runtime including report I/O was 3.17 ms
 (2.67–7.16 ms). The child launch median including profiling overhead
 was 7.65 ms. The median peak RSS was 2.34 MiB and the peak budgeted
 tensor memory was 120 bytes. These are end-to-end timings of the
-small tutorial. The fresh Ubuntu release acceptance and physical
-hardware runs are tracked in the roadmap.
+small tutorial. The Ubuntu release gate is recorded above. The
+roadmap tracks physical hardware runs before 1.0.
 
 ### 0.27.2 cloud results
 
