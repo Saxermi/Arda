@@ -7,6 +7,7 @@ All notable changes to Arda are recorded here. Planned features are documented i
 - Add a Float64 `nn` module with linear and convolution layers, ReLU and tanh, layer normalization, stable softmax and cross-entropy, regression losses and classification accuracy.
 - Reuse tensor AD for weighted gradient accumulation and activation checkpointing. Add typed SGD, Adam and AdamW and a checksummed parameter and optimizer checkpoint.
 - Add runnable regression, MLP and small Transformer encoder training examples with independent NumPy checks and reproducible timings. [Training guide and results](docs/AINULINDALE_NN.md)
+- Add opt-in tiled Conv2D with bounded patch workspace and streamed SGD, Adam and AdamW with atomic checkpoint publication and read-only state mapping. [Resource measurements](docs/AINULINDALE_NN.md#tiled-convolution-and-streamed-optimizer-updates)
 
 ## 0.25.8 — HPC acceptance tools (development)
 

@@ -14,6 +14,9 @@ Val checkpoint_load_state(VM *v, Val path, CheckpointKind kind, uint64_t words[C
 Val checkpoint_load_bounded(VM *v, Val path, CheckpointKind kind, uint64_t words[CHECKPOINT_WORDS],
                             Val budget);
 bool checkpoint_payload_fits_budget(size_t bytes, Val budget);
+int checkpoint_publish_nn(const char *path, size_t length, const uint64_t words[CHECKPOINT_WORDS],
+                          bool (*writer)(int, size_t, const void *), const void *context);
+Val checkpoint_map_nn(VM *v, Val path, uint64_t words[CHECKPOINT_WORDS], Val budget);
 Obj *checkpoint_module(VM *v);
 Val checkpoint_call(VM *v, int id, int argc, Val *args);
 

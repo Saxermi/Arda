@@ -15,12 +15,19 @@ enum {
     ADAMW,
     SAVE,
     LOAD,
-    FINITE
+    FINITE,
+    CONV_TILED,
+    MAP_STATE,
+    SGD_STREAM,
+    ADAM_STREAM,
+    ADAMW_STREAM
 };
 
-static const char *const names[] = {
-    "features",     "same_shape", "row_max", "relu",  "patches", "bias", "class_values", "accuracy",
-    "dataset_size", "sgd",        "adam",    "adamw", "save",    "load", "finite"};
+static const char *const names[] = {"features",     "same_shape", "row_max",      "relu",
+                                    "patches",      "bias",       "class_values", "accuracy",
+                                    "dataset_size", "sgd",        "adam",         "adamw",
+                                    "save",         "load",       "finite",       "conv_tiled",
+                                    "map_state",    "sgd_stream", "adam_stream",  "adamw_stream"};
 
 Obj *nn_module(VM *v) {
     return named_native_module(v, "_nn", names, sizeof names / sizeof *names, NN_BASE);
@@ -71,23 +78,27 @@ static void bias(VM *v, Val input, Val requested) {
 /* Flatten [batch, out_h, out_w, kh, kw, channel] into an im2col matrix.
  * Indices for padding have no source and therefore no AD edge. */
 bool nn_patch_source(const TypedTensor *x, const int *axes, size_t index, size_t *source) {
-    int kh = axes[0], kw = axes[1], stride = axes[2], pad = axes[3];
-    int oh = axes[4], ow = axes[5], channels = x->shape[3];
+    int kh = axes[0], kw = axes[1], channels = x->shape[3];
     size_t channel = index % channels;
     index /= channels;
-    size_t kernel_x = index % kw;
+    int kernel_x = (int)(index % kw);
     index /= kw;
-    size_t kernel_y = index % kh;
-    index /= kh;
-    int64_t input_x = (int64_t)(index % ow) * stride + (int64_t)kernel_x - pad;
-    index /= ow;
-    int64_t input_y = (int64_t)(index % oh) * stride + (int64_t)kernel_y - pad;
-    if (input_x < 0 || input_y < 0 || input_x >= x->shape[2] || input_y >= x->shape[1])
+    int kernel_y = (int)(index % kh);
+    if (!nn_patch_window(x, axes, index / kh, kernel_y, kernel_x, source))
         return false;
-    *source =
-        ((index / oh * (size_t)x->shape[1] + (size_t)input_y) * x->shape[2] + (size_t)input_x) *
-            channels +
-        channel;
+    *source += channel;
+    return true;
+}
+
+bool nn_patch_window(const TypedTensor *x, const int *axes, size_t row, int ky, int kx,
+                     size_t *source) {
+    int stride = axes[2], pad = axes[3], oh = axes[4], ow = axes[5];
+    int64_t ix = (int64_t)(row % ow) * stride + kx - pad;
+    row /= ow;
+    int64_t iy = (int64_t)(row % oh) * stride + ky - pad;
+    if (ix < 0 || iy < 0 || ix >= x->shape[2] || iy >= x->shape[1])
+        return false;
+    *source = ((row / oh * x->shape[1] + (size_t)iy) * x->shape[2] + (size_t)ix) * x->shape[3];
     return true;
 }
 
@@ -135,6 +146,71 @@ static Val patches(VM *v, Val *args) {
     append(v, record, integer(h));
     append(v, record, integer(w));
     return objval(record);
+}
+
+static void fill_patch_rows(const TypedTensor *x, const int axes[8], int start, int count,
+                            double *dst) {
+    int channels = x->shape[3], kh = axes[0], kw = axes[1];
+    bool packed = typed_contiguous(x);
+    for (int row = start; row < start + count; row++)
+        for (int ky = 0; ky < kh; ky++)
+            for (int kx = 0; kx < kw; kx++, dst += channels) {
+                size_t source;
+                if (!nn_patch_window(x, axes, (size_t)row, ky, kx, &source)) {
+                    memset(dst, 0, (size_t)channels * sizeof(double));
+                    continue;
+                }
+                ptrdiff_t at = packed ? (ptrdiff_t)(x->offset + source) : typed_offset(x, source);
+                if (x->stride[3] == 1)
+                    memcpy(dst, typed_element(x, at), (size_t)channels * sizeof(double));
+                else
+                    for (int c = 0; c < channels; c++)
+                        memcpy(dst + c, typed_element(x, at + c * x->stride[3]), sizeof(double));
+            }
+}
+
+static Val conv_tiled(VM *v, Val *args) {
+    TypedTensor x = nn_tensor(v, args[0]), w = nn_tensor(v, args[1]);
+    if (x.rank != 4 || !x.n || w.rank != 4 || !w.n || x.shape[3] != w.shape[2] ||
+        !typed_contiguous(&w))
+        vmerror_kind(v, "shape", "nn tiled conv2d requires NHWC input and packed HWIO kernel");
+    int kh = w.shape[0], kw = w.shape[1], channels = w.shape[3];
+    int stride = positive_int(v, args[2], false), pad = positive_int(v, args[3], true);
+    int oh = patch_extent(v, x.shape[1], kh, stride, pad);
+    int ow = patch_extent(v, x.shape[2], kw, stride, pad);
+    int rows = patch_product(v, x.shape[0], oh, ow), width = patch_product(v, kh, kw, x.shape[3]);
+    int tile = positive_int(v, args[4], false);
+    if (tile > rows)
+        tile = rows;
+    int shape[] = {x.shape[0], oh, ow, channels}, axes[8] = {kh, kw, stride, pad, oh, ow, tile};
+    TypedTensor geometry;
+    if (!typed_layout_checked(DT_F64, 4, shape, &geometry) || !typed_materializable(&geometry))
+        vmerror_kind(v, "shape", "nn tiled conv2d output exceeds the tensor element limit");
+    uint64_t scratch = (uint64_t)tile * width * sizeof(double);
+    size_t available = tensor_memory_available(v);
+    size_t output = geometry.n * sizeof(double);
+    if (output > available || scratch > PTRDIFF_MAX || scratch > available - output)
+        vmerror_kind(v, "memory_budget",
+                     "nn tiled conv2d output and tile exceed the tensor budget");
+    bool tracked = isobj(args[0], O_AD) || isobj(args[1], O_AD);
+    if (tracked) {
+        ad_validate(v, args[0]);
+        ad_validate(v, args[1]);
+    }
+    Obj *result = typed_new(v, DT_F64, 4, shape), *work = buffer_new(v, (size_t)scratch);
+    double *dst = (double *)typed_element(&result->as.tensor, 0);
+    const double *weights = (const double *)typed_element(&w, (ptrdiff_t)w.offset);
+    double *panel = (double *)work->as.buffer.data;
+    for (int start = 0; start < rows;) {
+        int count = rows - start < tile ? rows - start : tile;
+        fill_patch_rows(&x, axes, start, count, panel);
+        dense_matmul_into(v, count, width, channels, panel, weights,
+                          dst + (size_t)start * channels);
+        start += count;
+    }
+    tensor_buffer_discard(v, work);
+    Val out = objval(result);
+    return tracked ? ad_record(v, AD_NN_CONV, out, args[0], args[1], 0, axes) : out;
 }
 
 static Val row_max(VM *v, Val value) {
@@ -223,11 +299,12 @@ static Val dataset_size(VM *v, Val x, Val y) {
 }
 
 Val nn_call(VM *v, int id, int argc, Val *a) {
-    static const int arities[] = {1, 2, 1, 1, 5, 2, 2, 2, 2, 3, 3, 3, 2, 1, 1};
+    static const int arities[] = {1, 2, 1, 1, 5, 2, 2, 2, 2, 3, 3, 3, 2, 1, 1, 5, 1, 6, 7, 7};
     _Static_assert(sizeof arities / sizeof *arities == sizeof names / sizeof *names, "nn arities");
     int op = id - NN_BASE;
-    if (op < FEATURES || op > FINITE || argc < arities[op] ||
-        argc > arities[op] + (op == SAVE ? 2 : op == ADAM || op == ADAMW || op == LOAD))
+    if (op < FEATURES || op > ADAMW_STREAM || argc < arities[op] ||
+        argc > arities[op] +
+                   (op == SAVE ? 2 : op == ADAM || op == ADAMW || op == LOAD || op == MAP_STATE))
         vmerror_kind(v, "arity", "invalid nn argument count");
     switch (op) {
     case FEATURES:
@@ -244,6 +321,8 @@ Val nn_call(VM *v, int id, int argc, Val *a) {
         return ad_unary(v, AD_RELU, a[0], nil());
     case PATCHES:
         return patches(v, a);
+    case CONV_TILED:
+        return conv_tiled(v, a);
     case BIAS:
         bias(v, a[0], a[1]);
         return nil();
@@ -262,6 +341,13 @@ Val nn_call(VM *v, int id, int argc, Val *a) {
         return nn_save(v, a[0], a[1], argc >= 3 ? a[2] : nil(), argc == 4 ? a[3] : nil());
     case LOAD:
         return nn_load(v, a[0], argc == 2 ? a[1] : nil());
+    case MAP_STATE:
+        return nn_map_state(v, a[0], argc == 2 ? a[1] : nil());
+    case SGD_STREAM:
+        return nn_sgd_stream(v, a);
+    case ADAM_STREAM:
+    case ADAMW_STREAM:
+        return nn_adam_stream(v, a, op == ADAMW_STREAM);
     case FINITE: {
         TypedTensor t = nn_tensor(v, a[0]);
         for (size_t i = 0; i < t.n; i++)

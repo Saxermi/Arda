@@ -82,21 +82,23 @@ class NeuralReferences(unittest.TestCase):
         x = rng.uniform(-.5, .5, (1, 4, 3, 2))
         w = rng.uniform(-.5, .5, (2, 3, 2, 3))
         bias = rng.uniform(-.2, .2, 3)
-        text = self.run_code(f"""
+
+        def run(operation):
+            text = self.run_code(f"""
         import nn
         import ad
         import tensor as t
         let x = ad.variable({array(x)})
         let w = ad.variable({array(w)})
         let b = ad.variable({array(bias)})
-        let y = nn.conv2d(t.permute(x,[0,2,1,3]),w,b,2,1)
+        let y = {operation}
         ad.backward(nn.mse(y,ad.value(y)*0+0.7))
         print(t.tolist(ad.value(y)))
         print(t.tolist(ad.grad(x)))
         print(t.tolist(ad.grad(w)))
         print(t.tolist(ad.grad(b)))
         """, stress=True)
-        results = list(map(ast.literal_eval, text.splitlines()))
+            return list(map(ast.literal_eval, text.splitlines()))
 
         def direct(a, b, c):
             padded = np.pad(a.transpose(0, 2, 1, 3), ((0, 0), (1, 1), (1, 1), (0, 0)))
@@ -108,9 +110,10 @@ class NeuralReferences(unittest.TestCase):
                         patch[..., None]*b, axis=(1, 2, 3)) + c
             return out
 
-        np.testing.assert_allclose(results[0], direct(x, w, bias), atol=1e-14, rtol=0)
+        expected_output = direct(x, w, bias)
         params = [x, w, bias]
-        for param, expected in zip(params, results[1:]):
+        expected_gradients = []
+        for param in params:
             grad = np.empty_like(param)
             for index in np.ndindex(param.shape):
                 original = param[index]
@@ -121,7 +124,14 @@ class NeuralReferences(unittest.TestCase):
                 minus = np.mean((direct(*params)-.7)**2)
                 param[index] = original
                 grad[index] = (plus-minus)/(2*h)
-            np.testing.assert_allclose(expected, grad, atol=1.5e-10, rtol=0)
+            expected_gradients.append(grad)
+        for operation in ("nn.conv2d(t.permute(x,[0,2,1,3]),w,b,2,1)",
+                          "nn.conv2d_tiled(t.permute(x,[0,2,1,3]),w,b,2,1,3)"):
+            with self.subTest(operation=operation):
+                results = run(operation)
+                np.testing.assert_allclose(results[0], expected_output, atol=1e-14, rtol=0)
+                for got, expected in zip(results[1:], expected_gradients):
+                    np.testing.assert_allclose(got, expected, atol=1.5e-10, rtol=0)
 
     def test_adamw_against_numpy_three_steps(self):
         p = np.array([[.8, -1.5], [2.3, -.2]])

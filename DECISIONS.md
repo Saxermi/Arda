@@ -2,6 +2,15 @@
 
 Record the question, evidence, decision or recommendation, and when to revisit it. Use **Proposed** while a decision is open and **Accepted** once it is agreed. Link to the benchmark or roadmap that supports each entry.
 
+## 2026-11-29 — Bounded convolution and optimizer updates
+
+**Status** — Implemented as explicit options in 0.26.0 and open to owner revision
+
+- **Convolution.** Pack a tile of output positions for each GEMM call. The AD node reads input and filter values for each window during backward. This avoids the full patch allocation, at the cost of repeated packing and GEMM dispatch. An implicit or direct forward kernel could reduce packing and calls. It would add its own cache, layout and derivative validation work.
+- **Optimizer publication.** Compute each update once per tile and write the parameters and moments at their final file offsets. Record a SHA-256 digest of the staged snapshot and publish by atomic rename. This bounds tensor scratch and preserves earlier state when an update fails. The approach uses temporary disk space and a sequential checksum pass. In-place updates on owned buffers could remove much of the I/O and would need alias and failure recovery rules.
+
+[Resource contracts and measurements](docs/AINULINDALE_NN.md#tiled-convolution-and-streamed-optimizer-updates)
+
 ## 2026-11-29 — Float64 training baseline and explicit optimizer state
 
 **Status** — Implemented in 0.26.0 and open to owner revision

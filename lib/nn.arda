@@ -10,6 +10,16 @@ let adamw = _nn.adamw
 let checkpoint = _ad.checkpoint
 let save = _nn.save
 let load = _nn.load
+let map_state = _nn.map_state
+
+def sgd_stream(path, params, grads, lr, tile_elements = 4096, byte_limit = nil):
+    return _nn.sgd_stream(path, params, grads, lr, tile_elements, byte_limit)
+
+def adam_stream(path, params, grads, state, options = nil, tile_elements = 4096, byte_limit = nil):
+    return _nn.adam_stream(path, params, grads, state, options, tile_elements, byte_limit)
+
+def adamw_stream(path, params, grads, state, options = nil, tile_elements = 4096, byte_limit = nil):
+    return _nn.adamw_stream(path, params, grads, state, options, tile_elements, byte_limit)
 
 def linear(x, weights, bias = nil):
     _nn.features(x)
@@ -30,6 +40,13 @@ def conv2d(x, kernel, bias = nil, stride = 1, padding = 0):
     let weights = _t.reshape(kernel, [shape[0]*shape[1]*shape[2], shape[3]])
     let y = _t.reshape(linear(patches[0], weights, bias),
                        [image[0], patches[1], patches[2], shape[3]])
+    return y
+
+def conv2d_tiled(x, kernel, bias = nil, stride = 1, padding = 0, tile_rows = 32):
+    _nn.bias(kernel, bias)
+    let y = _nn.conv_tiled(x, kernel, stride, padding, tile_rows)
+    if type(bias) != "nil":
+        return y + bias
     return y
 
 def _row_sum(x, rows):

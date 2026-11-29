@@ -15,6 +15,7 @@ bool tensor_file_fits_budget(Val limit, size_t size);
 int tensor_file_open(const char *path, TensorFile *file);
 bool tensor_file_read(const TensorFile *file, size_t start, size_t count, void *data);
 bool tensor_file_write(int fd, const void *data, size_t bytes);
+bool tensor_file_write_at(int fd, const void *data, size_t bytes, size_t offset);
 bool tensor_file_patch(int fd, const TypedTensor *layout, size_t start, size_t count,
                        const void *data);
 int tensor_publish_file(const char *path, bool (*writer)(int, const void *), const void *context);

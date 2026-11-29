@@ -55,6 +55,7 @@ static unsigned saved_values(ADOperation op, bool left, bool right) {
     switch (op) {
     case AD_MUL:
     case AD_MATMUL:
+    case AD_NN_CONV:
     case AD_SPARSE_MATVEC:
         return (left ? 2u : 0u) | (right ? 1u : 0u);
     case AD_CHECKPOINT:
@@ -696,6 +697,49 @@ static void matrix_edges(const Sweep *s, const TypedTensor *x, const TypedTensor
     }
 }
 
+static const double *packed_saved(const TypedTensor *t) {
+    return !t->buffer->as.buffer.offload && typed_contiguous(t)
+               ? (const double *)typed_element(t, (ptrdiff_t)t->offset)
+               : NULL;
+}
+
+static void conv_edges(const Sweep *s, const TypedTensor *x, const TypedTensor *w,
+                       const TypedTensor *z) {
+    const int *axes = s->node->axes;
+    int kh = axes[0], kw = axes[1], rows_per_tile = axes[6];
+    size_t outputs = (size_t)w->shape[3], inputs = (size_t)w->shape[2];
+    size_t rows = z->n / outputs;
+    const double *saved_x = packed_saved(x), *saved_w = packed_saved(w);
+    for (size_t start = 0; start < rows; start += rows_per_tile) {
+        size_t stop = start + rows_per_tile;
+        if (stop > rows)
+            stop = rows;
+        for (size_t row = start; row < stop; row++)
+            for (int ky = 0; ky < kh; ky++)
+                for (int kx = 0; kx < kw; kx++) {
+                    size_t xi;
+                    if (!nn_patch_window(x, axes, row, ky, kx, &xi))
+                        continue;
+                    size_t wi = ((size_t)ky * kw + kx) * inputs * outputs;
+                    for (size_t c = 0; c < inputs; c++, xi++) {
+                        double value = !s->parents[1] ? 0
+                                       : saved_x      ? saved_x[xi]
+                                                      : saved_item(s->vm, x, xi);
+                        double tx = tangent_at(s->tangents[0], xi);
+                        for (size_t o = 0; o < outputs; o++, wi++) {
+                            size_t zi = row * outputs + o;
+                            if (s->parents[0]) {
+                                double weight = saved_w ? saved_w[wi] : saved_item(s->vm, w, wi);
+                                edge(s, 0, xi, zi, weight, tangent_at(s->tangents[1], wi));
+                            }
+                            if (s->parents[1])
+                                edge(s, 1, wi, zi, value, tx);
+                        }
+                    }
+                }
+    }
+}
+
 static void layout_edges(const Sweep *s, const TypedTensor *x, const TypedTensor *y,
                          const TypedTensor *z) {
     TensorAD *n = s->node;
@@ -827,6 +871,9 @@ static void visit_node(VM *v, TensorAD *n, Obj *stop, Val *work, bool forward, V
         break;
     case AD_MATMUL:
         matrix_edges(&s, &x, &y, &z);
+        break;
+    case AD_NN_CONV:
+        conv_edges(&s, &x, &y, &z);
         break;
     case AD_SPARSE_MATVEC:
         sparse_edges(&s, &x, &y);

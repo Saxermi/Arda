@@ -146,7 +146,8 @@ static double *data(Obj *o) {
     return (double *)typed_element(&o->as.tensor, 0);
 }
 
-static Val update(VM *v, Obj *p, Obj *g, State old, Options c, int kind) {
+static size_t validate_update(VM *v, Obj *p, Obj *g, State old, int copies, size_t *words,
+                              size_t *largest) {
     int count = p->as.list.n;
     if (g->as.list.n != count)
         vmerror_kind(v, "shape", "parameter and gradient counts differ");
@@ -161,8 +162,22 @@ static Val update(VM *v, Obj *p, Obj *g, State old, Options c, int kind) {
         if (x.n > SIZE_MAX - elements)
             vmerror_kind(v, "memory_budget", "optimizer allocation exceeds the tensor budget");
         elements += x.n;
+        if (words) {
+            size_t need = 1 + (size_t)x.rank + copies * x.n;
+            if (need > ARDA_MAX_ELEMENTS - *words)
+                vmerror_kind(v, "memory_budget", "streamed nn checkpoint exceeds the format limit");
+            *words += need;
+            if (x.n > *largest)
+                *largest = x.n;
+        }
     }
+    return elements;
+}
+
+static Val update(VM *v, Obj *p, Obj *g, State old, Options c, int kind) {
+    int count = p->as.list.n;
     size_t multiplier = kind ? 3 : 1;
+    size_t elements = validate_update(v, p, g, old, (int)multiplier, NULL, NULL);
     if (elements > tensor_memory_available(v) / (multiplier * sizeof(double)))
         vmerror_kind(v, "memory_budget", "optimizer allocation exceeds the tensor budget");
 
@@ -206,31 +221,54 @@ static Val update(VM *v, Obj *p, Obj *g, State old, Options c, int kind) {
     return kind ? report(v, parameters, next) : objval(parameters);
 }
 
-Val nn_sgd(VM *v, Val parameters, Val gradients, Val rate) {
+static Options sgd_options(VM *v, Val rate) {
     double lr = asnum(v, rate);
     if (!isfinite(lr) || lr <= 0)
         vmerror_kind(v, "domain", "SGD learning rate must be positive and finite");
-    return update(v, vector(v, parameters), vector(v, gradients), (State){0}, (Options){.lr = lr},
-                  0);
+    return (Options){.lr = lr};
+}
+
+Val nn_sgd(VM *v, Val parameters, Val gradients, Val rate) {
+    Options conf = sgd_options(v, rate);
+    return update(v, vector(v, parameters), vector(v, gradients), (State){0}, conf, 0);
+}
+
+static Options adam_options(VM *v, State old, Val options, int kind) {
+    if (old.kind && old.kind != kind)
+        vmerror_kind(v, "nn_state", "optimizer state belongs to a different Adam variant");
+    if (old.step == INT64_MAX)
+        vmerror_kind(v, "overflow", "Adam step exceeds Int64");
+    Options defaults = {.lr = .001,
+                        .beta1 = .9,
+                        .beta2 = .999,
+                        .epsilon = 1e-8,
+                        .decay = kind == ADAMW_KIND ? .01 : 0};
+    Options conf = parse_options(v, options, old.kind ? old.config : defaults, kind);
+    if (old.kind && (conf.beta1 != old.config.beta1 || conf.beta2 != old.config.beta2))
+        vmerror_kind(v, "domain", "Adam beta values must stay fixed for a given state");
+    return conf;
 }
 
 Val nn_adam(VM *v, Val parameters, Val gradients, Val state, Val options, bool decoupled) {
     Obj *p = vector(v, parameters), *g = vector(v, gradients);
     int kind = decoupled ? ADAMW_KIND : ADAM_KIND;
     State old = state_read(v, state, p->as.list.n);
-    if (old.kind && old.kind != kind)
-        vmerror_kind(v, "nn_state", "optimizer state belongs to a different Adam variant");
-    if (old.step == INT64_MAX)
-        vmerror_kind(v, "overflow", "Adam step exceeds Int64");
-    Options defaults = {
-        .lr = .001, .beta1 = .9, .beta2 = .999, .epsilon = 1e-8, .decay = decoupled ? .01 : 0};
-    Options conf = parse_options(v, options, old.kind ? old.config : defaults, kind);
-    if (old.kind && (conf.beta1 != old.config.beta1 || conf.beta2 != old.config.beta2))
-        vmerror_kind(v, "domain", "Adam beta values must stay fixed for a given state");
-    return update(v, p, g, old, conf, kind);
+    return update(v, p, g, old, adam_options(v, old, options, kind), kind);
 }
 
 enum { VERSION, KIND, COUNT, STEP, LR, BETA1, BETA2, EPSILON, DECAY };
+
+static void checkpoint_words(VM *v, uint64_t words[CHECKPOINT_WORDS], int count, State s) {
+    words[VERSION] = 1;
+    words[KIND] = (uint64_t)s.kind;
+    words[COUNT] = (uint64_t)count;
+    words[STEP] = (uint64_t)s.step;
+    words[LR] = checkpoint_real(v, number(s.config.lr));
+    words[BETA1] = checkpoint_real(v, number(s.config.beta1));
+    words[BETA2] = checkpoint_real(v, number(s.config.beta2));
+    words[EPSILON] = checkpoint_real(v, number(s.config.epsilon));
+    words[DECAY] = checkpoint_real(v, number(s.config.decay));
+}
 
 static void pack(double **out, TypedTensor t, bool variance) {
     Input x = input(t);
@@ -276,15 +314,8 @@ Val nn_save(VM *v, Val path, Val parameters, Val state, Val limit) {
             pack(&out, parameter(v, s.second->as.list.a[i]), true);
         }
     }
-    uint64_t words[CHECKPOINT_WORDS] = {[VERSION] = 1,
-                                        [KIND] = (uint64_t)s.kind,
-                                        [COUNT] = (uint64_t)count,
-                                        [STEP] = (uint64_t)s.step,
-                                        [LR] = checkpoint_real(v, number(s.config.lr)),
-                                        [BETA1] = checkpoint_real(v, number(s.config.beta1)),
-                                        [BETA2] = checkpoint_real(v, number(s.config.beta2)),
-                                        [EPSILON] = checkpoint_real(v, number(s.config.epsilon)),
-                                        [DECAY] = checkpoint_real(v, number(s.config.decay))};
+    uint64_t words[CHECKPOINT_WORDS] = {0};
+    checkpoint_words(v, words, count, s);
     Val result = checkpoint_save_state(v, path, CHECKPOINT_NN, objval(packed), words, limit);
     tensor_buffer_discard(v, packed->as.array.buffer);
     return result;
@@ -307,13 +338,15 @@ static bool next_tensor(const double **cursor, const double *end, TypedTensor *t
     return true;
 }
 
-Val nn_load(VM *v, Val path, Val limit) {
+static Val load_state(VM *v, Val path, Val limit, bool mapped) {
     uint64_t words[CHECKPOINT_WORDS];
-    Val packed = checkpoint_load_bounded(v, path, CHECKPOINT_NN, words, limit);
-    if (!isobj(packed, O_ARRAY))
+    Val packed = mapped ? checkpoint_map_nn(v, path, words, limit)
+                        : checkpoint_load_bounded(v, path, CHECKPOINT_NN, words, limit);
+    if (!isobj(packed, O_ARRAY) && !isobj(packed, O_TYPED_TENSOR))
         vmerror_kind(v, "checkpoint_format", "nn checkpoint requires a tensor payload");
     TypedTensor payload = typed_tensor(v, packed);
-    const double *start = packed.o->as.array.data, *end = start + payload.n, *p = start;
+    const double *start = (const double *)typed_element(&payload, 0), *end = start + payload.n;
+    const double *p = start;
     uint64_t kind = words[KIND], step = words[STEP], count = words[COUNT];
     Options conf = {checkpoint_double(words[LR]), checkpoint_double(words[BETA1]),
                     checkpoint_double(words[BETA2]), checkpoint_double(words[EPSILON]),
@@ -338,8 +371,11 @@ Val nn_load(VM *v, Val path, Val limit) {
         p += copies * shape.n;
     }
     bool invalid_format = !valid || p != end;
-    if (invalid_format || elements > tensor_memory_available(v) / sizeof(double)) {
-        tensor_buffer_discard(v, payload.buffer);
+    if (invalid_format || (!mapped && elements > tensor_memory_available(v) / sizeof(double))) {
+        if (mapped)
+            tensor_buffer_release(v, &payload.buffer->as.buffer);
+        else
+            tensor_buffer_discard(v, payload.buffer);
         if (invalid_format)
             vmerror_kind(v, "checkpoint_format", "invalid nn checkpoint state");
         vmerror_kind(v, "memory_budget", "restored nn state exceeds the tensor budget");
@@ -356,12 +392,153 @@ Val nn_load(VM *v, Val path, Val limit) {
         TypedTensor shape;
         (void)next_tensor(&p, end, &shape, copies);
         for (int j = 0; j < copies; j++) {
-            Obj *out = typed_new(v, DT_F64, shape.rank, shape.shape);
-            memcpy(data(out), p, shape.n * sizeof(double));
+            Obj *out;
+            if (mapped) {
+                shape.offset = (size_t)(p - start);
+                shape.buffer = payload.buffer;
+                shape.readonly = true;
+                out = typed_wrap(v, shape);
+            } else {
+                out = typed_new(v, DT_F64, shape.rank, shape.shape);
+                memcpy(data(out), p, shape.n * sizeof(double));
+            }
             p += shape.n;
             append(v, lists[j], objval(out));
         }
     }
-    tensor_buffer_discard(v, payload.buffer);
+    if (!mapped)
+        tensor_buffer_discard(v, payload.buffer);
     return report(v, p_list, state);
+}
+
+Val nn_load(VM *v, Val path, Val limit) {
+    return load_state(v, path, limit, false);
+}
+
+Val nn_map_state(VM *v, Val path, Val limit) {
+    return load_state(v, path, limit, true);
+}
+
+typedef struct {
+    VM *vm;
+    const Obj *parameters, *gradients;
+    State old;
+    AdamRule adam;
+    double lr;
+    size_t tile;
+    double *workspace;
+    bool adaptive;
+} StreamUpdate;
+
+static bool stream_tensor(int fd, size_t *offset, const StreamUpdate *job, int i) {
+    Input p = input(typed_tensor(job->vm, job->parameters->as.list.a[i]));
+    Input g = input(typed_tensor(job->vm, job->gradients->as.list.a[i]));
+    Input m = {0}, v = {0};
+    if (job->old.kind) {
+        m = input(typed_tensor(job->vm, job->old.first->as.list.a[i]));
+        v = input(typed_tensor(job->vm, job->old.second->as.list.a[i]));
+    }
+    double shape[9] = {p.tensor.rank};
+    for (int d = 0; d < p.tensor.rank; d++)
+        shape[d + 1] = p.tensor.shape[d];
+    size_t header = (size_t)(p.tensor.rank + 1) * sizeof(double);
+    if (!tensor_file_write_at(fd, shape, header, *offset))
+        return false;
+
+    size_t base = *offset + header, n = p.tensor.n, width = n * sizeof(double);
+    double *weights = job->workspace;
+    double *first = job->adaptive ? weights + job->tile : NULL;
+    double *second = job->adaptive ? first + job->tile : NULL;
+    for (size_t start = 0; start < n;) {
+        size_t count = n - start < job->tile ? n - start : job->tile;
+        for (size_t j = 0; j < count; j++) {
+            size_t at = start + j;
+            double x = item(p, at), grad = item(g, at);
+            bool valid = job->adaptive ? optimizer_adam_element(job->adam, x, grad,
+                                                                job->old.kind ? item(m, at) : 0,
+                                                                job->old.kind ? item(v, at) : 0,
+                                                                weights + j, first + j, second + j)
+                                       : optimizer_sgd_element(x, grad, job->lr, weights + j);
+            if (!valid) {
+                errno = EDOM;
+                return false;
+            }
+        }
+        size_t at = base + start * sizeof(double), bytes = count * sizeof(double);
+        if (!tensor_file_write_at(fd, weights, bytes, at) ||
+            (job->adaptive && (!tensor_file_write_at(fd, first, bytes, at + width) ||
+                               !tensor_file_write_at(fd, second, bytes, at + 2 * width))))
+            return false;
+        start += count;
+    }
+    *offset = base + (job->adaptive ? 3 : 1) * width;
+    return true;
+}
+
+static bool write_stream_update(int fd, size_t offset, const void *context) {
+    const StreamUpdate *job = context;
+    for (int i = 0; i < job->parameters->as.list.n; i++)
+        if (!stream_tensor(fd, &offset, job, i))
+            return false;
+    return true;
+}
+
+static Val stream_update(VM *v, Val path, Obj *p, Obj *g, State old, Options c, int kind, Val block,
+                         Val disk_limit) {
+    vm_require_file_access(v);
+    tensor_file_require_little_endian(v);
+    const char *filename = asstr(v, path);
+    if (block.t != V_INT || block.i < 1)
+        vmerror_kind(v, "domain", "optimizer tile_elements must be a positive integer");
+    int copies = kind ? 3 : 1;
+    size_t words = 0, largest = 0;
+    size_t elements = validate_update(v, p, g, old, copies, &words, &largest);
+    if (!checkpoint_payload_fits_budget(words * sizeof(double), disk_limit))
+        vmerror_kind(v, "disk_budget", "streamed nn checkpoint exceeds its disk budget");
+    size_t tile = (uint64_t)block.i < largest ? (size_t)block.i : largest;
+    size_t bytes = tile * copies * sizeof(double);
+    State next = {0};
+    AdamRule rule = {0};
+    if (kind) {
+        next = (State){.kind = kind, .step = old.step + 1, .config = c};
+        rule = optimizer_adam_rule(c.lr, c.beta1, c.beta2, c.epsilon, c.decay, next.step);
+    }
+    uint64_t metadata[CHECKPOINT_WORDS] = {0};
+    checkpoint_words(v, metadata, p->as.list.n, next);
+    Obj *scratch = buffer_new(v, bytes);
+    StreamUpdate job = {.vm = v,
+                        .parameters = p,
+                        .gradients = g,
+                        .old = old,
+                        .adam = rule,
+                        .lr = c.lr,
+                        .tile = tile,
+                        .workspace = (double *)scratch->as.buffer.data,
+                        .adaptive = kind != 0};
+    int cause = checkpoint_publish_nn(filename, words, metadata, write_stream_update, &job);
+    tensor_buffer_discard(v, scratch);
+    if (cause == EDOM)
+        vmerror_kind(v, "nonfinite", "nonfinite input, invalid moment or optimizer update");
+    if (cause)
+        vmerror_kind(v, "io", "cannot publish streamed nn checkpoint: %s", strerror(cause));
+
+    Obj *result = newobj(v, O_MAP);
+    field(v, result, "step", kind ? integer(next.step) : nil());
+    field(v, result, "elements", integer((int64_t)elements));
+    field(v, result, "workspace_bytes", integer((int64_t)bytes));
+    return objval(result);
+}
+
+Val nn_sgd_stream(VM *v, Val *args) {
+    Obj *p = vector(v, args[1]), *g = vector(v, args[2]);
+    return stream_update(v, args[0], p, g, (State){0}, sgd_options(v, args[3]), 0, args[4],
+                         args[5]);
+}
+
+Val nn_adam_stream(VM *v, Val *args, bool decoupled) {
+    Obj *p = vector(v, args[1]), *g = vector(v, args[2]);
+    int kind = decoupled ? ADAMW_KIND : ADAM_KIND;
+    State old = state_read(v, args[3], p->as.list.n);
+    Options options = adam_options(v, old, args[4], kind);
+    return stream_update(v, args[0], p, g, old, options, kind, args[5], args[6]);
 }

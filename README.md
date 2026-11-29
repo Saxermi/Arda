@@ -12,8 +12,9 @@ Its long-term goal is to combine scientifically validated numerical algorithms w
 
 Use `nn` to train small Float64 models with Arda's tensor autodiff. The module
 includes affine and convolution layers, ReLU, layer normalization, stable
-softmax and cross-entropy, SGD, Adam and AdamW. Use mini-batches and save model
-parameters and optimizer state for restart. [Training guide and NumPy results](docs/AINULINDALE_NN.md)
+softmax and cross-entropy, SGD, Adam and AdamW. Use tiled convolution and
+stream optimizer updates to checkpoints under an explicit tensor budget.
+[Training guide and NumPy results](docs/AINULINDALE_NN.md)
 
 Use explicit `device` buffers, transfers and events on the CPU or an optional
 OpenCL backend. With `MPI=1`, `dist` builds row-sharded tensors and CSR,

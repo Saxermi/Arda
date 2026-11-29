@@ -104,49 +104,57 @@ def sequence(example):
 
 
 def normalize(x):
-    d = x-x.mean(axis=1, keepdims=True)
-    inv = 1/np.sqrt(np.mean(d*d, axis=1, keepdims=True)+1e-5)
+    d = x-x.mean(axis=-1, keepdims=True)
+    inv = 1/np.sqrt(np.mean(d*d, axis=-1, keepdims=True)+1e-5)
     return d*inv, inv
 
 
 def norm_backward(grad, normed, inv):
-    return inv*(grad-grad.mean(axis=1, keepdims=True)
-                - normed*(grad*normed).mean(axis=1, keepdims=True))
+    return inv*(grad-grad.mean(axis=-1, keepdims=True)
+                - normed*(grad*normed).mean(axis=-1, keepdims=True))
 
 
 def encoder(x, p):
     q, k, v = (x@w for w in p[:3])
-    logits = q@k.T*.5
-    e = np.exp(logits-logits.max(axis=1, keepdims=True))
-    a = e/e.sum(axis=1, keepdims=True)
+    logits = q@k.swapaxes(-1, -2)*.5
+    e = np.exp(logits-logits.max(axis=-1, keepdims=True))
+    a = e/e.sum(axis=-1, keepdims=True)
     av = a@v
     h, inv_h = normalize(x+av@p[3])
     pre = h@p[4]
     act = np.maximum(pre, 0)
     z, inv_z = normalize(h+act@p[5])
-    return z[:1]@p[6], (q, k, v, a, av, h, inv_h, pre, act, z, inv_z)
+    return z[..., :1, :]@p[6], (q, k, v, a, av, h, inv_h, pre, act, z, inv_z)
 
 
 def transformer_gradient(x, p, cached, d):
     q, k, v, a, av, h, inv_h, pre, act, z, inv_z = cached
     dz = np.zeros_like(z)
-    dz[:1] = d@p[6].T
+    dz[..., :1, :] = d@p[6].T
     df = norm_backward(dz, z, inv_z)
     dpre = (df@p[5].T)*(pre > 0)
     dh = norm_backward(df+dpre@p[4].T, h, inv_h)
     dav = dh@p[3].T
-    da = dav@v.T
-    ds = .5*a*(da-(da*a).sum(axis=1, keepdims=True))
-    return [x.T@(ds@k), x.T@(ds.T@q), x.T@(a.T@dav), av.T@dh,
-            h.T@dpre, act.T@df, z[:1].T@d]
+    da = dav@v.swapaxes(-1, -2)
+    ds = .5*a*(da-(da*a).sum(axis=-1, keepdims=True))
+    xt = x.swapaxes(-1, -2)
+    grads = [xt@(ds@k), xt@(ds.swapaxes(-1, -2)@q), xt@(a.swapaxes(-1, -2)@dav),
+             av.swapaxes(-1, -2)@dh, h.swapaxes(-1, -2)@dpre,
+             act.swapaxes(-1, -2)@df, z[..., :1, :].swapaxes(-1, -2)@d]
+    return [dw.sum(axis=0) for dw in grads] if x.ndim == 3 else grads
 
 
-def transformer():
+def transformer_setup():
     train = [sequence(i) for i in range(8)]
     held_out = [sequence(i) for i in range(8, 12)]
     shapes = [(4, 4)]*4 + [(4, 8), (8, 4), (4, 2)]
     p = [((((np.arange(m*n)+1)*13+seed*11) % 29-14)/40).reshape(m, n)
          for seed, (m, n) in enumerate(shapes, 1)]
+    return train, held_out, p
+
+
+def transformer():
+    train, held_out, p = transformer_setup()
     initial = np.mean([class_loss(encoder(x, p)[0], y)[0] for x, y in train])
     moments = empty_moments(p)
     start = time.perf_counter()
@@ -163,6 +171,24 @@ def transformer():
     labels = [y for _, y in held_out]
     return (initial, np.mean([class_loss(z, y)[0] for z, y in zip(logits, labels)]),
             np.mean([z.argmax(axis=1) == y for z, y in zip(logits, labels)]), seconds)
+
+
+def transformer_batched():
+    train, held_out, p = transformer_setup()
+    x, labels = map(np.stack, zip(*train))
+    test, truth = map(np.stack, zip(*held_out))
+    labels, truth = labels.ravel(), truth.ravel()
+    initial = class_loss(encoder(x, p)[0][:, 0], labels)[0]
+    moments = empty_moments(p)
+    start = time.perf_counter()
+    for step in range(1, 81):
+        logits, cache = encoder(x, p)
+        grad = class_loss(logits[:, 0], labels)[1][:, None, :]
+        g = transformer_gradient(x, p, cache, grad)
+        p, moments = adam(p, g, moments, step)
+    seconds = time.perf_counter()-start
+    logits = encoder(test, p)[0][:, 0]
+    return initial, class_loss(logits, truth)[0], np.mean(logits.argmax(axis=1) == truth), seconds
 
 
 def run_arda(binary, model):
@@ -185,9 +211,15 @@ def main():
     for reference in (regression, mlp, transformer):
         model = reference.__name__
         native_samples, ref_samples = [], []
+        batched_samples = []
         for i in range(args.runs+1):
             native, expected = run_arda(binary, model), reference()
             np.testing.assert_allclose(native[:-2], expected[:-1], atol=1e-12, rtol=1e-11)
+            if model == "transformer":
+                batched = transformer_batched()
+                np.testing.assert_allclose(batched[:-1], expected[:-1], atol=1e-12, rtol=1e-11)
+                if i:
+                    batched_samples.append(batched[-1])
             if i:
                 native_samples.append(native[-2])
                 ref_samples.append(expected[-1])
@@ -197,6 +229,8 @@ def main():
               f"tensor_peak_bytes={int(native[-1])} max_abs_delta={max(abs(a-b) for a,b in zip(native[:-2], expected[:-1])):.3g}")
         if model == "regression":
             print(f"  weight={native[3]:.15g} bias={native[4]:.15g}")
+        if batched_samples:
+            print(f"  numpy_batched_ms={1000*statistics.median(batched_samples):.3f}")
 
 
 if __name__ == "__main__":
