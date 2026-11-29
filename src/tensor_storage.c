@@ -657,6 +657,11 @@ static bool write_checkpoint(int fd, const void *context) {
     return tensor_file_write(fd, digest, sizeof digest);
 }
 
+bool checkpoint_payload_fits_budget(size_t bytes, Val budget) {
+    return bytes <= SIZE_MAX - CHECKPOINT_HEADER - SHA256_BYTES &&
+           tensor_file_fits_budget(budget, CHECKPOINT_HEADER + bytes + SHA256_BYTES);
+}
+
 Val checkpoint_save_state(VM *v, Val path, CheckpointKind kind, Val state,
                           const uint64_t words[CHECKPOINT_WORDS], Val budget) {
     vm_require_file_access(v);
@@ -681,7 +686,7 @@ Val checkpoint_save_state(VM *v, Val path, CheckpointKind kind, Val state,
     } else {
         vmerror_kind(v, "checkpoint_format", "checkpoint state must be a scalar or numc array");
     }
-    if (!tensor_file_fits_budget(budget, CHECKPOINT_HEADER + bytes + SHA256_BYTES))
+    if (!checkpoint_payload_fits_budget(bytes, budget))
         vmerror_kind(v, "disk_budget", "checkpoint exceeds the disk budget or budget is invalid");
     if (record.tensor.rank && !checkpoint_finite(&record.tensor))
         vmerror_kind(v, "checkpoint_format", "checkpoint state must be finite");
@@ -724,7 +729,8 @@ static bool decode_checkpoint(const unsigned char *header, off_t size, Checkpoin
            (uintmax_t)size == CHECKPOINT_HEADER + payload + trailer;
 }
 
-Val checkpoint_load_state(VM *v, Val path, CheckpointKind kind, uint64_t words[CHECKPOINT_WORDS]) {
+Val checkpoint_load_bounded(VM *v, Val path, CheckpointKind kind, uint64_t words[CHECKPOINT_WORDS],
+                            Val budget) {
     vm_require_file_access(v);
     tensor_file_require_little_endian(v);
     const char *filename = asstr(v, path);
@@ -737,9 +743,15 @@ Val checkpoint_load_state(VM *v, Val path, CheckpointKind kind, uint64_t words[C
     bool checksummed;
     TypedTensor layout = {0};
     if (fstat(fd, &file) || !S_ISREG(file.st_mode) || !read_exact(fd, header, sizeof header, 0) ||
-        !decode_checkpoint(header, file.st_size, kind, &format, &layout, &checksummed)) {
+        !decode_checkpoint(header, file.st_size, kind, &format, &layout, &checksummed) ||
+        (kind == CHECKPOINT_NN && !checksummed)) {
         close(fd);
         vmerror_kind(v, "checkpoint_format", "invalid checkpoint type, layout or length");
+    }
+    if ((uintmax_t)file.st_size > SIZE_MAX ||
+        !tensor_file_fits_budget(budget, (size_t)file.st_size)) {
+        close(fd);
+        vmerror_kind(v, "disk_budget", "checkpoint exceeds the disk budget or budget is invalid");
     }
     for (int i = 0; i < CHECKPOINT_WORDS; i++)
         words[i] = record_u64(header + 96 + 8 * i);
@@ -778,6 +790,10 @@ Val checkpoint_load_state(VM *v, Val path, CheckpointKind kind, uint64_t words[C
     }
     vmerror_kind(v, "checkpoint_format",
                  "checkpoint state is truncated, nonfinite or has an invalid checksum");
+}
+
+Val checkpoint_load_state(VM *v, Val path, CheckpointKind kind, uint64_t words[CHECKPOINT_WORDS]) {
+    return checkpoint_load_bounded(v, path, kind, words, nil());
 }
 
 Val tensor_save(VM *v, Val path_value, Val input, Val budget) {

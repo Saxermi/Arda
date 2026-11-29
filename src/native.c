@@ -5,6 +5,7 @@
 #include "model_internal.h"
 #include "mpi_runtime.h"
 #include "numeric_ir.h"
+#include "nn.h"
 #include "analysis.h"
 #include "autodiff.h"
 #include "simulation_checkpoint.h"
@@ -239,6 +240,8 @@ int64_t range_element(const Obj *range, uint64_t index) {
 }
 
 Val native_call(VM *v, int id, int argc, Val *a) {
+    if (id >= NN_BASE)
+        return nn_call(v, id, argc, a);
     if (id >= DIST_BASE)
         return dist_call(v, id, argc, a);
     if (id >= DEVICE_BASE)
@@ -667,6 +670,8 @@ Obj *named_native_module(VM *v, const char *name, const char *const *names, size
 }
 
 Obj *native_module(VM *v, const char *name) {
+    if (!strcmp(name, "_nn"))
+        return nn_module(v);
     if (!strcmp(name, "device"))
         return device_module(v);
     if (!strcmp(name, "dist"))

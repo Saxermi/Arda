@@ -16,6 +16,7 @@ typedef enum {
     AD_LOG,
     AD_SQRT,
     AD_TANH,
+    AD_RELU,
     AD_POW,
     AD_SUM,
     AD_MEAN,
@@ -25,6 +26,8 @@ typedef enum {
     AD_SLICE,
     AD_AT,
     AD_MATMUL,
+    AD_NN_PATCHES,
+    AD_NN_CLASS,
     AD_SPARSE_MATVEC,
     AD_CHECKPOINT,
     AD_CONSUMED

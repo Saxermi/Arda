@@ -2,6 +2,15 @@
 
 Record the question, evidence, decision or recommendation, and when to revisit it. Use **Proposed** while a decision is open and **Accepted** once it is agreed. Link to the benchmark or roadmap that supports each entry.
 
+## 2026-11-29 — Float64 training baseline and explicit optimizer state
+
+**Status** — Implemented in 0.26.0 and open to owner revision
+
+- **Layers and AD.** Compose Float64 tensor operations with the existing AD engine. Convolution lowers to a packed patch matrix and GEMM. This reuses the tested matrix product and supports gradients through the same graph, at the cost of patch workspace and generic backward scheduling. Direct or tiled convolution could limit temporary memory and would add separate backward kernels and validation.
+- **Optimizer state and persistence.** Updates return new parameters and moments in an explicit order. A checksummed checkpoint stores their values and shapes, so the same step can resume with unchanged hyperparameters. This simplifies comparisons and avoids mutation through aliases. New buffers and checkpoint packing raise transient memory. An owned in-place state or streaming tensor container could reduce peak memory and would require lifetime, partial-write and atomicity rules.
+
+[Training contracts and benchmark](docs/AINULINDALE_NN.md)
+
 ## 2026-11-28 — Distributed checkpoint publication and explicit HPC plans
 
 **Status** — Implemented in 0.25.6–0.25.8 and open to owner revision

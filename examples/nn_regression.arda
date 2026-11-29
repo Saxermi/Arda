@@ -1,0 +1,30 @@
+import nn
+import tensor as t
+import compute as c
+
+# Exact synthetic target y = 3x - 2, with an uneven last mini-batch.
+def data(n, offset):
+    let features = []
+    let targets = []
+    for i in range(n):
+        let x = (i + offset) / n * 2 - 1
+        push(features, x)
+        push(targets, 3*x - 2)
+    return [t.array(features,"float64",[n,1]),t.array(targets,"float64",[n,1])]
+
+let train = data(96,0.5)
+let test = data(32,0.25)
+let p = [t.zeros([1,1],"float64"),t.zeros([1],"float64")]
+let start_loss = nn.mse(nn.linear(train[0],p[0],p[1]),train[1])
+let start = monotonic()
+for step in range(180):
+    let tracked = nn.parameters(p)
+    for batch in nn.batches(train[0],train[1],31):
+        let loss = nn.mse(nn.linear(batch[0],tracked[0],tracked[1]),batch[1])
+        nn.backward(loss,tracked,t.shape(batch[0])[0])
+    p = nn.sgd(p,nn.gradients(tracked),0.15)
+let seconds = monotonic()-start
+let prediction = nn.linear(test[0],p[0],p[1])
+print("regression",start_loss,nn.mse(prediction,test[1]),nn.rmse(prediction,test[1]),
+      t.at(p[0],[0,0]),t.at(p[1],[0]),seconds,
+      c.memory_stats()["peak_budgeted_bytes"])

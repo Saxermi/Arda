@@ -6,6 +6,7 @@
 #include "cpu_kernels.h"
 #include "compute_source.h"
 #include "numerics_source.h"
+#include "nn_source.h"
 #include "ode_source.h"
 #include "sim_source.h"
 #include "opt_source.h"
@@ -1093,6 +1094,7 @@ static void module_import(VM *v, Frame *f, const char *name) {
         {"sim", "<stdlib:sim>", sim_source},
         {"opt", "<stdlib:opt>", opt_source},
         {"numerics", "<stdlib:numerics>", numerics_source},
+        {"nn", "<stdlib:nn>", nn_source},
         {"uncertainty", "<stdlib:uncertainty>", uncertainty_source},
     };
     if (standard || bare) {

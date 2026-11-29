@@ -1,6 +1,7 @@
 #include "autodiff.h"
 #include "activation_store.h"
 #include "cpu_kernels.h"
+#include "nn.h"
 
 static bool is_tensor(Val x) {
     return isobj(x, O_ARRAY) || isobj(x, O_TYPED_TENSOR);
@@ -63,8 +64,11 @@ static unsigned saved_values(ADOperation op, bool left, bool right) {
     case AD_SIN:
     case AD_COS:
     case AD_LOG:
+    case AD_RELU:
     case AD_POW:
         return 1;
+    case AD_NN_CLASS:
+        return 2;
     case AD_EXP:
     case AD_SQRT:
     case AD_TANH:
@@ -160,6 +164,8 @@ static double unary(VM *v, ADOperation op, double x, double exponent, bool track
         return sqrt(x);
     case AD_TANH:
         return tanh(x);
+    case AD_RELU:
+        return x <= 0 ? 0 : x;
     case AD_POW:
         return pow(x, exponent);
     default:
@@ -183,6 +189,8 @@ static double unary_derivative(ADOperation op, double x, double z, double expone
         return 0.5 / z;
     case AD_TANH:
         return 1 - z * z;
+    case AD_RELU:
+        return x > 0;
     case AD_POW:
         return exponent == 0 ? 0 : exponent == 1 ? 1 : exponent * pow(x, exponent - 1);
     default:
@@ -688,7 +696,8 @@ static void matrix_edges(const Sweep *s, const TypedTensor *x, const TypedTensor
     }
 }
 
-static void layout_edges(const Sweep *s, const TypedTensor *x, const TypedTensor *z) {
+static void layout_edges(const Sweep *s, const TypedTensor *x, const TypedTensor *y,
+                         const TypedTensor *z) {
     TensorAD *n = s->node;
     if (n->operation == AD_SUM || n->operation == AD_MEAN) {
         int axis = n->axis;
@@ -709,6 +718,10 @@ static void layout_edges(const Sweep *s, const TypedTensor *x, const TypedTensor
     }
     for (size_t i = 0; i < z->n; i++) {
         size_t xi = i;
+        if (n->operation == AD_NN_PATCHES && !nn_patch_source(x, n->axes, i, &xi))
+            continue;
+        if (n->operation == AD_NN_CLASS)
+            xi = i * (size_t)n->axis + (size_t)saved_item(s->vm, y, i);
         if (n->operation == AD_AT)
             xi = (size_t)n->axis;
         if (n->operation == AD_VIEW)
@@ -808,7 +821,9 @@ static void visit_node(VM *v, TensorAD *n, Obj *stop, Val *work, bool forward, V
     case AD_VIEW:
     case AD_SLICE:
     case AD_AT:
-        layout_edges(&s, &x, &z);
+    case AD_NN_PATCHES:
+    case AD_NN_CLASS:
+        layout_edges(&s, &x, &y, &z);
         break;
     case AD_MATMUL:
         matrix_edges(&s, &x, &y, &z);

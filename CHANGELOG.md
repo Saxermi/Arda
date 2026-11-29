@@ -2,6 +2,12 @@
 
 All notable changes to Arda are recorded here. Planned features are documented in [ROADMAP.md](ROADMAP.md), not listed as implemented.
 
+## 0.26.0 — CPU neural network foundations (development)
+
+- Add a Float64 `nn` module with linear and convolution layers, ReLU and tanh, layer normalization, stable softmax and cross-entropy, regression losses and classification accuracy.
+- Reuse tensor AD for weighted gradient accumulation and activation checkpointing. Add typed SGD, Adam and AdamW and a checksummed parameter and optimizer checkpoint.
+- Add runnable regression, MLP and small Transformer encoder training examples with independent NumPy checks and reproducible timings. [Training guide and results](docs/AINULINDALE_NN.md)
+
 ## 0.25.8 — HPC acceptance tools (development)
 
 - Add a Slurm example and a reproducible strong/weak scaling runner for SpMV, halo traffic, load balance and checkpoint I/O. Document single-host results and the outstanding hardware checks. [HPC acceptance](docs/ANCALAGON_HPC.md#0258-cluster-acceptance)
