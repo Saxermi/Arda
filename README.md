@@ -14,7 +14,7 @@ Train small models with synchronous MPI data parallelism and replicated
 AdamW state. Export static formulas for layers, attention, losses and the
 chain rule. Record timings, memory and accuracy tolerances with
 `mlreport` and the experiment manifest API.
-[Distributed training and ML reporting](docs/AINULINDALE_DISTRIBUTED.md)
+[Distributed training and ML reporting](docs/AINULINDALE_DISTRIBUTED.md) · [0.26 cloud acceptance](docs/AINULINDALE_ACCEPTANCE.md)
 
 Train low-rank adapters with `nn.lora_linear` or `nn.qlora_linear`. The base
 weights remain frozen while gradients continue through the layer. Arda includes
