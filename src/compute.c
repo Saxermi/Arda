@@ -4,6 +4,9 @@
 #include "compute_topology.h"
 #include "cpu_kernels.h"
 #include "file_compute.h"
+#include "experiment.h"
+#include "metadata.h"
+#include "../include/arda.h"
 
 static Val budget_value(const TensorMemory *m) {
     return m->limited ? integer((int64_t)m->limit) : nil();
@@ -127,6 +130,41 @@ static bool prefetch_option(VM *v, Val value) {
     return prefetch && prefetch->val.n != 0;
 }
 
+static Val explain_plan(VM *v, Val plan) {
+    if (isobj(plan, O_STRUCTURED_PLAN))
+        return structured_explain(v, plan);
+    if (isobj(plan, O_LAZY_PLAN))
+        return graph_explain(v, plan);
+    if (isobj(plan, O_MAP)) {
+        Entry *kind = tablefind(&plan.o->as.map.tab, "kind");
+        if (kind && isobj(kind->val, O_STRING) && !strcmp(kind->val.o->as.str.s, "stream_stats"))
+            return plan;
+    }
+    return compute_explain(v, plan);
+}
+
+static bool write_plan(int fd, const void *context) {
+    const Val *record = context;
+    RecordOutput output = {.fd = fd, .limit = METADATA_BYTES};
+    return metadata_json(&output, *record) && record_text(&output, "\n") && record_flush(&output);
+}
+
+static Val export_plan(VM *v, Val plan, Val path) {
+    vm_require_file_access(v);
+    const char *filename = asstr(v, path);
+    Obj *out = newobj(v, O_MAP);
+    field(v, out, "schema", integer(1));
+    field(v, out, "arda_version", objval(string(v, ARDA_VERSION)));
+    field(v, out, "kind", objval(string(v, "arda_compute_plan")));
+    field(v, out, "plan", explain_plan(v, plan));
+    field(v, out, "graph", isobj(plan, O_LAZY_PLAN) ? graph_steps(v, plan) : nil());
+    Val record = objval(out);
+    int cause = tensor_publish_file(filename, write_plan, &record);
+    if (cause)
+        record_error(v, "compute plan export", cause);
+    return record;
+}
+
 enum {
     MEMORY_STATS,
     MEMORY_BUDGET,
@@ -156,6 +194,9 @@ enum {
     RUN,
     REPORT,
     CAPABILITIES,
+    EXPORT_PLAN,
+    MANIFEST,
+    REPRODUCE,
     COMPUTE_COUNT
 };
 static const char *const names[] = {
@@ -163,7 +204,8 @@ static const char *const names[] = {
     "matmul_kernel",   "vector_math",   "threads",     "tiled_matmul", "axpy",         "mul_add",
     "fused_products",  "map_reduce",    "explain",     "execute",      "last_run",     "compare",
     "topology",        "affinity",      "first_touch", "file_matmul",  "file_spmv",    "file_qr_r",
-    "file_rsvd_right", "run",           "report",      "capabilities"};
+    "file_rsvd_right", "run",           "report",      "capabilities", "export_plan",  "manifest",
+    "reproduce"};
 _Static_assert(sizeof names / sizeof *names == COMPUTE_COUNT, "compute names");
 
 Obj *compute_module(VM *v) {
@@ -250,13 +292,20 @@ Val compute_call(VM *v, int id, int argc, Val *args) {
         }
         break;
     case EXPLAIN:
-        if (argc == 1) {
-            if (isobj(args[0], O_STRUCTURED_PLAN))
-                return structured_explain(v, args[0]);
-            if (isobj(args[0], O_LAZY_PLAN))
-                return graph_explain(v, args[0]);
-            return compute_explain(v, args[0]);
-        }
+        if (argc == 1)
+            return explain_plan(v, args[0]);
+        break;
+    case EXPORT_PLAN:
+        if (argc == 2)
+            return export_plan(v, args[0], args[1]);
+        break;
+    case MANIFEST:
+        if (argc == 1)
+            return experiment_manifest(v, args[0]);
+        break;
+    case REPRODUCE:
+        if (argc == 2)
+            return experiment_reproduce(v, args[0], args[1]);
         break;
     case RUN:
         if (argc == 1 || argc == 2) {

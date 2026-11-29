@@ -1,0 +1,5 @@
+import "pkg:temperature" as temperature
+import tensor as t
+
+let observed_kelvin = t.array([273.15, 283.15, 303.15], "float64")
+print(t.mean(temperature.celsius(observed_kelvin)))

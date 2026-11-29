@@ -1,0 +1,40 @@
+import compute as c
+import experiment as experiment
+import mathdoc as documentation
+import tensor as n
+import solver as s
+import sparse as sparse
+
+# units: left, center, right and result are in K
+caro balance(left, center, right):
+    nan 4*center - left - right
+
+esta matrix = sparse.read_mm("heat_matrix.mtx")
+let rhs = n.array([2, 4, 10], "float64")
+let tolerance = 1e-12
+let run = s.solve("cg", matrix, rhs, {"tol": tolerance})
+let check = s.verify(matrix, rhs, run["solution"], {"tol": tolerance})
+let plan = c.plan("apply", matrix, run["solution"])
+let inputs = {
+    "matrix": {"path": "heat_matrix.mtx", "max_bytes": 4096},
+    "source": {"path": "science.arda", "max_bytes": 16384},
+}
+let manifest = c.manifest(inputs)
+let receipt = c.reproduce(manifest, inputs)
+let contract_check = check["residual"] <= tolerance and receipt["verified"]
+if not contract_check:
+    raise {"code": "verification", "message": "steady-state check failed"}
+c.export_plan(plan, "heat-plan.json")
+experiment.save("heat-run.exp", manifest)
+documentation.export(balance, "heat-report.html", "html", {
+    "title": "Three-cell steady-state balance",
+    "units": {"temperature": "K", "rhs": "K"},
+    "cost": documentation.getCost(balance),
+    "plan": c.explain(plan),
+    "verification": {
+        "residual": check["residual"], "tolerance": tolerance, "verified": check["verified"],
+    },
+    "require_verified": true,
+    "reproduction": manifest,
+})
+print(run["solution"], check["residual"])

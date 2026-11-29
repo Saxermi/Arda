@@ -449,15 +449,18 @@ static Candidate candidate(const Graph *g, const Options *o, Kernel k, size_t av
 }
 
 static void choose(VM *v, Graph *g, Options o) {
+    size_t available = tensor_memory_available(v);
     for (int i = 0; i < CANDIDATES; i++)
-        g->candidates[i] = candidate(g, &o, (Kernel)i, tensor_memory_available(v));
+        g->candidates[i] = candidate(g, &o, (Kernel)i, available);
     if (o.kernel >= 0) {
         Candidate c = g->candidates[o.kernel];
         if (!c.enabled)
             vmerror_kind(v, "backend", "requested fused recipe does not match the graph");
         if (!c.fits)
             vmerror_kind(v, "memory_budget",
-                         "requested graph plan exceeds available tensor memory");
+                         "graph needs %zu output bytes and %zu workspace bytes, with %zu bytes "
+                         "available and a workspace limit of %zu bytes",
+                         g->output, c.workspace, available, o.cap);
         g->selected = (Kernel)o.kernel;
         return;
     }
@@ -474,8 +477,16 @@ static void choose(VM *v, Graph *g, Options o) {
             (best < 0 || (isfinite(c.seconds) && c.seconds < g->candidates[best].seconds)))
             best = k;
     }
-    if (best < 0)
-        vmerror_kind(v, "memory_budget", "no graph plan fits the available tensor memory");
+    if (best < 0) {
+        size_t minimum = SIZE_MAX;
+        for (int i = 0; i < CANDIDATES; i++)
+            if (g->candidates[i].enabled && g->candidates[i].workspace < minimum)
+                minimum = g->candidates[i].workspace;
+        vmerror_kind(v, "memory_budget",
+                     "graph needs %zu output bytes and at least %zu workspace bytes, with %zu "
+                     "bytes available and a workspace limit of %zu bytes",
+                     g->output, minimum, available, o.cap);
+    }
     g->selected = (Kernel)best;
 }
 
@@ -531,6 +542,27 @@ static void candidate_fields(VM *v, Obj *map, const Graph *g, Kernel k) {
     put(v, map, "estimated_seconds", estimate(c.seconds));
 }
 
+Val graph_steps(VM *v, Val plan) {
+    static const char *const names[] = {"input", "file", "add", "sub", "mul",      "div",
+                                        "neg",   "sin",  "exp", "sum", "constant", "neg_tensor"};
+    const Graph *g = as_plan(v, plan);
+    Obj *steps = list(v);
+    for (int i = 0; i < g->count; i++) {
+        const Step *step = &g->steps[i];
+        Obj *row = newobj(v, O_MAP), *inputs = list(v);
+        put(v, row, "id", integer(i));
+        put(v, row, "operation", label(v, names[node(step->object)->op]));
+        if (step->a >= 0)
+            append(v, inputs, integer(step->a));
+        if (step->b >= 0)
+            append(v, inputs, integer(step->b));
+        put(v, row, "inputs", objval(inputs));
+        put(v, row, "workspace_slot", step->slot < 0 ? nil() : integer(step->slot));
+        append(v, steps, objval(row));
+    }
+    return objval(steps);
+}
+
 Val graph_explain(VM *v, Val plan) {
     const Graph *g = as_plan(v, plan);
     Obj *report = newobj(v, O_MAP), *all = list(v);
@@ -540,6 +572,11 @@ Val graph_explain(VM *v, Val plan) {
     put(v, report, "nodes", integer(g->count));
     put(v, report, "elements", bytes(g->shape.n));
     put(v, report, "output_bytes", bytes(g->output));
+    size_t available = tensor_memory_available(v);
+    size_t workspace = g->candidates[g->selected].workspace;
+    put(v, report, "available_bytes", bytes(available));
+    put(v, report, "fits_current_budget",
+        boolean(g->output <= available && workspace <= available - g->output));
     put(v, report, "logical_file_bytes", number(g->file_bytes));
     put(v, report, "flops", number(g->flops));
     put(v, report, "special_ops", number(g->specials));
@@ -691,6 +728,11 @@ static Val run_result(VM *v, Val value, const Graph *g, Candidate c, double elap
     candidate_fields(v, report, g, g->selected);
     put(v, report, "workspace_peak_bytes", bytes(c.workspace));
     put(v, report, "output_bytes", bytes(g->output));
+    size_t available = tensor_memory_available(v);
+    size_t workspace = g->candidates[g->selected].workspace;
+    put(v, report, "available_bytes", bytes(available));
+    put(v, report, "fits_current_budget",
+        boolean(g->output <= available && workspace <= available - g->output));
     put(v, report, "logical_file_bytes", number(g->file_bytes));
     put(v, report, "elapsed_seconds", estimate(elapsed));
     put(v, report, "estimate_error_seconds", estimate(elapsed - c.seconds));
@@ -754,7 +796,10 @@ static Val execute_graph(VM *v, Val plan, int trace_limit, int requested, size_t
     Candidate c = g->candidates[g->selected];
     size_t available = tensor_memory_available(v);
     if (g->output > available || c.workspace > available - g->output)
-        vmerror_kind(v, "memory_budget", "graph plan exceeds the current tensor memory budget");
+        vmerror_kind(
+            v, "memory_budget",
+            "graph needs %zu output bytes and %zu workspace bytes, with %zu bytes available",
+            g->output, c.workspace, available);
     *team = 1;
     int workers = 1;
 #if defined(_OPENMP) && !defined(ARDA_BLAS)

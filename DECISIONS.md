@@ -2,6 +2,36 @@
 
 Record the question, evidence, decision or recommendation, and when to revisit it. Use **Proposed** while a decision is open and **Accepted** once it is agreed. Link to the benchmark or roadmap that supports each entry.
 
+## 2026-11-29 — Imladris measurements, documentation and reproduction
+
+**Status** — Implemented in 0.27.3–0.27.4 and open to owner revision
+
+- **Measurement scope.** Collect operating-system counters in the child process and use fresh processes for benchmark samples. This captures native kernels, including external BLAS, and separates program and driver elapsed time. The measurements give process and rank totals. Optional sampled stacks or fine-grained tracing could identify hot functions and collective wait times, and would require platform-specific support or instrumentation and trace limits.
+- **Static scientific views.** Compile source and reuse MathIR and the bounded cost analyzer. A `# units:` comment declares units for documentation. Static views work with unexecuted code and preserve the scientific distinction between assumptions and measured observations. Runtime inspection could resolve dynamic dispatch and supplied bindings, and would need an initialized VM and explicit execution boundaries.
+- **Reproduction and verification.** Compare the declared Arda version and SHA-256 content with caller-selected files and byte limits. A separate report check compares the supplied residual with its tolerance. This makes verification predictable and permits relocation of inputs. Automatic replay could rerun an experiment and compare outputs, and would require an approved runner, resource limits, and an execution policy.
+
+[Profiler, report contracts and validation](docs/IMLADRIS_TOOLS.md#0274--scientific-documentation-and-reproduction)
+
+## 2026-11-29 — In-process frontend, package cache and debug symbols
+
+**Status** — Implemented on the Imladris branch and open to owner revision
+
+- **Native frontend.** Standalone `arda run` enters the native VM directly. The shared C frontend provides source checks and token visitors to long-lived developer processes, while TOML, LSP framing and Jupyter messaging keep their Python adapters. This removes repeated executable launches and keeps existing protocol behavior. A full native protocol port could remove the remaining Python dependencies and would require separate TOML, JSON-RPC and Jupyter implementations and compatibility tests.
+- **Package cache.** Key local snapshots by the verified lockfile. Check the bytes on cache hits, publish under an exclusive lock and lease the snapshot throughout the run. This avoids package copies on warm runs and leaves disk cleanup explicit. An unchecked persistent store would read fewer bytes and would require a trust mechanism for the cache. Per-run snapshots are simpler to discard and repeat the copy.
+- **Debug symbols.** Record instruction ranges and slot indices during debug compilation. This keeps the runtime's ordinary slot and capture decisions and adds metadata to debug builds. Named environments simplify inspection and increase heap use. Moving inspection to full VM instrumentation could track more dynamic events and would introduce additional runtime cost.
+
+[Developer tools and validation](docs/IMLADRIS_TOOLS.md)
+
+## 2026-11-29 — Imladris developer tool interfaces
+
+**Status** — Implemented in 0.27.0–0.27.2 and open to owner revision
+
+- **Frontend and protocol adapters.** Reuse the native lexer and parser for diagnostics and formatter equivalence checks. Implement TOML, the language server protocol and Jupyter orchestration in Python. This preserves the existing native interpreter and avoids duplicating lexical rules. Developer commands need a Python tool installation and may launch the frontend in a subprocess. A native service could reduce process overhead and would need its own protocol and TOML support.
+- **Package reproducibility.** Use exact local versions, one resolved package per name and SHA-256 snapshots of the source bytes. This lets the run consume the verified sources and keeps package resolution independent of remote registries. Snapshot copying costs temporary disk and memory. A content-addressed store could reduce repeated copies and would require cache verification and cleanup rules.
+- **Debugger and notebook.** Compile debug-mode local bindings into named environments and retain one host VM for a notebook session. The terminal can inspect bindings directly and a notebook preserves scientific data between cells. Debug-mode frames use more environment storage. Debug-symbol tables could preserve stack allocation and would require accurate lexical lifetime metadata. A subprocess per notebook cell would isolate state and would need an explicit persistence protocol to recover the shared workspace.
+
+[Developer tool contracts and validation](docs/IMLADRIS_TOOLS.md)
+
 ## 2026-11-29 — Replicated MPI training and explicit ML measurements
 
 **Status** — Implemented in 0.26.5 and open to owner revision

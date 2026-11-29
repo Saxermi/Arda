@@ -6,6 +6,7 @@
 #include "cpu_kernels.h"
 #include "compute_source.h"
 #include "distnn_source.h"
+#include "debug.h"
 #include "mlreport_source.h"
 #include "numerics_source.h"
 #include "nn_source.h"
@@ -195,7 +196,7 @@ static int numeric(Val a) {
     return a.t == V_INT || a.t == V_NUM;
 }
 
-static int compare_numeric(Val a, Val b) {
+int compare_numeric(Val a, Val b) {
     if (a.t == V_INT && b.t == V_INT)
         return (a.i > b.i) - (a.i < b.i);
     if (a.t == V_NUM && b.t == V_NUM)
@@ -1081,6 +1082,7 @@ static void addhandler(VM *v, Frame *f, int ip, int slots) {
 }
 
 static void module_import(VM *v, Frame *f, const char *name) {
+    bool package = !strncmp(name, "pkg:", 4);
     bool standard = !strncmp(name, "std:", 4);
     if (standard)
         name += 4;
@@ -1103,7 +1105,25 @@ static void module_import(VM *v, Frame *f, const char *name) {
         {"sciml", "<stdlib:sciml>", sciml_source},
         {"uncertainty", "<stdlib:uncertainty>", uncertainty_source},
     };
-    if (standard || bare) {
+    if (package) {
+        vm_require_file_access(v);
+        const char *id = name + 4;
+        size_t length = strlen(id);
+        if (!v->package_root)
+            vmerror_kind(v, "package", "package imports require a locked project run");
+        if (!length || length > 64 ||
+            strspn(id, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") !=
+                length)
+            vmerror_kind(v, "package", "invalid package name");
+        size_t size = strlen(v->package_root) + length + sizeof "//main.arda";
+        char *candidate = mem(size);
+        snprintf(candidate, size, "%s/%s/main.arda", v->package_root, id);
+        path = realpath(candidate, NULL);
+        free(candidate);
+        if (!path)
+            vmerror_kind(v, "package", "package '%s' is absent from the verified lock", id);
+    }
+    if (!package && (standard || bare)) {
         for (size_t i = 0; i < sizeof stdlib / sizeof *stdlib; i++)
             if (!strcmp(name, stdlib[i].name)) {
                 path = copystr(stdlib[i].path);
@@ -1153,7 +1173,8 @@ static void module_import(VM *v, Frame *f, const char *name) {
     }
     Proto *p = NULL;
     char error[1024];
-    int failed = prepare_source(src, path, 0, &p, error, sizeof error);
+    int failed = prepare_source(src, path, v->debugger ? FRONT_DEBUG : FRONT_COMPILE, &p, error,
+                                sizeof error);
     free(src);
     if (failed) {
         free(path);
@@ -1306,6 +1327,8 @@ static void dispatch(VM *v) {
             terminate(v, "instruction_limit", "instruction limit exceeded");
         if (v->interrupted && *v->interrupted)
             terminate(v, "interrupted", "execution interrupted");
+        if (v->debugger && !debugger_visit(v, f))
+            terminate(v, "debugger", "execution stopped by debugger");
         int a = in.arg;
         switch (in.op) {
         case OP_CONST: {
@@ -1675,13 +1698,12 @@ static int run(VM *v, Proto *p, const Val *values, int count) {
             push(v, caught_error(v));
             v->thrown = nil();
         } else {
-            if (v->embedded) {
-                const char *code = v->error_code;
-                if (isobj(v->thrown, O_MAP))
-                    code = tablefind(&v->thrown.o->as.map.tab, "code")->val.o->as.str.s;
-                snprintf(v->host_error_code, sizeof v->host_error_code, "%s",
-                         code ? code : "runtime_error");
-            } else {
+            const char *code = v->error_code;
+            if (isobj(v->thrown, O_MAP))
+                code = tablefind(&v->thrown.o->as.map.tab, "code")->val.o->as.str.s;
+            snprintf(v->host_error_code, sizeof v->host_error_code, "%s",
+                     code ? code : "runtime_error");
+            if (!v->embedded) {
                 fprintf(stderr, "%s:%d: %s\n", v->path, v->line, v->error);
                 for (int i = v->nf - 1; i >= 0; i--) {
                     Frame *f = &v->frames[i];

@@ -1,4 +1,5 @@
 """Multi-process functional acceptance for Arda's optional MPI build."""
+import json
 import os
 from pathlib import Path
 import shlex
@@ -32,6 +33,27 @@ class MpiTests(unittest.TestCase):
         else:
             self.assertEqual(proc.returncode, 0, proc.stderr)
         return sorted(stdout)
+
+    def test_profile_reports_each_rank(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "profile.arda"
+            source.write_text("import mpi as m\nlet world = m.init()\nm.barrier(world)\n",
+                              encoding="utf-8")
+            program = shlex.split(os.environ.get("MPIEXEC", "mpirun"))
+            flags = shlex.split(os.environ.get("MPIEXEC_FLAGS", ""))
+            result = subprocess.run([*program, *flags, "-n", "2", "sh", "-c",
+                                     'exec "$@" > "profile-$$.json"', "arda-profile",
+                                     BIN, "profile", "--json", source],
+                                    cwd=root, capture_output=True, text=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            ranks = [json.loads(path.read_bytes())["mpi"] for path in root.glob("profile-*.json")]
+            self.assertEqual(sorted(profile["rank"] for profile in ranks), [0, 1])
+            for profile in ranks:
+                self.assertEqual(profile["ranks"], 2)
+                self.assertEqual(profile["api_calls"], 2)
+                self.assertGreater(profile["api_seconds"], 0)
+                self.assertGreaterEqual(profile["finalize_seconds"], 0)
 
     def test_allreduce_broadcast_scatter_and_gather(self):
         self.assertEqual(self.run_world("""

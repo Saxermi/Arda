@@ -88,7 +88,8 @@ typedef struct {
     TokenType t;
     char *lex;
     double num;
-    int line;
+    int line, column;
+    size_t start, end;
     int64_t integer;
     int isint;
 } Token;
@@ -242,6 +243,9 @@ typedef struct {
     uint64_t hash, stamp;
     int hint;
 } Constant;
+typedef struct {
+    int name, first, end, slot; // Slot -1 means a captured binding in a named environment.
+} DebugLocal;
 /* Child prototypes share the lifetime of their compilation root. */
 struct Proto {
     Proto *root;
@@ -251,9 +255,11 @@ struct Proto {
     char *return_annotation;
     MathIR *mathir;
     struct FunctionAnalysis *analysis;
-    int arity, required, slots, heap_params;
+    int arity, required, slots, heap_params, definition_line;
     int *param_slots; // Nonnegative stack slot, or -1 minus the heap slot.
     bool heap_scope, generator;
+    DebugLocal *debug_locals;
+    int debug_count;
     Instr *code;
     int count, cap;
     Constant *k;
@@ -271,8 +277,15 @@ int mathir_mathml(const Proto *p, char *out, size_t size);
 const char *mathir_assumptions(const Proto *p);
 const char *mathir_algorithm(const Proto *p);
 #define MATHIR_TEX_LIMIT 8192
-int prepare_source(const char *src, const char *path, int tokens_only, Proto **out, char *error,
+typedef struct {
+    int line, column;
+} FrontLocation;
+enum { FRONT_COMPILE, FRONT_TOKENS, FRONT_TOKEN_JSON, FRONT_DEBUG };
+int prepare_source(const char *src, const char *path, int mode, Proto **out, char *error,
                    size_t error_size);
+int prepare_source_at(const char *src, const char *path, int mode, Proto **out, char *error,
+                      size_t error_size, FrontLocation *location);
+void json_string(FILE *out, const char *text);
 void disassemble(Proto *p, int depth);
 // Runtime objects and VM.
 typedef struct Obj Obj;
@@ -557,6 +570,11 @@ typedef struct {
     uint64_t total_ns, max_ns;
 } GCProfile;
 
+typedef struct {
+    uint64_t calls;
+    double seconds;
+} MPIProfile;
+
 typedef struct VM {
     Obj *objects, *global, *builtins;
     Obj **intern;
@@ -570,6 +588,9 @@ typedef struct VM {
     size_t vm_byte_limit;
     const volatile sig_atomic_t *interrupted;
     GCProfile *gc_profile;
+    MPIProfile *mpi_profile;
+    struct Debugger *debugger;
+    const char *package_root;
     Frame frames[ARDA_MAX_FRAMES];
     int nf;
     Handler *handlers;
@@ -680,6 +701,8 @@ const char *native_builtin_name(int id);
 char *value_string(Val v);
 void printval(Val v);
 double asnum(VM *v, Val x);
+/* Numeric values only. Return 2 for unordered comparisons. */
+int compare_numeric(Val a, Val b);
 const char *asstr(VM *v, Val x);
 int indexnum(VM *v, Val x, int n);
 int utf8width(const char *s);

@@ -9,6 +9,6 @@ void *front_resize(void *p, size_t n);
 void front_free(void *p);
 char *front_slice(const char *s, size_t n);
 char *front_copystr(const char *s);
-_Noreturn void front_error(const char *fmt, ...);
-_Noreturn void front_lex_error(const char *path, int line, const char *fmt, ...);
+_Noreturn void front_loc_error(const char *path, int line, int column, const char *fmt, ...);
+bool front_debug_enabled(void);
 #endif

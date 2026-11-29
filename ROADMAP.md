@@ -412,10 +412,15 @@ Matrix Market, Dokumentation, ASan/UBSan/LSan, GC-Stress, automatisierte SciPy-R
 *Development codename: Imladris*
 
 - **0.27.0:** CLI `arda run/repl/test/fmt/check/doc/build/profile`, bestehende CLI kompatibel halten. Formatter/Parser-Diagnose, Stacktraces, Source Locations.
+  - **Umgesetzt** — Explizite Befehle und kompatibler Direktaufruf, native Prüfung ohne Ausführung, In-Process-Frontend und JSON-Diagnosen, tokenbasierter Formatter und erste Zeit-/GC-Messung. [CLI](docs/IMLADRIS_TOOLS.md#0270--cli-and-diagnostics)
 - **0.27.1:** `arda.toml`, Lockfile, lokale/versionierte Pakete, Integritätsprüfsummen, reproduzierbare Abhängigkeiten, keine implizite Ausführung untrusted Install-Skripte. Öffentliches Register optional später.
+  - **Umgesetzt** — Exakt versionierte lokale und transitive Quellen, SHA-256-Lockfile, geprüfter Paketcache und reproduzierbares Quellarchiv. [Pakete](docs/IMLADRIS_TOOLS.md#0271--reproducible-local-projects)
 - **0.27.2:** LSP, Syntaxhighlighting, Completion, Go-to-Definition, Debugger, Breakpoints, Inspektion, Jupyter-Kernel; Notebook-Sessions auf GC- und Ressourcenwachstum prüfen.
+  - **Umgesetzt** — LSP mit Diagnose, semantischem Highlighting, lexikalischer Completion und Definitionssuche, Terminal-Debugger mit Stack-Symbolen und persistenter Jupyter-Kernel. [Editor und Notebook](docs/IMLADRIS_TOOLS.md#0272--editor-debugger-and-notebook)
 - **0.27.3:** CPU-/Memory-/I/O-Profiler, Graph-/Plan-Export, Benchmark-CLI, Explain-Ausgaben für Workspace und Budgetfehler; Dokumentation für Studenten (Tutorials ohne GPU) und Experten.
+  - **Umgesetzt** — Native Prozessmessungen, wiederholbare CLI-Benchmarks, JSON-/DOT-Planexport und bytegenaue Budgetdiagnosen. [Profiling und CPU-Tutorial](docs/IMLADRIS_TOOLS.md#0273--profiling-benchmarks-and-plan-inspection)
 - **0.27.4:** `arda doc`, IDE/Notebook-Formelansicht, Assumptions/Units/Cost/Plan, verifizierte Berichte und Reproduzierbarkeitsmanifest. `compute.reproduce` prüft Inputs und Version, nicht automatisch untrusted Programme ausführen. Profiler für MPI, I/O, NUMA und Slurm-Jobvorlagen; keine heimlichen Clusterjobs. Elbisch/Englisch-Formattermodus, Dialekt-Tokenäquivalenztests, ASCII-Modulnamen und barrierearme wissenschaftliche Tutorials.
+  - **Umgesetzt** — Statische Formeln und Metadaten in CLI, LSP und Jupyter, Residuenprüfung beim Berichtsexport und explizite Eingabe-/Versionsprüfung. MPI pro Rank, NUMA unter Linux und Slurm-Vorlagenerzeugung. Dialektmodi und ASCII-Modulnamen. [Dokumentation und Reproduktion](docs/IMLADRIS_TOOLS.md#0274--scientific-documentation-and-reproduction)
 - **Gate:** Frische Ubuntu-Installation, Projekt anlegen, Daten importieren, wissenschaftliches Beispiel ausführen, testen, profilieren und exportieren ohne C-Änderungen.
 
 ### Arda 0.28 — Scientific and Performance Validation

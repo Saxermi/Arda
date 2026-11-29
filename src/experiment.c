@@ -1,5 +1,6 @@
 #include "experiment.h"
 #include "metadata.h"
+#include "../include/arda.h"
 
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -142,6 +143,92 @@ static Val fingerprint(VM *v, Val path, Val budget) {
     for (int i = 0; i < SHA256_BYTES; i++)
         snprintf(hex + 2 * i, 3, "%02x", (unsigned)digest[i]);
     return objval(string(v, hex));
+}
+
+static Val field(Val value, const char *key) {
+    Entry *entry = isobj(value, O_MAP) ? tablefind(&value.o->as.map.tab, key) : NULL;
+    return entry ? entry->val : nil();
+}
+
+static void put(VM *v, Obj *object, const char *key, Val value) {
+    tableset(v, object, &object->as.map.tab, key, value);
+}
+
+static bool sha256_hex(Val value) {
+    if (!isobj(value, O_STRING))
+        return false;
+    const char *text = value.o->as.str.s;
+    return strlen(text) == 2 * SHA256_BYTES && strspn(text, "0123456789abcdef") == 2 * SHA256_BYTES;
+}
+
+static Table *inputs_table(VM *v, Val value) {
+    if (!isobj(value, O_MAP) || value.o->as.map.tab.n < 1 || value.o->as.map.tab.n > 128)
+        vmerror_kind(v, "manifest_format", "expected 1 to 128 named inputs");
+    return &value.o->as.map.tab;
+}
+
+Val experiment_manifest(VM *v, Val inputs) {
+    vm_require_file_access(v);
+    Table *table = inputs_table(v, inputs);
+    Obj *record = newobj(v, O_MAP), *files = newobj(v, O_MAP);
+    put(v, record, "schema", integer(1));
+    put(v, record, "arda_version", objval(string(v, ARDA_VERSION)));
+    put(v, record, "inputs", objval(files));
+    for (int i = 0; i < table->cap; i++) {
+        Entry *entry = &table->a[i];
+        if (!entry->key)
+            continue;
+        Val path = field(entry->val, "path"), limit = field(entry->val, "max_bytes");
+        Obj *file = newobj(v, O_MAP);
+        put(v, file, "sha256", fingerprint(v, path, limit));
+        put(v, file, "max_bytes", limit);
+        put(v, files, entry->key, objval(file));
+    }
+    return objval(record);
+}
+
+Val experiment_reproduce(VM *v, Val manifest, Val paths) {
+    vm_require_file_access(v);
+    Val schema = field(manifest, "schema"), version = field(manifest, "arda_version");
+    if (schema.t != V_INT || schema.i != 1 || !isobj(version, O_STRING))
+        vmerror_kind(v, "manifest_format", "unsupported reproduction manifest");
+    if (strcmp(version.o->as.str.s, ARDA_VERSION))
+        vmerror_kind(v, "version_mismatch", "reproduction requires Arda %s", version.o->as.str.s);
+    Table *expected = inputs_table(v, field(manifest, "inputs"));
+    Table *approved = inputs_table(v, paths);
+    if (expected->n != approved->n)
+        vmerror_kind(v, "manifest_format",
+                     "supply one local path and byte limit per manifest input");
+
+    // Check the entire schema and approval map before opening any input.
+    for (int i = 0; i < expected->cap; i++) {
+        Entry *entry = &expected->a[i];
+        if (!entry->key)
+            continue;
+        Entry *spec = tablefind(approved, entry->key);
+        Val limit = field(entry->val, "max_bytes");
+        Val cap = spec ? field(spec->val, "max_bytes") : nil();
+        if (!spec || !isobj(field(spec->val, "path"), O_STRING) ||
+            !sha256_hex(field(entry->val, "sha256")) || limit.t != V_INT || limit.i < 0 ||
+            cap.t != V_INT || cap.i < 0)
+            vmerror_kind(v, "manifest_format", "invalid input or approved path for '%s'",
+                         entry->key);
+    }
+    for (int i = 0; i < expected->cap; i++) {
+        Entry *entry = &expected->a[i];
+        if (!entry->key)
+            continue;
+        Val spec = tablefind(approved, entry->key)->val;
+        Val recorded = field(entry->val, "max_bytes"), cap = field(spec, "max_bytes");
+        Val actual = fingerprint(v, field(spec, "path"), recorded.i < cap.i ? recorded : cap);
+        if (strcmp(actual.o->as.str.s, field(entry->val, "sha256").o->as.str.s))
+            vmerror_kind(v, "input_mismatch", "reproduction hash differs for '%s'", entry->key);
+    }
+    Obj *out = newobj(v, O_MAP);
+    put(v, out, "verified", boolean(true));
+    put(v, out, "arda_version", version);
+    put(v, out, "inputs_checked", integer(expected->n));
+    return objval(out);
 }
 
 enum { SAVE, LOAD, FINGERPRINT };

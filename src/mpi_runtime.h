@@ -8,6 +8,7 @@ Obj *mpi_module(VM *v);
 Val mpi_call(VM *v, int id, int argc, Val *args);
 void mpi_mark_roots(VM *v);
 void mpi_trace(VM *v, Obj *object);
+bool mpi_profile_world(const VM *v, int *rank, int *ranks);
 int mpi_shutdown(VM *v, int status);
 
 #ifdef ARDA_MPI

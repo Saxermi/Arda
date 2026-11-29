@@ -152,7 +152,10 @@ static bool render(RecordOutput *out, const Report *report) {
           section(out, format, "Assumptions (static)", get(description, "assumptions"), false) &&
           section(out, format, "Complexity (static)", get(description, "complexity"), false) &&
           section(out, format, "Units (declared)", get(record, "units_declared"), false) &&
+          section(out, format, "Cost (estimate)", get(record, "cost_estimate"), false) &&
+          section(out, format, "Execution plan", get(record, "execution_plan"), false) &&
           section(out, format, "Verification (observed)", get(observed, "verification"), false) &&
+          section(out, format, "Reproduction manifest", get(record, "reproduction"), false) &&
           section(out, format, "Trace (observed)", get(observed, "trace"), false)))
         return false;
     if (format == HTML)
@@ -166,6 +169,21 @@ static bool write_report(int fd, const void *context) {
     const Report *report = context;
     RecordOutput out = {.fd = fd, .limit = report->limit};
     return render(&out, report) && record_flush(&out);
+}
+
+static void verify_residual(VM *v, Val verification) {
+    if (!isobj(verification, O_MAP))
+        vmerror_kind(v, "verification", "verified export requires residual and tolerance");
+    Val residual = get(verification, "residual"), tolerance = get(verification, "tolerance");
+    if ((residual.t != V_NUM && residual.t != V_INT) ||
+        (tolerance.t != V_NUM && tolerance.t != V_INT))
+        vmerror_kind(v, "verification", "verified export requires numeric residual and tolerance");
+    double r = asnum(v, residual), tol = asnum(v, tolerance);
+    Val flag = get(verification, "verified");
+    if (!isfinite(r) || !isfinite(tol) || r < 0 || tol < 0 ||
+        compare_numeric(residual, tolerance) > 0 ||
+        (flag.t != V_NIL && (flag.t != V_BOOL || !flag.n)))
+        vmerror_kind(v, "verification", "reported residual did not pass the supplied tolerance");
 }
 
 Val mathdoc_export(VM *v, int argc, Val *args) {
@@ -186,6 +204,8 @@ Val mathdoc_export(VM *v, int argc, Val *args) {
         vmerror_kind(v, "type", "AMDE export options must be a map");
     Val title = objval(string(v, "Arda scientific report")), level = integer(0);
     Val units = nil(), verification = nil(), trace = nil();
+    Val cost = nil(), plan = nil(), reproduction = nil();
+    bool require_verified = false;
     size_t limit = METADATA_BYTES;
     if (isobj(options, O_MAP)) {
         Table *table = &options.o->as.map.tab;
@@ -203,16 +223,27 @@ Val mathdoc_export(VM *v, int argc, Val *args) {
                 verification = entry.val;
             else if (!strcmp(entry.key, "trace"))
                 trace = entry.val;
+            else if (!strcmp(entry.key, "cost"))
+                cost = entry.val;
+            else if (!strcmp(entry.key, "plan"))
+                plan = entry.val;
+            else if (!strcmp(entry.key, "reproduction"))
+                reproduction = entry.val;
+            else if (!strcmp(entry.key, "require_verified") && entry.val.t == V_BOOL)
+                require_verified = entry.val.n != 0;
             else if (!strcmp(entry.key, "max_bytes"))
                 limit = record_budget(v, entry.val, METADATA_BYTES);
             else
                 vmerror_kind(v, "domain", "unknown or invalid AMDE export option: %s", entry.key);
         }
     }
+    if (require_verified)
+        verify_residual(v, verification);
     Val value;
     if (format == MATHML) {
         if (level.t != V_INT || level.i != 0 || units.t != V_NIL || verification.t != V_NIL ||
-            trace.t != V_NIL)
+            trace.t != V_NIL || cost.t != V_NIL || plan.t != V_NIL || reproduction.t != V_NIL ||
+            require_verified)
             vmerror_kind(v, "domain", "MathML exports the static formula only");
         value = mathdoc_mathml(v, args[0]);
         if (value.t == V_NIL)
@@ -223,6 +254,10 @@ Val mathdoc_export(VM *v, int argc, Val *args) {
         field(v, record, "title", title);
         field(v, record, "static", mathdoc_describe(v, args[0], level));
         field(v, record, "units_declared", units);
+        field(v, record, "cost_estimate", cost);
+        field(v, record, "execution_plan", plan);
+        field(v, record, "reproduction", reproduction);
+        field(v, observed, "verification_checked", boolean(require_verified));
         field(v, observed, "verification", verification);
         field(v, observed, "trace", trace);
         field(v, record, "observed", objval(observed));

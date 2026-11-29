@@ -1,0 +1,7 @@
+[project]
+name = "temperature-study"
+entry = "main.arda"
+
+[dependencies.temperature]
+version = "1.0.0"
+path = "vendor/temperature"

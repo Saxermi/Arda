@@ -1,6 +1,7 @@
 #include "arda.h"
 
 #include <assert.h>
+#include <stdbool.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <string.h>
@@ -203,7 +204,29 @@ static void foreign_functions(void) {
     assert(!arda_vm_free(vm));
 }
 
+static void see_token(void *context, const char *kind, const char *text, int line, int column,
+                      size_t start, size_t end) {
+    bool *found = context;
+    if (!strcmp(kind, "ID") && !strcmp(text, "λ") && line == 1) {
+        assert(line == 1 && column == 5 && start == 4 && end == 6);
+        *found = true;
+    }
+}
+
+static void frontend_services(void) {
+    const char *source = "let λ = 1\nprint(λ)\n";
+    ArdaFrontendDiagnostic diagnostic;
+    bool found = false;
+    assert(arda_source_check(source, "sample.arda", &diagnostic) == ARDA_OK);
+    assert(arda_source_tokens(source, "sample.arda", see_token, &found, &diagnostic) == ARDA_OK);
+    assert(found);
+    assert(arda_source_check("let x = )", "bad.arda", &diagnostic) == ARDA_COMPILE);
+    assert(diagnostic.line == 1 && diagnostic.column == 9);
+    assert(arda_source_check(source, NULL, &diagnostic) == ARDA_OK);
+}
+
 int main(void) {
+    frontend_services();
     embedded_program();
     buffers();
     foreign_functions();
