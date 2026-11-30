@@ -2,7 +2,7 @@
 
 The implementation branch starts at the published review commit `8b93b21`.
 `main` was still at the board's baseline `330e94c` at the final fetch. The
-latest code and tests are at `69c3dce`. The Cycle 001 registry and evidence
+initial validation matrix covers `69c3dce`. The approved Float64 text follow-up is at `757bade`. The Cycle 001 registry and evidence
 retain the original results and dispositions. All implemented changes in
 this handoff **await independent verification**. No release gate is closed
 by implementation-side testing. [Published Cycle 001 review](README.md) · [Current gate](RELEASE_GATE.md)
@@ -13,13 +13,13 @@ by implementation-side testing. [Published Cycle 001 review](README.md) · [Curr
 | --- | --- | --- |
 | NUM-0002 | `0771d6f`, `61d0533`, `31d15d5`, `69c3dce` | **Awaiting independent verification.** The original oracle passed. Both LSQR and LSMR returned the minimizer within `1e-12` for all six row orders in each of NumC, typed Float64 and canonical CSR, at both `2^33` and `2^53` cancellation scales. The regression checks the exact transpose, both residual families, and successful certification. Structured operator stationarity remains unqualified. The current path can report an inconclusive bound as nonconvergence. |
 | QA-0001 | `edc2762`, `ab4b069` | **Awaiting independent verification.** The original rational fixture rejected every bad pair with residual `1/3`. Added positive and negative real and complex controls, exponent extremes, typed and structured inputs, an ambiguous underflowing zero mode, and rejection without replacing an existing verified MathDoc report. |
-| NUM-0003 | — | **Owner review pending (DEC-003).** The existing local-relative metric still gives 1 for the rounded null vector in the board's fixture. Its normwise reference is about `1.76e-17`. |
-| COH-0002 | `edc2762`, `ab4b069` affect the unsafe export | **Owner review pending (DEC-003/007).** The false eigen certificate no longer publishes through the legacy exporter. The original two-rank fixture still requires manual adaptation for zero and nonzero RHS. The common receipt and verification provenance remain open. |
+| NUM-0003 | — | **Approved for implementation (DEC-003).** The existing local-relative metric still gives 1 for the rounded null vector in the board's fixture. Its normwise reference is about `1.76e-17`. |
+| COH-0002 | `edc2762`, `ab4b069` affect the unsafe export | **Approved for implementation (DEC-003/007).** The false eigen certificate no longer publishes through the legacy exporter. The original two-rank fixture still requires manual adaptation for zero and nonzero RHS. The common receipt and verification provenance remain open. |
 | NUM-0001 | `57bcf55` | **Awaiting independent verification.** The board's extreme standard deviations and exact `8/9` variance passed. Added strided reductions, sample correction, online and file chunk sizes, genuine overflow and nonfinite controls. A standalone GCC test using binary64 precision and range for the accumulator passed at `DBL_MAX`, at the smallest subnormal and on the offset fixture. |
 | NUM-0004 | `4b71194`, `63a3b86` | **Awaiting independent verification.** Both IFFT APIs return the expected maximum-scale complex and minimum subnormal results. The mixed-scale cancellation test keeps the representable DC subnormal. The original binary reference, round trips and SciPy transform references passed in the local matrix. |
 | LANG-0001 | `2ec17cb` | **Awaiting independent verification.** The original embedded locale fixture produced identical values and text in C and German UTF-8 locales. Eight independent VMs across four host threads per locale checked named arguments, decimal and hexadecimal inputs, signed zero, Int64 minimum, and Matrix Market round-trip while preserving the host locale. |
 | SAFE-0001 | `ba315f1` | **Awaiting independent verification.** The unchanged staged fixture passed at 1,150,000 managed bytes with normal and stress GC. The retained-pair control fails the cap. A local `--gc-profile` run on the board fixture recorded a maximum sweep of about 95 μs across roughly 1,100 objects. This timing is limited to that host and graph. |
-| SAFE-0003 | `ce803ad` | **Data interchange changes await independent verification.** The original static dense fixture returned `ARDA_NOMEM` and a successful follow-up eval. Static and shared fault tests cover every direct allocation position in dense copy, clone, borrow and CSR copy under normal and stress GC. They check null handles, budget counters, callback ownership and subsequent evaluations. Legacy VM creation and evaluated code still have process-fatal allocation paths. |
+| SAFE-0003 | `ce803ad` | **Data interchange changes await independent verification.** The original static dense fixture returned `ARDA_NOMEM` and a successful follow-up eval. Static and shared fault tests cover every direct allocation position in dense copy, clone, borrow and CSR copy under normal and stress GC. They check null handles, budget counters, callback ownership and subsequent evaluations. The owner scoped the 1.0 recovery guarantee to these operations and deferred general VM creation and evaluation recovery. |
 | SAFE-0004 | `6a1135a` | **Awaiting independent verification.** The original probe retained zero private tensor bytes after the singular LU error and immediately completed its fallback, with normal and stress GC. Added late numerical failure, second-allocation budget failure and legacy `numc.solve` cases. |
 | LANG-0002 | `09c6767` | **Awaiting independent verification.** Owner-approved word negation precedence, tight symbolic negation and chain diagnostics. Verified short-circuit side-effect count, grouping, membership, equality, compiler check and formatter regressions. |
 | SAFE-0002 | `41132a9` | **Approved policy awaits independent verification.** The original C reproduction succeeded only after creating a new VM for the module. Python regressions exercise instruction and managed-memory aborts, blocked partial bindings, one completed dependency side effect and unrelated same-VM evaluation. |
@@ -27,16 +27,16 @@ by implementation-side testing. [Published Cycle 001 review](README.md) · [Curr
 | DX-0001 | `554ecd7` | **Awaiting independent verification.** An unprivileged prefix staged from a clean source archive was moved to a path with spaces. CLI smoke tests and independent static C, shared C and Python consumers passed on Debian x86-64. Platform qualification and ABI freeze remain part of 0.29. |
 | DX-0002 | `a554627` | **Awaiting independent verification.** The live LSP regression agrees with runtime for native/embedded standard imports, an explicitly local path and builtin-name collisions. Native functions without source return no source hover. Embedded navigation requires matching source bytes. Existing lexical and bound project lookups remain covered. |
 | HPC-0002 | `c260acf` | **Awaiting independent verification.** The original grouped and alternating cases both returned exact output with 98,304 workspace bytes under the 128 MiB process cap. Alternating vector payload requested fell from 256 MiB to 64 KiB, positioned reads from 32,777 to 35, and output writes including the header from 8,193 to 9. The two-block cache can still reread broader scatter. |
-| HPC-0004 | `69e3dc2` | **Documentation and regression await independent verification.** CLI help explains the serial interruptible policy. The OpenMP fixture reports two workers normally and one when interruptible, with equal output. A reason field in the plan is held for the reporting decision. |
-| LANG-0003 | — | **Owner review pending (DEC-002).** Compact Float64 display still uses about 15 significant digits. The typed round-trip text format and parser are open. |
-| HPC-0001 | — | **Owner review pending (DEC-007).** A controlled OpenBLAS pthread run reproduced eager `1` with 30 worker CPU ticks at two configured threads and no worker task at one configured thread. Planned CBLAS reports `mun`. The eager field's semantic change awaits approval. |
-| HPC-0003 | — | **Owner review pending (DEC-004).** The fresh two-rank reproduction accepts the list entries and rejects packed typed input with `mpi_argument` on both ranks. Packed typed ingress remains open. |
-| DX-0004 | — | **Owner review pending (DEC-007).** The existing input receipt checks inputs and version constraints. Executable and backend identity, tracked tolerances and independent cross-machine replay remain open. |
-| COH-0001 | — | **Owner review pending (DEC-004).** The draft records the current operation and layout combinations, copies and budgets. The typed eligibility expansion remains open. |
+| HPC-0004 | `69e3dc2` | **Documentation and regression await independent verification.** CLI help explains the serial interruptible policy. The OpenMP fixture reports two workers normally and one when interruptible, with equal output. The approved plan reason field remains to be implemented. |
+| LANG-0003 | `757bade` | **Awaiting independent verification.** `text.format_float64` and `text.parse_float64` preserve finite values bit for bit, including negative zero and subnormals. The Python oracle covered 2,053 finite bit patterns. C host checks verified rounding-mode and exception-flag restoration. The CLI checked canonical nonfinite spellings and syntax, type and range errors. |
+| HPC-0001 | — | **Approved for implementation (DEC-007).** A controlled OpenBLAS pthread run reproduced eager `1` with 30 worker CPU ticks at two configured threads and no worker task at one configured thread. Planned CBLAS reports `mun`. The approved unknown-team value is `mun`. |
+| HPC-0003 | — | **Approved for implementation (DEC-004).** The fresh two-rank reproduction accepts the list entries and rejects packed typed input with `mpi_argument` on both ranks. Packed typed ingress remains open. |
+| DX-0004 | — | **Approved for implementation (DEC-007).** The existing input receipt checks inputs and version constraints. Executable and backend identity, tracked tolerances and independent cross-machine replay remain open. |
+| COH-0001 | — | **Approved for implementation (DEC-004).** The draft records the current operation and layout combinations, copies and budgets. The typed eligibility expansion remains open. |
 
 The [API inventory draft](STABLE_API_0.29.md) records supported representations,
 ownership and copies, resource budgets, errors, file formats and proposed
-compatibility. Owner responses are recorded in the [decision register](DECISION_REGISTER.md#owner-dispositions-after-cycle-001).
+compatibility. Owner responses are recorded in the [decision register](DECISION_REGISTER.md#owner-approvals-for-the-remaining-contracts).
 
 ## Validation and limits
 
@@ -57,6 +57,12 @@ Optional skips were configuration-specific. They cover LAPACK-only
 paths in builds without LAPACK, LLVM, OpenCL, optional JAX and model-file
 libraries, and loading the in-process frontend in an uninstrumented
 Python interpreter when that library was unavailable or sanitized.
+
+The DEC-002 follow-up ran 427 portable regression cases with 2 optional
+skips. Eight Python interop tests, static and shared C host tests, and the
+generated-file and formatting checks passed. Focused ASan/UBSan with leak
+detection covered the language regressions and static and shared C host tests.
+[Machine text contract](../PALANTIR_RUNTIME.md#float64-machine-text)
 
 The file CSR follow-up also examined an 8,192-row sequence rotating
 through 64 vector regions. Requested vector payload was 256 MiB for
