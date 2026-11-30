@@ -1,6 +1,7 @@
 #ifndef ARDA_LINEAR_OPERATOR_H
 #define ARDA_LINEAR_OPERATOR_H
 
+#include <stdbool.h>
 #include <stddef.h>
 
 enum {
@@ -22,19 +23,25 @@ typedef struct {
     LinearApply apply, apply_transpose;
 } LinearOperator;
 
+typedef struct {
+    long double sum, correction;
+} LinearSum;
+
+void linear_sum_add(LinearSum *sum, long double x);
+
 struct Obj;
 struct VM;
 typedef struct {
     const struct Obj *op;
-    struct Obj *csr, *scratch_array;
+    struct Obj *csr, *scratch_array, *adjoint_buffer;
     double *scratch;
 } LinopContext;
 
 LinearOperator dense_operator(struct Obj *matrix);
 void linop_shape(struct VM *v, struct Obj *input, size_t *rows, size_t *cols);
 double linop_dense_at(const struct Obj *input, size_t row, size_t col);
-size_t linop_workspace(struct VM *v, struct Obj *input);
-LinearOperator linop_open(struct VM *v, struct Obj *input, LinopContext *context);
+size_t linop_workspace(struct VM *v, struct Obj *input, bool adjoint);
+LinearOperator linop_open(struct VM *v, struct Obj *input, LinopContext *context, bool adjoint);
 void linop_close(struct VM *v, LinopContext *context);
 void linop_apply_into(struct VM *v, const LinearOperator *op, struct Obj *x, struct Obj *y,
                       int transpose);

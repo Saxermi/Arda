@@ -110,6 +110,17 @@ catch err:
 """, "nae jacobi nae\nnae block_jacobi nae\nnae ic0 nae\nnae 1\nnae 1\ndomain\nsolver_breakdown nae",
                       stress=True)
 
+    def test_explicit_transpose_preserves_small_terms(self):
+        self.run_code(IMPORTS + """
+let a = n.array([[1],[1],[1]])
+let typed = t.array([1,1,1], "float64", [3,1])
+let csr = sp.to_csr(sp.from_dense(a))
+let large = 9007199254740992.0
+for rhs in [[large,1,-large],[large,-large,1],[1,large,-large],[-large,1,large],[-large,large,1],[1,-large,large]]:
+    for op in [a,typed,csr]:
+        print(l.apply_transpose(op,n.array(rhs))[0] == 1)
+""", "nae\n" * 17 + "nae", stress=True)
+
     def test_inconsistent_least_squares_uses_normal_residual(self):
         self.run_code(IMPORTS + """
 let a = n.array([[1,0],[1,1],[1,2]])

@@ -85,7 +85,7 @@ Val solver_arnoldi(VM *v, Val input, Val seed, Val wanted, Val settings) {
     size_t work_bytes = work_elements * sizeof(double),
            limit = (work_elements + projected_elements) * sizeof(double);
     size_t projected_bytes = projected_elements * sizeof(double),
-           op_bytes = linop_workspace(v, object);
+           op_bytes = linop_workspace(v, object, false);
     size_t output_bytes = (2 * n + 3) * (size_t)wanted.i * sizeof(double);
     if (limit > opts.workspace_limit || op_bytes > opts.workspace_limit - limit)
         vmerror_kind(v, "memory_budget", "Arnoldi basis and projection exceed workspace_bytes");
@@ -99,7 +99,7 @@ Val solver_arnoldi(VM *v, Val input, Val seed, Val wanted, Val settings) {
     for (size_t i = 0; i < n; i++)
         basis[i] = (double)(basis[i] / norm);
     LinopContext context;
-    LinearOperator op = linop_open(v, object, &context);
+    LinearOperator op = linop_open(v, object, &context, false);
     bool breakdown = false;
     int steps = build_basis(op, basis, work, h, k, &breakdown), got = 0;
     if (!breakdown)

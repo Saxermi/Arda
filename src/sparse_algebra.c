@@ -13,22 +13,11 @@ static void csr_apply(const void *context, const double *x, size_t xs, double *y
     }
 }
 
-static void csr_apply_transpose(const void *context, const double *x, size_t xs, double *y,
-                                size_t ys) {
-    const Sparse *s = context;
-    for (size_t col = 0; col < s->cols; col++)
-        y[col * ys] = 0;
-    for (size_t row = 0; row < s->rows; row++)
-        for (size_t j = s->offset[row]; j < s->offset[row + 1]; j++)
-            y[s->col[j] * ys] += s->values[j] * x[row * xs];
-}
-
 LinearOperator sparse_operator(const Sparse *s) {
     return (LinearOperator){.rows = s->rows,
                             .cols = s->cols,
                             .context = s,
-                            .apply = csr_apply,
-                            .apply_transpose = csr_apply_transpose};
+                            .apply = csr_apply};
 }
 
 static void finite_elements(VM *v, Obj *o) {

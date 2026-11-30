@@ -193,7 +193,7 @@ Val solver_multigrid(VM *v, Val input, Val rhs, Val settings) {
     Obj *x = array_new(v, 1, (int)grid.count, 1);
     levels[0].solution = A(x).data;
     LinopContext context;
-    LinearOperator op = linop_open(v, input.o, &context);
+    LinearOperator op = linop_open(v, input.o, &context, false);
     SolverProblem p = {.vm = v,
                        .op = op,
                        .options = opts,

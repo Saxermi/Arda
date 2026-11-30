@@ -108,16 +108,32 @@ static void dense_apply(const void *context, const double *x, size_t xs, double 
     }
 }
 
+/* Neumaier accumulation preserves small terms across large cancellations,
+ * including on targets where long double has Float64 precision. */
+void linear_sum_add(LinearSum *state, long double x) {
+    long double total = state->sum + x;
+    state->correction += fabsl(state->sum) >= fabsl(x) ? (state->sum - total) + x
+                                                     : (x - total) + state->sum;
+    state->sum = total;
+}
+
 static void dense_apply_transpose(const void *context, const double *x, size_t xs, double *y,
                                   size_t ys) {
     const Obj *matrix = context;
     size_t rows = A(matrix).rows, cols = A(matrix).cols;
-    for (size_t j = 0; j < cols; j++)
-        y[j * ys] = 0;
-    for (size_t i = 0; i < rows; i++)
-        for (size_t j = 0; j < cols; j++)
-            y[j * ys] +=
-                A(matrix).data[i * A(matrix).stride[0] + j * A(matrix).stride[1]] * x[i * xs];
+    enum { TILE = 32 };
+    for (size_t first = 0; first < cols; first += TILE) {
+        LinearSum sums[TILE] = {{0}};
+        size_t width = cols - first < TILE ? cols - first : TILE;
+        for (size_t i = 0; i < rows; i++) {
+            size_t stride = A(matrix).stride[1];
+            const double *row = A(matrix).data + i * A(matrix).stride[0] + first * stride;
+            for (size_t j = 0; j < width; j++)
+                linear_sum_add(&sums[j], (long double)row[j * stride] * x[i * xs]);
+        }
+        for (size_t j = 0; j < width; j++)
+            y[(first + j) * ys] = (double)(sums[j].sum + sums[j].correction);
+    }
 }
 
 LinearOperator dense_operator(Obj *matrix) {

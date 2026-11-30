@@ -283,7 +283,7 @@ Val solver_verify(VM *v, int which, int argc, Val *args) {
         vmerror_kind(v, "shape", "invalid verification operator dimensions");
     bool complex = which == 1 && (isobj(args[1], O_COMPLEX) || isobj(args[2], O_MAP));
     size_t count = which == 0 ? 2 * m + n : which == 2 ? 2 * (m + n) : (complex ? 4 : 2) * n;
-    size_t bytes = count * sizeof(double), extra = 0, op_bytes = linop_workspace(v, object);
+    size_t bytes = count * sizeof(double), extra = 0, op_bytes = linop_workspace(v, object, which == 2);
     if (opts.condition) {
         bool diagonal = object->type == O_LINOP && object->as.linop.kind == LINOP_DIAGONAL;
         if (!diagonal && (object->type != O_ARRAY || m != n || n > 128))
@@ -300,7 +300,7 @@ Val solver_verify(VM *v, int which, int argc, Val *args) {
     Obj *buf = solver_workspace(v, bytes, op_bytes, extra, &opts);
     double *work = (double *)buf->as.buffer.data;
     LinopContext context;
-    LinearOperator op = linop_open(v, object, &context);
+    LinearOperator op = linop_open(v, object, &context, which == 2);
     Obj *out = newobj(v, O_MAP);
     long double residual;
     if (which == 0)

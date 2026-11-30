@@ -242,7 +242,13 @@ double linop_dense_at(const Obj *input, size_t i, size_t j) {
     return *(const double *)typed_element(t, at);
 }
 
-size_t linop_workspace(VM *v, Obj *input) {
+size_t linop_workspace(VM *v, Obj *input, bool adjoint) {
+    if (adjoint && input->type == O_SPARSE) {
+        size_t cols = input->as.sparse.cols;
+        if (cols > SIZE_MAX / sizeof(LinearSum))
+            vmerror_kind(v, "memory_budget", "transpose workspace is not addressable");
+        return cols * sizeof(LinearSum);
+    }
     if (input->type != O_LINOP)
         return 0;
     uint64_t scratch = 0;
@@ -259,31 +265,51 @@ size_t linop_workspace(VM *v, Obj *input) {
     return (size_t)scratch * sizeof(double);
 }
 
-static void typed_product(const void *context, const double *x, size_t xs, double *y, size_t ys,
-                          bool transpose) {
+static void typed_forward(const void *context, const double *x, size_t xs, double *y, size_t ys) {
     const TypedTensor *t = context;
-    int axis = transpose ? 1 : 0;
-    for (int i = 0; i < t->shape[axis]; i++) {
+    for (int i = 0; i < t->shape[0]; i++) {
         long double sum = 0;
-        ptrdiff_t base = (ptrdiff_t)t->offset + (ptrdiff_t)i * t->stride[axis];
-        for (int j = 0; j < t->shape[1 - axis]; j++) {
-            const double *at =
-                (const double *)typed_element(t, base + (ptrdiff_t)j * t->stride[1 - axis]);
+        ptrdiff_t base = (ptrdiff_t)t->offset + (ptrdiff_t)i * t->stride[0];
+        for (int j = 0; j < t->shape[1]; j++) {
+            const double *at = (const double *)typed_element(t, base + (ptrdiff_t)j * t->stride[1]);
             sum += (long double)*at * x[(size_t)j * xs];
         }
         y[(size_t)i * ys] = (double)sum;
     }
 }
 
-static void typed_forward(const void *context, const double *x, size_t xs, double *y, size_t ys) {
-    typed_product(context, x, xs, y, ys, false);
-}
-
 static void typed_adjoint(const void *context, const double *x, size_t xs, double *y, size_t ys) {
-    typed_product(context, x, xs, y, ys, true);
+    const TypedTensor *t = context;
+    for (int j = 0; j < t->shape[1]; j++) {
+        LinearSum sum = {0};
+        ptrdiff_t base = (ptrdiff_t)t->offset + (ptrdiff_t)j * t->stride[1];
+        for (int i = 0; i < t->shape[0]; i++) {
+            const double *at = (const double *)typed_element(t, base + (ptrdiff_t)i * t->stride[0]);
+            linear_sum_add(&sum, (long double)*at * x[(size_t)i * xs]);
+        }
+        y[(size_t)j * ys] = (double)(sum.sum + sum.correction);
+    }
 }
 
-LinearOperator linop_open(VM *v, Obj *input, LinopContext *ctx) {
+static void sparse_forward(const void *context, const double *x, size_t xs, double *y, size_t ys) {
+    const LinopContext *ctx = context;
+    LinearOperator op = sparse_operator(&ctx->csr->as.sparse);
+    op.apply(op.context, x, xs, y, ys);
+}
+
+static void sparse_adjoint(const void *context, const double *x, size_t xs, double *y, size_t ys) {
+    const LinopContext *ctx = context;
+    const Sparse *s = &ctx->csr->as.sparse;
+    LinearSum *sums = (LinearSum *)ctx->adjoint_buffer->as.buffer.data;
+    memset(sums, 0, s->cols * sizeof(*sums));
+    for (size_t i = 0; i < s->rows; i++)
+        for (size_t j = s->offset[i]; j < s->offset[i + 1]; j++)
+            linear_sum_add(&sums[s->col[j]], (long double)s->values[j] * x[i * xs]);
+    for (size_t j = 0; j < s->cols; j++)
+        y[j * ys] = (double)(sums[j].sum + sums[j].correction);
+}
+
+LinearOperator linop_open(VM *v, Obj *input, LinopContext *ctx, bool adjoint) {
     size_t rows, cols;
     linop_shape(v, input, &rows, &cols);
     *ctx = (LinopContext){.op = input};
@@ -306,7 +332,16 @@ LinearOperator linop_open(VM *v, Obj *input, LinopContext *ctx) {
         if (!input->as.sparse.csr)
             sparse_begin(v);
         ctx->csr = sparse_as_csr(v, input);
-        return sparse_operator(&ctx->csr->as.sparse);
+        if (!adjoint)
+            return sparse_operator(&ctx->csr->as.sparse);
+        size_t bytes = linop_workspace(v, input, true);
+        ctx->adjoint_buffer = buffer_new(v, bytes);
+        return (LinearOperator){.rows = rows,
+                                .cols = cols,
+                                .workspace_bytes = bytes,
+                                .context = ctx,
+                                .apply = sparse_forward,
+                                .apply_transpose = sparse_adjoint};
     }
     if (L(input).kind == LINOP_POISSON)
         return (LinearOperator){.rows = rows,
@@ -320,7 +355,7 @@ LinearOperator linop_open(VM *v, Obj *input, LinopContext *ctx) {
                                 .context = input,
                                 .apply = pde_operator_apply,
                                 .apply_transpose = pde_operator_apply};
-    size_t scratch = linop_workspace(v, input);
+    size_t scratch = linop_workspace(v, input, adjoint);
     if (scratch) {
         ctx->scratch_array = array_new(v, 1, (int)(scratch / sizeof(double)), 1);
         ctx->scratch = A(ctx->scratch_array).data;
@@ -336,6 +371,8 @@ LinearOperator linop_open(VM *v, Obj *input, LinopContext *ctx) {
 void linop_close(VM *v, LinopContext *ctx) {
     if (ctx->scratch_array)
         tensor_buffer_discard(v, A(ctx->scratch_array).buffer);
+    if (ctx->adjoint_buffer)
+        tensor_buffer_discard(v, ctx->adjoint_buffer);
     if (ctx->csr && ctx->csr != ctx->op) {
         sparse_drop_temporary(v, ctx->csr, (Obj *)ctx->op);
         sparse_finish(v);
@@ -380,7 +417,7 @@ Val linop_call(VM *v, int id, int argc, Val *args) {
         sparse_result_field(v, info, "cols", integer((int64_t)cols));
         sparse_result_field(v, info, "dtype", objval(string(v, "float64")));
         sparse_result_field(v, info, "workspace_bytes",
-                            integer((int64_t)linop_workspace(v, args[0].o)));
+                            integer((int64_t)linop_workspace(v, args[0].o, true)));
         sparse_result_field(v, info, "apply_transpose", boolean(1));
         size_t conversion = isobj(args[0], O_SPARSE) && !args[0].o->as.sparse.csr
                                 ? sparse_csr_estimate(v, &args[0].o->as.sparse)
@@ -405,7 +442,7 @@ Val linop_call(VM *v, int id, int argc, Val *args) {
         vmerror(v, "linear operator product shape mismatch");
     Obj *y = array_new(v, A(x).rank, (int)target, A(x).cols);
     LinopContext context;
-    LinearOperator applied = linop_open(v, args[0].o, &context);
+    LinearOperator applied = linop_open(v, args[0].o, &context, transposed);
     linop_apply_into(v, &applied, x, y, transposed);
     linop_close(v, &context);
     return objval(y);

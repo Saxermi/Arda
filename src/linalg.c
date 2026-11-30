@@ -867,7 +867,7 @@ static Val randomized_svd(VM *v, int argc, Val *a) {
     if (a[0].t != V_OBJ)
         vmerror(v, "expected a matrix or linear operator");
     LinopContext context;
-    LinearOperator op = linop_open(v, a[0].o, &context);
+    LinearOperator op = linop_open(v, a[0].o, &context, true);
     if (!op.rows || !op.cols || op.rows > ARDA_MAX_ELEMENTS || op.cols > ARDA_MAX_ELEMENTS)
         vmerror(v, "randomized SVD needs nonempty axes within the array limit");
     int m = (int)op.rows, n = (int)op.cols, limit = m < n ? m : n;

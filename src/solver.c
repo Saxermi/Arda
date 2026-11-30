@@ -301,7 +301,7 @@ static Val solve(VM *v, SolverMethod method, Val input, Val rhs, Val settings) {
     size_t pc_bytes = preconditioner_bytes(v, object, n, opts.preconditioner);
     if (pc_bytes > SIZE_MAX - base_work)
         vmerror_kind(v, "memory_budget", "solver workspace is not addressable");
-    size_t work_bytes = base_work + pc_bytes, op_bytes = linop_workspace(v, object);
+    size_t work_bytes = base_work + pc_bytes, op_bytes = linop_workspace(v, object, least);
     Obj *buffer = solver_workspace(v, work_bytes, op_bytes, n * sizeof(double), &opts);
     double *work = (double *)buffer->as.buffer.data;
     if (!b) {
@@ -312,7 +312,7 @@ static Val solve(VM *v, SolverMethod method, Val input, Val rhs, Val settings) {
     if (!isfinite(norm))
         vmerror_kind(v, "domain", "right-hand-side norm is not representable");
     LinopContext context;
-    LinearOperator op = linop_open(v, object, &context);
+    LinearOperator op = linop_open(v, object, &context, least);
     if (method == SOLVER_CG || method == SOLVER_MINRES || opts.preconditioner == PC_IC0)
         solver_check_symmetric(v, object, &context, &opts,
                                method == SOLVER_CG || opts.preconditioner == PC_IC0);
