@@ -10,7 +10,7 @@ Record the question, evidence, decision or recommendation, and when to revisit i
 - **Distributed verification.** Add optional PCG with a separately generated right-hand side and collect MPI topology, rank-level memory and residuals. This exercises the stated tolerance and preserves the lighter SpMV and checkpoint workflow. A gathered solution checked by a serial reference would be simpler to inspect and would need central memory that grows with the entire problem.
 - **Pilot qualification.** Keep repeatable local pilot runs and external participant observations as distinct evidence. Local runs establish fixture correctness. Independent pilot users bring realistic data and workflow constraints, and their results require access to those users and data.
 
-[Validation report](docs/MANDOS_VALIDATION.md) · [Acceptance preparation](docs/MANDOS_ACCEPTANCE.md)
+[Validation report](docs/MANDOS_VALIDATION.md) · [Cloud acceptance](docs/MANDOS_ACCEPTANCE.md)
 
 ## 2026-11-29 — Mandos validation input and output contracts
 

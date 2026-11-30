@@ -186,14 +186,58 @@ and 2,784 KiB peak RSS. The reduction verified sum `52,428,800`, with
 0.21 s on the eviction-requested pass and a 0.20 s warm median. These
 are cloud filesystem observations.
 
-RAPL was unavailable in this cloud run. Julia and PETSc comparisons
-are pending installations and matched workload runs. For Julia, reuse
-the Float64 binary inputs and match single-threaded GEMM with output
-allocation and verification. For PETSc, export the same stencil and RHS,
-match the preconditioner or label it separately, and calculate the
-relative residual with the same independent reference. SSD cold/warm
-measurements, long steady-state load, energy and thermal tests on
-physical laptops remain in the [pre-1.0 matrix](../ROADMAP.md#physische-laptop-tests-vor-10).
+### Julia and PETSc acceptance references
+
+Julia 1.10.10 with its bundled ILP64 OpenBLAS ran the same seeded
+512×512 binary fixture. With one pinned CPU and one BLAS thread it
+completed 218 products in 4.006 s. Its binary result matched NumPy
+byte for byte. PETSc 3.19.6 solved the manufactured 32³ Dirichlet
+system using single-rank Float64 CSR, CG, a zero initial guess and an
+unpreconditioned relative tolerance of `1e-8`. Each of three pinned
+runs took 106 iterations, with a solver-only median of 30.38 ms.
+The independent stencil verified relative residual `9.74485e-9`
+and relative solution error `6.15110e-10`. The optional references
+ran in an Ubuntu 24.04 container. Julia uses a separate BLAS build,
+and PETSc materializes CSR. The results establish numerical agreement
+on the matched inputs under those configurations.
+
+From an empty benchmark directory, use the repository fixture
+generators with the same seed and grid. The two helpers take an
+installed Julia or real binary64 petsc4py for their respective calls.
+
+```sh
+export PYTHONPATH="$repo/benchmarks" OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+python3 - <<'PYTHON'
+from pathlib import Path
+import numpy as np
+from cpu_baseline import save_tensor
+from poisson_aule import manufactured
+
+rng = np.random.default_rng(28102)
+a, b = (rng.integers(-16, 17, size=(512, 512)).astype(np.float64) / 16
+        for _ in range(2))
+for name, values in (("a", a), ("b", b), ("expected", a @ b)):
+    save_tensor(Path(name + ".atn"), values)
+_, rhs = manufactured(32, np)
+save_tensor(Path("rhs.atn"), rhs.ravel())
+PYTHON
+julia --startup-file=no --threads=1 "$repo/benchmarks/mandos_julia_gemm.jl" 512 4
+cmp expected.atn julia.atn
+python3 "$repo/benchmarks/mandos_petsc_poisson.py" 32 1e-8
+python3 - <<'PYTHON'
+import numpy as np
+from poisson_aule import manufactured, stencil
+
+u, b = (value.ravel() for value in manufactured(32, np))
+x = np.fromfile("petsc-solution.f64", dtype="<f8")
+assert np.linalg.norm(stencil(x, 32) - b) / np.linalg.norm(b) <= 1e-8
+assert np.linalg.norm(x - u) / np.linalg.norm(u) <= 1e-6
+PYTHON
+```
+
+RAPL was unavailable in the cloud run. SSD cold/warm measurements,
+long steady-state load, energy and thermal tests on physical laptops
+remain in the [pre-1.0 matrix](../ROADMAP.md#physische-laptop-tests-vor-10).
 
 ## 0.28.3 — Pilot projects
 
@@ -204,7 +248,7 @@ input data and observations.
 | Pilot | Reproduction and verification | Cloud outcome and trade-off |
 | --- | --- | --- |
 | Sparse FEM | Run `python3 benchmarks/ulmo_release.py --arda ./arda --scipy --runs 3`. Check identical mesh and boundary conditions plus pressure error and residual. | 4,096 nodes and 7,938 triangles, CG 93 iterations in both engines. Arda assembly 2.49 ms and solve 4.11 ms. SciPy assembly 5.35 ms and solve 4.23 ms. NumPy mesh generation took 0.31 ms compared with 12.51 ms in Arda. |
-| 3D Poisson | Run the `poisson_aule.py` comparison above. Verify against an independently assembled SciPy stencil and the manufactured solution. | 32³, CG relative solution error `6.15e-10` in both engines. Matrix-free Arda process peak RSS was 2,908 KiB versus 56,048 KiB for the SciPy CSR worker, including runtime costs. |
+| 3D Poisson | Run the `poisson_aule.py` comparison above. Verify against an independently implemented SciPy stencil and the manufactured solution. | 32³, CG relative solution error `6.15e-10` in both engines. Matrix-free Arda process peak RSS was 2,908 KiB versus 56,048 KiB for the matrix-free SciPy worker, including runtime costs. |
 | Large measurement files | Run `beyond_ram_release.py` with `--mib 20480` and an explicitly selected data volume. Verify file allocation and reduction against the known fixture or independent data summary. | The cloud run used the 160 MiB proxy above. The 20 GiB dataset and user-approved measurement data remain open. |
 | Tensor train | Run `arda --gc-stress examples/mandos_tensor_train.arda` with LAPACK enabled. Check the residual against the independent tail `1/sqrt(26)`. | Ranks `[1,2,2,1]`, relative error `0.1961161351`. The Float64 core payload is 768 bytes versus 13,824 bytes dense, excluding overhead. Materializing the reference and computing the SVD still need temporary memory. |
 | Differentiable simulation | Run `arda examples/ulmo_sensitivity.arda`. Check the 64² periodic mode gradient against its analytical value. | Strides 1 and 16 agreed with absolute error `2.26e-14`. Stride 16 kept 16 checkpoints in place of 256, with 240 replayed steps in this workload. |
