@@ -111,15 +111,22 @@ static Obj *fft(VM *v, Obj *a, int inv) {
         vmerror(v, "ifft expects Nx2 real/imag array");
     if (!inv && A(a).rank == 2 && A(a).cols != 2)
         vmerror(v, "fft expects vector or Nx2 real/imag array");
-    finite_array(v, a);
     bool wide = false;
     if (inv && n > 1) {
-        /* Complex butterflies can grow by N in magnitude. Leave room for
-         * both components and roundoff in the twiddle recurrence. */
+        /* Check range during the existing finite-input scan. Complex
+         * butterflies can grow by N, with headroom for both components. */
         double limit = DBL_MAX / (4.0 * n);
-        for (int i = 0; i < 2 * n && !wide; i++)
-            wide = fabs(A(a).data[i]) > limit;
-    }
+        for (size_t i = 0; i < A(a).n; i++) {
+            double magnitude = fabs(A(a).data[i]);
+            if (magnitude > limit) {
+                if (!isfinite(magnitude))
+                    vmerror(v, "expected finite array");
+                wide = true;
+            } else if (isnan(magnitude))
+                vmerror(v, "expected finite array");
+        }
+    } else
+        finite_array(v, a);
     if (wide && 2 * (size_t)n * (sizeof(double) + sizeof(FftPart)) > tensor_memory_available(v))
         vmerror_kind(v, "memory_budget",
                      "inverse FFT output and range workspace exceed the budget");
