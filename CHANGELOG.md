@@ -4,6 +4,9 @@ All notable changes to Arda are recorded here. Planned features are documented i
 
 ## Unreleased
 
+- Add Mandos performance comparisons, six local pilot rehearsals, independent AMDE checks and opt-in MPI PCG verification with per-rank profiles. [Acceptance preparation](docs/MANDOS_ACCEPTANCE.md)
+- Start the Mandos platform and numerical audit with local seeded input tests, threaded workloads and full-precision binary numerical references. [Mandos validation](docs/MANDOS_VALIDATION.md)
+
 - Run standalone sources directly in C and expose in-process static frontend services to the editor and notebook tools.
 - Reuse checked, content-addressed package snapshots with cache repair and explicit cleanup.
 - Track debug binding names and bytecode lifetimes while preserving stack slots for uncaptured locals. [Developer tools](docs/IMLADRIS_TOOLS.md)

@@ -1,0 +1,22 @@
+import compute as c
+import tensor as t
+
+let data = t.zeros([16387], "float64") + 1.0
+t.save("race-values.atn", data)
+let baseline = c.stream_stats("race-values.atn", 1024)
+for i in range(8):
+    let run = c.stream_stats("race-values.atn", 1024, {"prefetch": true})
+    if run["count"] != baseline["count"] or run["mean"] != baseline["mean"] or run["variance"] != baseline["variance"]:
+        raise {"code": "test", "message": "prefetched streaming disagrees with serial streaming"}
+if c.memory_stats()["workspace_reserved_bytes"] != 0:
+    raise {"code": "test", "message": "workspace reservation leaked"}
+
+if c.cpu()["native_threads_available"]:
+    c.threads(2)
+    let a = t.zeros([384, 384], "float64") + 1.0
+    let b = t.zeros([384, 384], "float64") + 2.0
+    let plan = c.plan("matmul", a, b)
+    for i in range(4):
+        let product = c.execute(plan, a, b)
+        if c.last_run()["threads"] != 2 or t.sum(product) != 113246208:
+            raise {"code": "test", "message": "two-thread matrix product disagrees with analytical sum"}

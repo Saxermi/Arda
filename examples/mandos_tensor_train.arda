@@ -1,0 +1,25 @@
+import lowrank as lr
+import numc as n
+
+# Three orthogonal components of equal support with squared norms in ratio 16:9:1.
+let width = 12
+let values = []
+for i in range(width):
+    for j in range(width):
+        for k in range(width):
+            let component = i%3
+            let value = 0.0
+            if j%3 == component and k%3 == component:
+                value = [4.0,3.0,1.0][component]
+            push(values,value)
+let data = n.reshape(n.array(values),[width,width,width])
+let start = monotonic()
+let cut = lr.tt_svd(data,0.25,2)
+let seconds = monotonic()-start
+let compressed = cut[0]
+let residual = n.reshape(lr.materialize(compressed)-data,[width*width*width])
+let relative = n.norm(residual) / n.norm(n.reshape(data,[width*width*width]))
+let expected = 1/sqrt(26.0)
+if abs(relative-expected) > 1e-12 or abs(relative-cut[1]) > 1e-12:
+    raise {"code":"verification","message":"tensor-train residual disagrees with the orthogonal component tail"}
+print(lr.ranks(compressed),relative,seconds)
