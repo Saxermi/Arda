@@ -12,11 +12,12 @@ from arda_front_tools import format_source, front
 from arda_project import Project, ProjectError, atomically, bundle, discover, read
 
 
-def runtime(binary, source, project, flags):
+def runtime(binary, source, project, flags, workdir=None):
     snapshot = project.snapshot() if project else nullcontext(None)
     with snapshot as packages:
         options = [f"--package-root={packages}"] if packages else []
-        return subprocess.run([binary, *flags, *options, "--", str(source)], check=False).returncode
+        return subprocess.run([binary, *flags, *options, "--", str(source)],
+                              cwd=workdir, check=False).returncode
 
 
 def choose(path):
@@ -112,6 +113,7 @@ def command(binary, verb, arguments):
         return inspect(binary, verb, parser, arguments)
     if verb in {"run", "debug"}:
         parser.add_argument("source", nargs="?", default=".")
+        parser.add_argument("--workdir", type=Path, help="base directory for runtime file paths")
         if verb == "debug":
             parser.add_argument("--break", dest="breakpoints", action="append", type=int, default=[])
         args, flags = parser.parse_known_args(arguments)
@@ -120,9 +122,12 @@ def command(binary, verb, arguments):
         if any(flag.startswith("--package-root=") for flag in flags):
             parser.error("package roots are supplied by the project resolver")
         source, project = choose(args.source)
+        workdir = args.workdir.resolve() if args.workdir is not None else None
+        if workdir is not None and not workdir.is_dir():
+            parser.error("working directory must be an existing directory")
         if verb == "debug":
             flags += ["--debug", *(f"--break={point}" for point in args.breakpoints)]
-        return runtime(binary, source, project, flags)
+        return runtime(binary, source, project, flags, workdir)
 
     if verb == "fmt":
         parser.add_argument("files", nargs="+")

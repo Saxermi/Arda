@@ -73,6 +73,17 @@ import "pkg:temperature" as temperature
 print(temperature.celsius(283.15))
 ```
 
+Relative scientific inputs and outputs use the caller's working directory.
+To choose a reproducible directory explicitly, run
+`arda run --workdir /path/to/restored-project /path/to/restored-project`.
+An explicit source filename is resolved from the caller before execution.
+Quoted module imports continue to resolve from their importing source and
+`pkg:` imports use the verified project snapshot. Project source bundles
+contain Arda sources, manifests and the lock when present. Stage scientific
+data alongside the sources or supply it at a separately chosen working
+directory. The legacy `arda FILE` invocation uses the caller's working
+directory.
+
 `arda lock` records sorted relative paths, exact versions and SHA-256
 digests of the named source bytes in `arda.lock`. Review and version this
 file with the manifests. A locked run verifies the dependency graph and

@@ -280,6 +280,30 @@ catch problem:
         self.arda("lock")
         self.assertEqual(self.arda("run").stdout, b"unverified source ran\n10\n")
 
+    def test_explicit_project_workdir_with_a_relocated_bundle(self):
+        self.file("project/arda.toml", '[project]\nentry="main.arda"\n')
+        self.file("project/main.arda", 'import "helper.arda" as h\n'
+                  'import sparse as sp\nprint(h.offset + sp.get(sp.read_mm("input.mtx"),0,0))\n')
+        self.file("project/helper.arda", "let offset=2\n")
+        fixture = self.file("project/input.mtx",
+                            "%%MatrixMarket matrix coordinate real general\n1 1 1\n1 1 1.5\n")
+        project = self.root / "project"
+        expected = self.arda("run", cwd=project).stdout
+        self.assertEqual(expected, b"3.5\n")
+        self.arda("build", str(project), "--output", "bundle.tar")
+        relocated = self.root / "relocated"
+        with tarfile.open(self.root / "bundle.tar") as archive:
+            archive.extractall(relocated, filter="data")
+        self.assertFalse((relocated / "input.mtx").exists())
+        (relocated / "input.mtx").write_bytes(fixture.read_bytes())
+        self.assertEqual(self.arda(str(relocated / "main.arda"), status=1).stdout, b"")
+        self.assertEqual(self.arda("run", str(relocated), "--workdir", str(relocated)).stdout,
+                         expected)
+        self.assertEqual(self.arda("run", str(relocated / "main.arda"),
+                                   f"--workdir={relocated}").stdout, expected)
+        self.assertIn(b"working directory must be an existing directory",
+                      self.arda("run", str(relocated), "--workdir", "absent", status=2).stderr)
+
     def test_package_cache_reuses_repairs_and_cleans(self):
         self.project()
         self.arda("lock")

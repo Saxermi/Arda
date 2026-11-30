@@ -187,7 +187,8 @@ static bool standalone_run(int argc, char **argv) {
             continue;
         }
         if (!literal && arg[0] == '-') {
-            if (arg[1] != '-' || !strncmp(arg, "--package-root=", 15))
+            if (arg[1] != '-' || !strncmp(arg, "--package-root=", 15) ||
+                !strcmp(arg, "--workdir") || !strncmp(arg, "--workdir=", 10))
                 return false;
             continue;
         }

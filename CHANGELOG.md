@@ -4,6 +4,8 @@ All notable changes to Arda are recorded here. Planned features are documented i
 
 ## Unreleased
 
+- Add an explicit working directory for project runs and debugging.
+
 - Give word `not` Boolean precedence, retain tight `!` and diagnose unparenthesized comparison chains.
 
 - Release unpublished LU and direct linear algebra buffers immediately on failure.
