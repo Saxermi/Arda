@@ -385,6 +385,7 @@ let x = n.array([3])
 let b = n.array([6])
 let receipt = s.verify(a,b,x)["verification"]
 m.export(problem,"verified.json","json",{"verification":receipt,"require_verified":true})
+m.export(problem,"verified.html","html",{"verification":receipt,"require_verified":true})
 try:
     receipt["tolerance"] = 123
 catch e:
@@ -407,6 +408,8 @@ for r in [failed,{"kind":"arda.verification","residual":0,"tolerance":1,"verifie
                 "readonly", "mun", "absolute_l2 rhs nae", "verification", "verification",
             ])
             observed = json.loads((root / "verified.json").read_bytes())["observed"]
+            self.assertIn("<h2>Verification provenance</h2>\n<pre>native_receipt</pre>",
+                          (root / "verified.html").read_text())
             self.assertEqual(observed["verification_source"], "native_receipt")
             self.assertEqual(observed["verification"], {
                 "kind": "arda.verification", "schema": 1, "criterion": "relative_l2",

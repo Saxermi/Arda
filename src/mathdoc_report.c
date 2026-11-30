@@ -148,6 +148,7 @@ static bool render(RecordOutput *out, const Report *report) {
             return false;
     }
     Val description = get(record, "static"), observed = get(record, "observed");
+    Val verification_source = get(observed, "verification_source");
     if (!(section(out, format, "Formula (static)", get(description, "formula_tex"), true) &&
           section(out, format, "Algorithm (static)", get(description, "algorithm"), false) &&
           section(out, format, "Assumptions (static)", get(description, "assumptions"), false) &&
@@ -156,6 +157,8 @@ static bool render(RecordOutput *out, const Report *report) {
           section(out, format, "Cost (estimate)", get(record, "cost_estimate"), false) &&
           section(out, format, "Execution plan", get(record, "execution_plan"), false) &&
           section(out, format, "Verification (observed)", get(observed, "verification"), false) &&
+          (verification_source.t == V_NIL ||
+           section(out, format, "Verification provenance", verification_source, false)) &&
           section(out, format, "Reproduction manifest", get(record, "reproduction"), false) &&
           section(out, format, "Trace (observed)", get(observed, "trace"), false)))
         return false;
