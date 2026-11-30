@@ -15,7 +15,8 @@ enum {
 };
 
 /* Callers supply disjoint vectors of the specified logical sizes. */
-typedef void (*LinearApply)(const void *context, const double *x, size_t xs, double *y, size_t ys);
+typedef void (*LinearApply)(const void *context, const double *x, ptrdiff_t xs, double *y,
+                            size_t ys);
 
 typedef struct {
     size_t rows, cols, workspace_bytes;

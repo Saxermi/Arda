@@ -74,6 +74,60 @@ class AncalagonMPITests(unittest.TestCase):
             *[f"tensor {rank} [3, 2, 2] 12" for rank in range(4)],
         ]))
 
+    def test_packed_csr_ingress_copies_and_validates_collectively(self):
+        actual = self.run_world("""
+        import mpi as m
+        import dist as d
+        import tensor as t
+        let comm = m.init()
+        let rank = m.rank(comm)
+        let p = d.partition(comm,3)
+        let x = d.vector(comm,3,t.zeros([p["local_rows"]],"float64") + rank + 1)
+        let ptr = [0,1]
+        let column = [(rank+1)%3]
+        let values = [rank+2]
+        if rank == 3:
+            ptr = [0]
+            column = []
+            values = []
+        let list_matrix = d.csr(comm,3,3,ptr,column,values)
+        let offsets = t.array(ptr,"int64")
+        let indices = t.array(column,"int64")
+        let coefficients = t.array(values,"float64")
+        let a = d.csr(comm,3,3,offsets,indices,coefficients)
+        if rank < 3:
+            t.put(coefficients,[0],99)
+        let mixed_offsets = offsets
+        let mixed_indices = indices
+        let mixed_values = t.array(values,"float64")
+        if rank == 0:
+            mixed_offsets = ptr
+            mixed_indices = column
+            mixed_values = values
+        let mixed = d.csr(comm,3,3,mixed_offsets,mixed_indices,mixed_values)
+        print(rank,t.tolist(d.local(d.spmv(comm,a,x))),
+              t.tolist(d.local(d.spmv(comm,list_matrix,x))),
+              t.tolist(d.local(d.spmv(comm,mixed,x))))
+        if rank == 1:
+            indices = t.array([3],"int64")
+        try:
+            d.csr(comm,3,3,offsets,indices,coefficients)
+        catch e:
+            print(rank,e["code"])
+        let bad = t.array(column,"int64")
+        if rank == 1:
+            bad = t.array(column,"int32")
+        try:
+            d.csr(comm,3,3,offsets,bad,coefficients)
+        catch e:
+            print(rank,e["code"])
+        """)
+        self.assertEqual(actual, sorted(
+            [f"{rank} {value} {value} {value}" for rank, value in enumerate(
+                ("[4]", "[9]", "[4]", "[]"))] +
+            [f"{rank} mpi_argument" for rank in range(4) for _ in range(2)]
+        ))
+
     def test_collective_verification_recomputes_and_exports_its_criterion(self):
         actual = self.run_world("""
         import mpi as m

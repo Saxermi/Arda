@@ -786,13 +786,10 @@ static Val sparse_dispatch(VM *v, int id, int argc, Val *a) {
     case SP_COMPONENTS:
         return components(v, o);
     case SP_MATVEC:
-        if (isobj(a[1], O_AD) || isobj(a[1], O_TYPED_TENSOR)) {
-            Obj *csr = sparse_as_csr(v, o);
-            Val out = ad_sparse_matvec(v, csr, nil(), a[1]);
-            if (!isobj(out, O_AD))
-                sparse_drop_temporary(v, csr, o);
-            return out;
-        }
+        if (isobj(a[1], O_AD))
+            return ad_sparse_matvec(v, sparse_as_csr(v, o), nil(), a[1]);
+        if (isobj(a[1], O_TYPED_TENSOR))
+            return objval(sparse_typed_product(v, o, &a[1].o->as.tensor));
         return objval(sparse_product(v, o, a[1], 1));
     case SP_SPMM:
         return objval(sparse_product(v, o, a[1], 2));

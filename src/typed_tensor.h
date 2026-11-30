@@ -33,6 +33,7 @@ int typed_dimensions(VM *v, Val value, int *shape);
 Obj *typed_new(VM *v, DType dtype, int rank, const int *shape);
 Obj *typed_wrap(VM *v, TypedTensor layout);
 bool typed_contiguous(const TypedTensor *t);
+bool typed_f64_all_finite(const TypedTensor *t);
 ptrdiff_t typed_offset(const TypedTensor *t, size_t i);
 unsigned char *typed_element(const TypedTensor *t, ptrdiff_t pos);
 Val typed_sum_axis(VM *v, const TypedTensor *t, int axis, bool legacy_float64);

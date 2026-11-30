@@ -125,7 +125,14 @@ subgroup operations are explicit. [MPI 4.1 collective ordering](https://www.mpi-
 - `dist.csr(comm,rows,cols,row_offsets,global_columns,values)` builds a
   matrix from each rank's own rows. Row offsets are local and each row has
   strictly increasing global column indices. This includes rectangular
-  matrices. `dist.info` reports the ownership range and the matrix's local
+  matrices. Each rank supplies either three lists or three packed,
+  rank-one host tensors. The typed forms are Int64 for offsets and columns
+  and Float64 for values. Ranks may choose their representation independently.
+  Construction validates offsets, index order and range, and finite values
+  collectively. It copies into owned native CSR and halo storage and keeps
+  no references to its caller's input arrays. Packed ingress avoids the
+  boxed lists. It uses the same native bytes and collective preflight as
+  list ingress. `dist.info` reports the ownership range and the matrix's local
   NNZ, unique ghost values and values sent per exchange.
 
 Matrix creation sorts and deduplicates requested remote columns.

@@ -325,26 +325,70 @@ static int poisson_row(int64_t global, int64_t nx, int64_t ny, int64_t *index, d
     return n;
 }
 
-static bool csr_input(Partition rows, int64_t columns, const Val *a, int *count) {
-    if (!isobj(a[3], O_LIST) || !isobj(a[4], O_LIST) || !isobj(a[5], O_LIST))
+typedef struct {
+    const Obj *offsets, *indices, *values;
+    const int64_t *packed_offsets, *packed_indices;
+    const double *packed_values;
+} CsrInput;
+
+static bool packed_csr_array(Val input, DType dtype) {
+    if (!isobj(input, O_TYPED_TENSOR))
         return false;
-    const Obj *offsets = a[3].o, *indices = a[4].o, *values = a[5].o;
-    int nnz = indices->as.list.n;
-    if (values->as.list.n != nnz || offsets->as.list.n != rows.length + 1 ||
-        (unsigned)nnz > ARDA_MAX_ELEMENTS)
+    const TypedTensor *t = &input.o->as.tensor;
+    return t->rank == 1 && t->dtype == dtype && typed_contiguous(t) && !t->buffer->as.buffer.mapped;
+}
+
+static int64_t csr_offset(const CsrInput *input, int row) {
+    return input->packed_offsets ? input->packed_offsets[row]
+                                 : dimension(input->offsets->as.list.a[row]);
+}
+
+static int64_t csr_index(const CsrInput *input, int pos) {
+    return input->packed_indices ? input->packed_indices[pos]
+                                 : dimension(input->indices->as.list.a[pos]);
+}
+
+static double csr_value(const CsrInput *input, int pos) {
+    if (input->packed_values)
+        return input->packed_values[pos];
+    Val entry = input->values->as.list.a[pos];
+    return entry.t == V_INT ? (double)entry.i : entry.t == V_NUM ? entry.n : NAN;
+}
+
+static bool csr_input(Partition rows, int64_t columns, const Val *a, CsrInput *input, int *count) {
+    size_t offsets, indices, values;
+    if (isobj(a[3], O_LIST) && isobj(a[4], O_LIST) && isobj(a[5], O_LIST)) {
+        *input = (CsrInput){.offsets = a[3].o, .indices = a[4].o, .values = a[5].o};
+        offsets = (size_t)input->offsets->as.list.n;
+        indices = (size_t)input->indices->as.list.n;
+        values = (size_t)input->values->as.list.n;
+    } else if (packed_csr_array(a[3], DT_I64) && packed_csr_array(a[4], DT_I64) &&
+               packed_csr_array(a[5], DT_F64)) {
+        const TypedTensor *ptr = &a[3].o->as.tensor, *col = &a[4].o->as.tensor;
+        const TypedTensor *val = &a[5].o->as.tensor;
+        *input = (CsrInput){
+            .packed_offsets = (const int64_t *)typed_element(ptr, (ptrdiff_t)ptr->offset),
+            .packed_indices = (const int64_t *)typed_element(col, (ptrdiff_t)col->offset),
+            .packed_values = (const double *)typed_element(val, (ptrdiff_t)val->offset)};
+        offsets = ptr->n;
+        indices = col->n;
+        values = val->n;
+    } else {
         return false;
-    int64_t start = dimension(offsets->as.list.a[0]);
+    }
+    if (offsets != (size_t)rows.length + 1 || indices != values || indices > ARDA_MAX_ELEMENTS)
+        return false;
+    int nnz = (int)indices;
+    int64_t start = csr_offset(input, 0);
     if (start != 0)
         return false;
     for (int row = 0; row < rows.length; row++) {
-        int64_t end = dimension(offsets->as.list.a[row + 1]), previous = -1;
+        int64_t end = csr_offset(input, row + 1), previous = -1;
         if (end < start || end > nnz)
             return false;
-        for (int64_t i = start; i < end; i++) {
-            int64_t column = dimension(indices->as.list.a[i]);
-            Val value = values->as.list.a[i];
-            if (column <= previous || column >= columns ||
-                (value.t != V_INT && (value.t != V_NUM || !isfinite(value.n))))
+        for (int i = (int)start; i < end; i++) {
+            int64_t column = csr_index(input, i);
+            if (column <= previous || column >= columns || !isfinite(csr_value(input, i)))
                 return false;
             previous = column;
         }
@@ -363,6 +407,7 @@ static Val make_matrix(VM *v, MpiView comm, int method, Val *a) {
     Matrix matrix = {.comm = comm.object,
                      .rows = dist_partition(rows, comm.rank, comm.size),
                      .domain = dist_partition(columns, comm.rank, comm.size)};
+    CsrInput input = {0};
     int error = MPI_ARDA_ARGUMENT;
     if (local_size(matrix.rows) && local_size(matrix.domain)) {
         if (poisson) {
@@ -376,7 +421,7 @@ static Val make_matrix(VM *v, MpiView comm, int method, Val *a) {
                 matrix.nnz = (int)count;
                 error = MPI_ARDA_VALID;
             }
-        } else if (csr_input(matrix.rows, columns, a, &matrix.nnz))
+        } else if (csr_input(matrix.rows, columns, a, &input, &matrix.nnz))
             error = MPI_ARDA_VALID;
     }
     agree(v, comm, method, first, second, 0, 0, error);
@@ -405,10 +450,10 @@ static Val make_matrix(VM *v, MpiView comm, int method, Val *a) {
         matrix.offsets[matrix.rows.length] = cursor;
     } else {
         for (int i = 0; i <= matrix.rows.length; i++)
-            matrix.offsets[i] = (int)a[3].o->as.list.a[i].i;
+            matrix.offsets[i] = (int)csr_offset(&input, i);
         for (int i = 0; i < matrix.nnz; i++) {
-            indices[i] = a[4].o->as.list.a[i].i;
-            matrix.values[i] = asnum(v, a[5].o->as.list.a[i]);
+            indices[i] = csr_index(&input, i);
+            matrix.values[i] = csr_value(&input, i);
         }
     }
     halo_plan(v, comm, &matrix, scratch);

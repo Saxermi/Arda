@@ -116,6 +116,18 @@ bool typed_contiguous(const TypedTensor *t) {
     return 1;
 }
 
+bool typed_f64_all_finite(const TypedTensor *t) {
+    bool packed = typed_contiguous(t);
+    for (size_t i = 0; i < t->n; i++) {
+        ptrdiff_t index = packed ? (ptrdiff_t)(t->offset + i) : typed_offset(t, i);
+        double entry;
+        memcpy(&entry, typed_element(t, index), sizeof entry);
+        if (!isfinite(entry))
+            return false;
+    }
+    return true;
+}
+
 static const Obj *list_input(VM *v, Val x) {
     if (!isobj(x, O_LIST))
         vmerror(v, "expected a list");

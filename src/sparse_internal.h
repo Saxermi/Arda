@@ -32,6 +32,7 @@ Obj *sparse_builder_finish(VM *v, Obj *o);
 
 LinearOperator sparse_operator(const Sparse *matrix);
 Obj *sparse_product(VM *v, Obj *matrix, Val input, int rank);
+Obj *sparse_typed_product(VM *v, Obj *matrix, const TypedTensor *input);
 Obj *sparse_transpose(VM *v, Obj *matrix);
 Obj *sparse_add(VM *v, Obj *left, Obj *right);
 Obj *sparse_scale(VM *v, Obj *matrix, double factor);

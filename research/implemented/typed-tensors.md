@@ -22,6 +22,13 @@ Elementwise `+ - * /` broadcast over trailing axes. Arithmetic promotes half for
 
 `tensor.mmap(path)` maps a regular file read-only. Existing mappings keep their original inode when `save` replaces the path. Use only stable inodes with `mmap`. An external in-place truncate can raise SIGBUS. `tensor.read_block(path,start,count)` returns a writable one-dimensional tensor using `pread`. It validates the header, reads only the requested flat element range, and errors on short or interrupted reads. This is the bounded API for files that can be truncated externally. File mapping size is separate from resident memory and the VM heap counter. [POSIX mapping semantics](https://pubs.opengroup.org/onlinepubs/9799919799/functions/mmap.html) · [Implementation](../../src/tensor_storage.c)
 
+Sparse `matvec` reads an untracked rank-one Float64 tensor directly, including
+signed or zero strides and stable read-only mappings. It returns a new packed
+Float64 tensor. A legacy NumC vector still produces a NumC vector. Tracked
+sparse matvec retains its existing VJP contract and AD layout restrictions.
+Both untracked paths use the CSR row kernel and may canonicalize COO storage
+under the sparse budget.
+
 The `ARDATEN1` header is 128 bytes. Byte offsets 8–10 store the dtype code, rank and little-endian marker (1). Dtype codes 1–10 follow the registry order listed above. Unsigned 64-bit fields at offsets 16, 24, and 32 store the payload offset (128), payload byte count, and the first of eight shape dimensions. Unused dimensions and reserved bytes are zero. Payload length must match both the checked shape product and the regular file's remaining size. Complex values store adjacent real and imaginary components. File APIs currently run on little-endian hosts.
 
 ```arda

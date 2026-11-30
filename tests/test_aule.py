@@ -52,6 +52,74 @@ catch err:
     print(err["code"])
 """, "nae nae\nnae 32\nnae nae\ndomain", stress=True)
 
+    def test_operator_and_sparse_products_read_float64_views_without_packing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            script = root / "typed-products.arda"
+            script.write_text(IMPORTS + """
+import ad
+import pde
+let a = n.array([[2,3],[5,7]])
+let csr = sp.to_csr(sp.from_dense(a))
+let typed = t.array([2,3,5,7],"float64",[2,2])
+let src = t.array([2,22,1,11],"float64",[2,2])
+t.save("rhs.atn",src)
+let mapped = t.mmap("rhs.atn")
+let rhs = t.view(mapped,[2,2],[-2,-1],3)
+let x = t.view(mapped,[2],[-2],2)
+let positive = t.view(src,[2],[2],0)
+let broadcast = t.view(src,[2],[0],2)
+for op in [a,typed,csr]:
+    print(n.tolist(l.apply(op,rhs)),n.tolist(l.apply_transpose(op,rhs)))
+print(t.tolist(sp.matvec(csr,x)),n.tolist(l.apply(csr,positive)),n.tolist(l.apply(csr,broadcast)))
+let eye = n.array([[1,0],[0,1]])
+let diag = n.array([2,3])
+for op in [l.diagonal(diag),l.banded(0,0,n.array([[2,7]])),l.toeplitz(diag,diag),l.lowrank(a,eye),l.kron(n.array([[1]]),a),l.poisson([2]),pde.grid([2],1)]:
+    let legacy = n.array([1,2])
+    let a = l.apply(op,x)
+    let b = l.apply(op,legacy)
+    let u = l.apply_transpose(op,x)
+    let v = l.apply_transpose(op,legacy)
+    print(n.at(a,[0])==n.at(b,[0]) and n.at(a,[1])==n.at(b,[1]),
+          n.at(u,[0])==n.at(v,[0]) and n.at(u,[1])==n.at(v,[1]))
+print(n.tolist(l.apply(t.zeros([2,0],"float64"),t.zeros([0],"float64"))))
+print(n.shape(l.apply(a,t.zeros([2,0],"float64"))))
+for f in [l.apply,sp.matvec]:
+    try:
+        f(csr,t.array([1,2],"int64"))
+    catch e:
+        print(e["code"])
+let active = ad.variable(t.array([1,2],"float64"))
+let y = sp.matvec(csr,active)
+try:
+    l.apply(csr,active)
+catch e:
+    print(e["code"],t.tolist(ad.vjp(y,active,t.array([1,1],"float64"))))
+collect()
+let live = c.memory_stats()["tensor_heap_bytes"]
+c.memory_budget(live+16)
+let direct = l.apply(csr,x)
+print(n.tolist(direct))
+let retained = c.memory_stats()["tensor_heap_bytes"]
+c.memory_budget(retained+16)
+let sparse_result = sp.matvec(csr,x)
+print(t.tolist(sparse_result))
+let retained = c.memory_stats()["tensor_heap_bytes"]
+try:
+    l.apply_transpose(csr,x)
+catch e:
+    print(e["code"],c.memory_stats()["tensor_heap_bytes"]==retained)
+""", encoding="utf-8")
+            result = subprocess.run([test_arda.BIN, "--gc-stress", script], cwd=root,
+                                    capture_output=True, text=True, timeout=10)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.splitlines(), [
+                *["[[88, 8], [209, 19]] [[132, 12], [187, 17]]"] * 3,
+                "[8, 19] [7, 17] [5, 12]", *["nae nae"] * 7, "[0, 0]", "[2, 0]",
+                "dtype", "dtype", "ad_capability [7, 10]", "[8, 19]", "[8, 19]",
+                "memory_budget nae",
+            ])
+
     def test_tolerance_failure_and_trace_limits(self):
         self.run_code(IMPORTS + """
 let indefinite = n.array([[1,2],[2,1]])

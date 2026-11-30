@@ -56,20 +56,20 @@ Val poisson_new(VM *v, Val shape, Val weights) {
     return objval(op);
 }
 
-void poisson_stencil(const PoissonGrid *g, const double *x, size_t xs, double *y, size_t ys) {
+void poisson_stencil(const PoissonGrid *g, const double *x, ptrdiff_t xs, double *y, size_t ys) {
     int layers = g->extent[0], rows = g->extent[1], cols = g->extent[2];
     size_t plane = (size_t)rows * cols;
     double wz = g->weights[0], wy = g->weights[1], wx = g->weights[2];
     for (int z = 0; z < layers; z++) {
         for (int i = 0; i < rows; i++) {
             size_t p = (size_t)z * plane + (size_t)i * cols;
-            const double *up = z ? x + (p - plane) * xs : NULL;
-            const double *down = z + 1 < layers ? x + (p + plane) * xs : NULL;
-            const double *prev = i ? x + (p - cols) * xs : NULL;
-            const double *next = i + 1 < rows ? x + (p + cols) * xs : NULL;
-            const double *row = x + p * xs;
+            const double *up = z ? x + (ptrdiff_t)(p - plane) * xs : NULL;
+            const double *down = z + 1 < layers ? x + (ptrdiff_t)(p + plane) * xs : NULL;
+            const double *prev = i ? x + (ptrdiff_t)(p - cols) * xs : NULL;
+            const double *next = i + 1 < rows ? x + (ptrdiff_t)(p + cols) * xs : NULL;
+            const double *row = x + (ptrdiff_t)p * xs;
             for (int j = 0; j < cols; j++) {
-                size_t k = (size_t)j * xs;
+                ptrdiff_t k = (ptrdiff_t)j * xs;
                 double value = g->diagonal * row[k];
                 if (up)
                     value -= wz * up[k];
@@ -89,11 +89,11 @@ void poisson_stencil(const PoissonGrid *g, const double *x, size_t xs, double *y
     }
 }
 
-static void poisson_stencil_nd(const Obj *op, const double *x, size_t xs, double *y, size_t ys) {
+static void poisson_stencil_nd(const Obj *op, const double *x, ptrdiff_t xs, double *y, size_t ys) {
     size_t count = (size_t)op->as.linop.rows;
     double diagonal = poisson_diagonal(op);
     for (size_t i = 0; i < count; i++)
-        y[i * ys] = diagonal * x[i * xs];
+        y[i * ys] = diagonal * x[(ptrdiff_t)i * xs];
 
     // Traverse contiguous spans per axis, skipping missing Dirichlet neighbors.
     size_t stride = count;
@@ -105,14 +105,15 @@ static void poisson_stencil_nd(const Obj *op, const double *x, size_t xs, double
         double weight = op->as.linop.weights[axis];
         for (size_t base = 0; base < count; base += span) {
             for (size_t i = base; i < base + span - stride; i++)
-                y[i * ys] -= weight * x[(i + stride) * xs];
+                y[i * ys] -= weight * x[(ptrdiff_t)(i + stride) * xs];
             for (size_t i = base + stride; i < base + span; i++)
-                y[i * ys] -= weight * x[(i - stride) * xs];
+                y[i * ys] -= weight * x[(ptrdiff_t)(i - stride) * xs];
         }
     }
 }
 
-void poisson_operator_apply(const void *context, const double *x, size_t xs, double *y, size_t ys) {
+void poisson_operator_apply(const void *context, const double *x, ptrdiff_t xs, double *y,
+                            size_t ys) {
     const Obj *op = context;
     if (op->as.linop.grid_rank <= 3) {
         PoissonGrid grid = poisson_grid(op);

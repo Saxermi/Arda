@@ -6,10 +6,17 @@
 transpose availability. `linop.apply(A,x)` and `linop.apply_transpose(A,x)` use the same
 operator abstraction as the solvers. Supported representations are rank-two Float64
 `numc` and typed tensors, COO/CSR, and the native structured and Poisson operators.
-The operator may read a signed-stride Float64 view directly. Solvers accept one Float64
-vector as the right-hand side and return a `numc` vector. COO is canonicalized to CSR within
-the existing sparse allocation budget. Structured operands and matrix-free stencils are
-applied directly. [Operator source](../../src/linop.c) · [Structured kernels](structured-computing.md#portable-matrix-operators)
+The operator may read a signed-stride Float64 view directly. Public apply and transpose
+accept a rank-one vector or rank-two matrix of RHS columns, including eligible NumC
+and typed Float64 views backed by the heap or by a stable read-only tensor file.
+Positive, negative and zero strides are read directly without input packing. Output
+is new NumC storage. CSR transpose uses one compensated accumulator per output
+row, shared across RHS columns. Structured operators retain the workspace reported
+by `linop.info`. The call preflights both output and workspace against the tensor
+budget. COO is canonicalized to CSR within the separate sparse budget.
+Tracked AD operands to public apply or transpose raise `ad_capability`.
+Solvers accept one Float64 vector as the right-hand side and return a `numc` vector.
+[Operator source](../../src/linop.c) · [Structured kernels](structured-computing.md#portable-matrix-operators)
 
 ```arda
 tol solver as s

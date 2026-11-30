@@ -132,7 +132,7 @@ static Grid grid_layout(const Obj *op) {
 
 /* Evaluate one axis contribution using zero Dirichlet ghosts, reflected face
  * values for zero Neumann diffusion, or periodic wrapping. */
-static void stencil(const Grid *g, const double *x, size_t xs, double *y, size_t ys,
+static void stencil(const Grid *g, const double *x, ptrdiff_t xs, double *y, size_t ys,
                     double diffusion, const double *courant, const GhostFaces *ghosts) {
     for (size_t start = 0; start < g->n; start += TILE) {
         size_t end = g->n - start < TILE ? g->n : start + TILE;
@@ -154,13 +154,13 @@ static void stencil(const Grid *g, const double *x, size_t xs, double *y, size_t
                 size_t count = bound - position;
                 if (count > end - begin)
                     count = end - begin;
-                const double *u = x + begin * xs;
-                const double *left = !first           ? u - stride * xs
-                                     : bc == PERIODIC ? u + wrap * xs
+                const double *u = x + (ptrdiff_t)begin * xs;
+                const double *left = !first           ? u - (ptrdiff_t)stride * xs
+                                     : bc == PERIODIC ? u + (ptrdiff_t)wrap * xs
                                      : bc == NEUMANN  ? u
                                                       : NULL;
-                const double *right = !last            ? u + stride * xs
-                                      : bc == PERIODIC ? u - wrap * xs
+                const double *right = !last            ? u + (ptrdiff_t)stride * xs
+                                      : bc == PERIODIC ? u - (ptrdiff_t)wrap * xs
                                       : bc == NEUMANN  ? u
                                                        : NULL;
                 if (faces && ((first && faces->lower) || (last && faces->upper))) {
@@ -173,8 +173,9 @@ static void stencil(const Grid *g, const double *x, size_t xs, double *y, size_t
                 bool closed_in = first && bc == NEUMANN, closed_out = last && bc == NEUMANN;
                 double *out = y + begin * ys;
                 for (size_t i = 0; i < count; i++) {
-                    double a = u[i * xs];
-                    double l = left ? left[i * xs] : 0, r = right ? right[i * xs] : 0;
+                    double a = u[(ptrdiff_t)i * xs];
+                    double l = left ? left[(ptrdiff_t)i * xs] : 0,
+                           r = right ? right[(ptrdiff_t)i * xs] : 0;
                     double flux = coefficient ? coefficient * ((a - l) + (a - r)) : 0;
                     if (drift) {
                         double incoming = closed_in ? 0 : drift * (drift > 0 ? l : a);
@@ -189,7 +190,7 @@ static void stencil(const Grid *g, const double *x, size_t xs, double *y, size_t
     }
 }
 
-void pde_operator_apply(const void *context, const double *x, size_t xs, double *y, size_t ys) {
+void pde_operator_apply(const void *context, const double *x, ptrdiff_t xs, double *y, size_t ys) {
     Grid g = grid_layout(context);
     stencil(&g, x, xs, y, ys, 1, NULL, NULL);
 }

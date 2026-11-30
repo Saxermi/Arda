@@ -5,6 +5,6 @@
 
 long double pde_operator_norm(const Obj *grid);
 bool pde_has_dirichlet(const Obj *grid);
-void pde_operator_apply(const void *context, const double *x, size_t xs, double *y, size_t ys);
+void pde_operator_apply(const void *context, const double *x, ptrdiff_t xs, double *y, size_t ys);
 
 #endif

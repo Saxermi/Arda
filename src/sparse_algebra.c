@@ -1,14 +1,15 @@
 #include "sparse_internal.h"
+#include "typed_tensor.h"
 
 #define S(o) ((o)->as.sparse)
 #define A(o) ((o)->as.array)
 
-static void csr_apply(const void *context, const double *x, size_t xs, double *y, size_t ys) {
+static void csr_apply(const void *context, const double *x, ptrdiff_t xs, double *y, size_t ys) {
     const Sparse *s = context;
     for (size_t row = 0; row < s->rows; row++) {
         long double sum = 0;
         for (size_t j = s->offset[row]; j < s->offset[row + 1]; j++)
-            sum += (long double)s->values[j] * x[s->col[j] * xs];
+            sum += (long double)s->values[j] * x[(ptrdiff_t)s->col[j] * xs];
         y[row * ys] = (double)sum;
     }
 }
@@ -47,6 +48,31 @@ Obj *sparse_product(VM *v, Obj *matrix, Val input, int rank) {
     sparse_drop_temporary(v, csr, matrix);
     finite_elements(v, y);
     return y;
+}
+
+Obj *sparse_typed_product(VM *v, Obj *matrix, const TypedTensor *input) {
+    const Sparse *s = &S(matrix);
+    if (input->dtype != DT_F64)
+        vmerror_kind(v, "dtype", "sparse.matvec requires Float64 input");
+    if (input->rank != 1 || input->n != s->cols)
+        vmerror_kind(v, "shape", "sparse.matvec input must match its column count");
+    if (s->rows > ARDA_MAX_ELEMENTS)
+        vmerror_kind(v, "shape", "sparse.matvec output exceeds the tensor element limit");
+    if (!typed_f64_all_finite(input))
+        vmerror_kind(v, "nonfinite", "nonfinite sparse product input");
+
+    v->native_buffer_checkpoint = v->objects;
+    int rows = (int)s->rows;
+    Obj *out = typed_new(v, DT_F64, 1, &rows);
+    Obj *csr = sparse_as_csr(v, matrix);
+    const double *x = (const double *)typed_element(input, (ptrdiff_t)input->offset);
+    double *y = (double *)typed_element(&out->as.tensor, 0);
+    csr_apply(&S(csr), x, input->stride[0], y, 1);
+    sparse_drop_temporary(v, csr, matrix);
+    if (!typed_f64_all_finite(&out->as.tensor))
+        vmerror_kind(v, "nonfinite", "nonfinite sparse product output");
+    v->native_buffer_checkpoint = NULL;
+    return out;
 }
 
 Obj *sparse_transpose(VM *v, Obj *matrix) {
