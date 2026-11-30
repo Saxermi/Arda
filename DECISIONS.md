@@ -697,3 +697,56 @@ internals unavailable. A TeX conversion library could cover more of the
 existing registry and would add a dependency and require separate checks
 for unsupported constructs and source associativity.
 [MPI and metadata contracts](docs/EARENDIL_INTEROP.md#0233-mpi-foundations)
+
+## 2026-11-30 — Cycle 001 numerical and ownership corrections
+
+Use compensated explicit transpose products and carry two residual
+components through the least-squares normal check. A rounding bound governs
+stop certification. The CSR path spends per-column workspace to keep
+linear passes over the stored rows. A transposed sparse representation
+would allow independent column reductions and would add conversion time
+and a full sparse storage copy. Recurrence estimates trigger candidate
+checks and the final result always recomputes the stopping measurements.
+Matrix-free stationarity needs an explicit operator error contract to use
+the same certification.
+[Operator and solver contract](research/implemented/aule-solvers.md)
+
+Retain the spectral metric under DEC-003. Exact power-of-two scaling
+preserves the common real/imaginary vector scale and the original norm
+metadata. Evaluate the residual without narrowing differences into
+Float64 temporarily. Range-extended operator products would cover more
+factor and mixed-scale cases and need wider scratch and changes across
+operator implementations.
+[Spectral verification](research/implemented/aule-solvers.md#0194-verification-trace-and-execution-contracts)
+
+Use a shared centered, dynamically scaled moments recurrence for
+Float64 dispersion. It supports one-pass streams and constant workspace.
+A shifted two-pass reduction is a useful in-memory reference and would
+require rereading a file to use the same algorithm for streams. Use
+per-component extended exponents in inverse FFT butterflies only when
+the usual transform has insufficient headroom. Global prescaling is
+cheaper and can lose representable subnormal results in mixed-scale
+transforms. The extended path spends one additional bounded linear buffer.
+[Dispersion](research/implemented/mathematical-library.md#distributions-and-dispersion) · [Inverse transforms](research/implemented/transforms-and-kernels.md#radix-2-fft-and-ifft)
+
+Publish host tensor and CSR objects only after all storage and GC queue
+capacity are available. This preserves transactional ownership of a
+borrowed buffer and lets the host recover with a status. A general
+fallible allocator would cover more ABI and runtime operations and
+requires consistent unwind and recovery rules throughout the VM.
+For synchronous direct linear algebra, reuse the existing private-buffer
+cleanup before a language error unwinds.
+[Host status contract](docs/EARENDIL_INTEROP.md#0230-c-embedding)
+
+Batch file CSR reads and writes and devote two segments to the vector
+cache at the existing workspace limit. The stream keeps original row and
+column order. This favors short rows that share a few vector regions.
+A larger cache could improve wider scatter and would need an agreed
+budget and locality contract.
+[File computation](research/implemented/beyond-ram.md#0212--file-computation)
+
+The owner approved a new VM for an aborted import, an explicit project
+working directory, the word-negation migration and deferred physical
+MPI qualification. The decision register records the exact dispositions
+and the public contract choices held for inventory review.
+[Cycle 001 owner dispositions](docs/reviews/DECISION_REGISTER.md#owner-dispositions-after-cycle-001)
