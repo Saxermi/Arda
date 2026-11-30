@@ -27,3 +27,21 @@ Recorded 2026-11-30. Cycle 001 findings and measurements retain their original d
 | DEC-005 | A VM whose module initialization was aborted by a resource limit requires a new VM to retry that module. |
 | DEC-006 | Keep direct script behavior and implement an explicit project run directory. Distribution compatibility remains subject to independent review. |
 | DEC-009 | Defer physical multi-node qualification because no cluster is available for this release. The deferred qualification is nonblocking for 1.0. Claims about optional MPI are limited to the configurations actually tested. Multi-node support and scaling remain unqualified. |
+
+## Owner approvals for the remaining contracts
+
+Recorded 2026-11-30. These approvals replace the earlier hold on public contract additions.
+
+| ID | Approved scope |
+| --- | --- |
+| DEC-002 | Keep compact display and add explicit locale-independent Float64 machine formatting and typed parsing. Round-trip finite values including negative zero. Give infinities and NaN canonical spellings. NaN payloads are outside the text guarantee. |
+| DEC-003 | Keep legacy residual fields and criteria. Add opt-in normwise spectral checks where the operator scale can be established. Add a common MathDoc verification receipt with criterion, units, tolerance and how the residual was obtained. Require explicit absolute criteria for zero right-hand sides and independent residual evidence for verified export. |
+| DEC-004 | Start with read-only Float64 inputs for `linop.apply`, `linop.apply_transpose` and `sparse.matvec`. Document supported layouts and workspace bounds. Preserve output types and existing list callers. Add packed Int64 indices and Float64 values to MPI CSR ingress within tested configurations. Structured least-squares stationarity stays outside the stable guarantee until it can be verified. |
+| DEC-005 | Scope the 1.0 C ABI allocation recovery guarantee to tensor copy, clone, borrow and CSR copy, subject to independent verification. General recovery during VM creation and evaluation is deferred. The approved fresh-VM import policy still applies. |
+| DEC-007 | Keep existing input receipts and add a versioned replay record. Record executable/build identity, backend, precision, ranks and checked tolerances. Distinguish configured from observed workers. Use `mun` for an unobservable eager CBLAS team and explain serial execution in interruptible IR plans. |
+
+### Later language iteration
+
+Revisit whether the Elvish return keyword `nan` is clear enough in scientific
+code, where NaN denotes a floating-point value. The owner deferred this
+discussion to a later iteration. The `nan` and `return` spellings remain valid.
