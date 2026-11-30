@@ -1085,8 +1085,6 @@ static long double real_sample(TensorScalar x) {
 }
 
 static long double centered_sample(TensorScalar x, TensorScalar origin) {
-    if (x.kind > SC_INT)
-        return (long double)x.re - origin.re;
     // Subtract as magnitude first so nearby Int64s stay distinct even when
     // long double has the same significand width as double.
     return x.i >= origin.i ? (long double)((uint64_t)x.i - (uint64_t)origin.i)
@@ -1097,17 +1095,22 @@ typedef struct {
     TensorScalar origin;
     uint64_t count;
     long double mean, squares;
+    ScaledMoments real;
 } StreamMoments;
 
 static bool accumulate_block(StreamMoments *m, DType dtype, const unsigned char *data, size_t n) {
     size_t width = dtype_info[dtype].size;
     for (size_t i = 0; i < n; i++) {
         TensorScalar x = dtype_load(dtype, data + i * width);
-        if (x.kind == SC_REAL && !isfinite(x.re))
-            return false;
-        if (!m->count)
-            m->origin = x;
-        moments_update(++m->count, centered_sample(x, m->origin), &m->mean, &m->squares);
+        if (x.kind == SC_REAL) {
+            if (!isfinite(x.re))
+                return false;
+            scaled_moments_update(&m->real, x.re);
+        } else {
+            if (!m->count)
+                m->origin = x;
+            moments_update(++m->count, centered_sample(x, m->origin), &m->mean, &m->squares);
+        }
     }
     return isfinite(m->mean) && isfinite(m->squares);
 }
@@ -1273,13 +1276,16 @@ Val tensor_stream_stats(VM *v, Val path_value, Val block, bool plan_only, bool p
         tensor_workspace_release(v, scratch);
     if (error)
         vmerror(v, "%s", error);
-    long double mean = real_sample(m.origin) + m.mean;
-    long double variance = m.count ? m.squares / m.count : 0;
+    uint64_t samples = m.count + m.real.count;
+    long double mean = m.real.count ? scaled_moments_mean(&m.real) : real_sample(m.origin) + m.mean;
+    long double variance = m.real.count ? scaled_moments_spread(&m.real, 0, false)
+                          : m.count     ? m.squares / m.count
+                                        : 0;
     if (fabsl(mean) > DBL_MAX || variance > DBL_MAX)
         vmerror(v, "streaming moments exceed the Float64 range");
     Obj *out = newobj(v, O_MAP);
-    report(v, out, "count", integer((int64_t)m.count));
-    report(v, out, "mean", m.count ? number((double)mean) : nil());
-    report(v, out, "variance", m.count ? number((double)fmaxl(0, variance)) : nil());
+    report(v, out, "count", integer((int64_t)samples));
+    report(v, out, "mean", samples ? number((double)mean) : nil());
+    report(v, out, "variance", samples ? number((double)fmaxl(0, variance)) : nil());
     return objval(out);
 }

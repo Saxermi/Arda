@@ -1,6 +1,7 @@
 #include "arda.h"
 #include <float.h>
 #include "cpu_kernels.h"
+#include "moments.h"
 /* Dense float64 arrays, row-major. All allocations belong to the GC; native
  * calls do not run the collector until the instruction has returned. */
 #define MAX_ELEMENTS 16000000u
@@ -196,6 +197,20 @@ Val scientific_call(VM *v, int id, int argc, Val *a) {
         return integer((int64_t)(n * sizeof(double)));
     if (k == S_TOLIST)
         return tensor_tolist(v, x);
+    if (k == S_VAR || k == S_STD) {
+        if (!n)
+            vmerror(v, "empty array reduction");
+        bool packed = tensor_contiguous(x);
+        ScaledMoments state = {0};
+        for (size_t i = 0; i < n; i++) {
+            double value = p[packed ? i : tensor_offset(x, i)];
+            if (!isfinite(value))
+                return number(NAN);
+            scaled_moments_update(&state, value);
+        }
+        long double spread = scaled_moments_spread(&state, 0, k == S_STD);
+        return number(spread > DBL_MAX ? INFINITY : (double)spread);
+    }
     if (!tensor_contiguous(x)) {
         x = tensor_copy(v, x);
         p = A(x).data;
@@ -252,29 +267,19 @@ Val scientific_call(VM *v, int id, int argc, Val *a) {
         }
         return number(inf ? INFINITY : scale * sqrt(ssq));
     }
-    if (k == S_MEAN || k == S_VAR || k == S_STD || k == S_MIN || k == S_MAX) {
+    if (k == S_MEAN || k == S_MIN || k == S_MAX) {
         if (!n)
             vmerror(v, "empty array reduction");
         if (k == S_MEAN)
             return number((double)(total(x) / n));
-        if (k == S_MIN || k == S_MAX) {
-            double r = p[0];
-            for (size_t i = 0; i < n; i++) {
-                if (isnan(p[i]))
-                    return number(NAN);
-                if (k == S_MIN ? p[i] < r : p[i] > r)
-                    r = p[i];
-            }
-            return number(r);
-        }
-        long double mean = 0, m2 = 0;
+        double r = p[0];
         for (size_t i = 0; i < n; i++) {
-            long double d = p[i] - mean;
-            mean += d / (i + 1);
-            m2 += d * (p[i] - mean);
+            if (isnan(p[i]))
+                return number(NAN);
+            if (k == S_MIN ? p[i] < r : p[i] > r)
+                r = p[i];
         }
-        double r = (double)(m2 / n);
-        return number(k == S_STD ? sqrt(r) : r);
+        return number(r);
     }
     Obj *o = like(v, x);
     if (v->vector_math && k >= S_SIN && k <= S_EXP &&
