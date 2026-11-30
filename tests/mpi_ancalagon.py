@@ -74,6 +74,48 @@ class AncalagonMPITests(unittest.TestCase):
             *[f"tensor {rank} [3, 2, 2] 12" for rank in range(4)],
         ]))
 
+    def test_collective_verification_recomputes_and_exports_its_criterion(self):
+        actual = self.run_world("""
+        import mpi as m
+        import dist as d
+        import tensor as t
+        import mathdoc as md
+        let comm = m.init()
+        let rank = m.rank(comm)
+        let values = [2,-1]
+        if rank == 1:
+            values = [-1,2]
+        let a = d.csr(comm,2,2,[0,2],[0,1],values)
+        let x = d.vector(comm,2,t.array([1],"float64"))
+        let zero = d.vector(comm,2,t.array([0],"float64"))
+        let r = d.verify(comm,a,x,x)
+        let wrong = d.verify(comm,a,x,zero,{"atol":0.25})
+        print(rank,r["criterion"],r["units"],r["residual"],r["ranks"],r["verified"])
+        print(rank,wrong["criterion"],abs(wrong["residual"]-sqrt(2))<1e-14,wrong["verified"])
+        def problem(y):
+            return y
+        if rank == 0:
+            md.export(problem,"relative.json","json",{"verification":r,"require_verified":true})
+        try:
+            d.verify(comm,a,zero,zero)
+        catch err:
+            print(rank,err["code"])
+        let r = d.verify(comm,a,zero,zero,{"atol":0})
+        print(rank,r["criterion"],r["units"],r["residual"],r["verified"])
+        if rank == 0:
+            md.export(problem,"absolute.json","json",{"verification":r,"require_verified":true})
+        try:
+            d.verify(comm,a,x,x,{"rtol":rank*0.001})
+        catch err:
+            print(rank,err["code"])
+        """, ranks=2)
+        self.assertEqual(actual, sorted(
+            f"{rank} {line}" for rank in range(2) for line in [
+                "relative_l2 1 0 2 nae", "absolute_l2 nae law", "verification",
+                "absolute_l2 rhs 0 nae", "mpi_mismatch",
+            ]
+        ))
+
     def test_collective_mismatch_and_late_halo_budget_cleanup(self):
         self.assertEqual(self.run_world("""
         import mpi as m

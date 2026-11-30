@@ -58,6 +58,7 @@ typedef struct {
 
 extern const char *const preconditioner_names[];
 SolverOptions solver_options(VM *v, Val map);
+SolverOptions solver_options_with_extra(VM *v, Val options, int seen);
 bool solver_has_options(Val map, const char *key);
 Obj *solver_operator(VM *v, Val value);
 void solver_read_vector(VM *v, Val value, size_t length, double *out);

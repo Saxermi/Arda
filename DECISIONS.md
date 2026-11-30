@@ -760,3 +760,21 @@ behavior and preserves the host's numeric locale and floating-point environment.
 Shortest-round-trip formatting could produce smaller output. It would need a
 different conversion implementation and its own boundary-case validation.
 [Machine text contract](docs/PALANTIR_RUNTIME.md#float64-machine-text)
+
+
+## Cycle 001 spectral diagnostics and verification receipts
+
+Use an opt-in operator-scaled criterion alongside the established
+product-relative metric. Explicit matrices use a Frobenius upper bound to
+avoid a spectral factorization, and known symmetric grid operators use a
+row-sum bound. A tighter spectral estimate would cost additional operator
+applications and would need its own reliability contract. The two metrics
+give complementary evidence near a nullspace. The result identifies which
+criterion determined the verdict.
+
+An explicit verifier issues a read-only receipt after recomputing the
+residual. In MPI this costs a halo exchange and global reductions. MathDoc
+labels legacy caller-supplied data separately and consumes live receipts
+without a manual adapter. Replacing the established report outright would
+require callers to migrate existing uses of its fields and criterion.
+[Verification contract](research/implemented/aule-solvers.md#cycle-001-normwise-verification-and-receipts)

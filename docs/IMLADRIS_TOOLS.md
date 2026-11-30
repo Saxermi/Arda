@@ -235,14 +235,16 @@ workspace and remaining budget where applicable.
   on the following lines. The kernel publishes native MathML and a plain
   text alternative. These three documentation views compile the source and
   leave program state untouched.
-- Set `require_verified: true` on `mathdoc.export` and provide a
-  verification map with a finite, nonnegative `residual` and
-  `tolerance`. An optional solver `verified` flag must pass. A failed
-  check prevents report publication. Obtain the residual from an
-  independent numerical check such as `solver.verify`. The exporter
-  checks the reported numbers against the tolerance. Attach estimates,
-  plans, units and manifests with the `cost`, `plan`, `units` and
-  `reproduction` options.
+- Set `require_verified: true` on `mathdoc.export` and pass the
+  `verification` receipt from a local `solver.verify*` result or the
+  receipt returned by `dist.verify`. The exporter checks the recomputed
+  residual against its recorded criterion and threshold before publishing.
+  It labels a live receipt as `native_receipt`. Existing caller-supplied
+  measurement maps retain the finite residual and tolerance check and are
+  labeled `caller_supplied`. A serialized native receipt remains an audit
+  record. Verified export using that schema requires a live recomputation.
+  Attach estimates, plans, units and manifests with `cost`, `plan`, `units`
+  and `reproduction`.
 - Supply `compute.manifest` a map from logical names to
   `{"path": ..., "max_bytes": ...}` specifications. Save the result with
   `experiment.save`. Later, `compute.reproduce(manifest, approved_inputs)`

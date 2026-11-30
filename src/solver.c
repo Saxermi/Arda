@@ -40,8 +40,7 @@ static bool assumption(VM *v, Val map, const char *key, int *seen) {
     return value.t == V_BOOL && value.n;
 }
 
-SolverOptions solver_options(VM *v, Val map) {
-    int seen = 0;
+SolverOptions solver_options_with_extra(VM *v, Val map, int seen) {
     Val tol = option(v, map, "tol", &seen);
     double tolerance = tol.t == V_NIL ? 1e-8 : asnum(v, tol);
     if (!(tolerance > 0 && tolerance < 1))
@@ -76,6 +75,10 @@ SolverOptions solver_options(VM *v, Val map) {
     if (isobj(map, O_MAP) && map.o->as.map.tab.n != seen)
         vmerror_kind(v, "domain", "unrecognized solver option");
     return opts;
+}
+
+SolverOptions solver_options(VM *v, Val map) {
+    return solver_options_with_extra(v, map, 0);
 }
 
 Obj *solver_operator(VM *v, Val value) {

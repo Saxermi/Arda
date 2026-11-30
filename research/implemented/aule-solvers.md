@@ -174,6 +174,36 @@ are the boundaries for future halo exchange and global reductions. Native calls 
 synchronous. Pipelined recurrences and distributed execution remain future work.
 [Verification source](../../src/solver_verify.c)
 
+### Cycle 001 normwise verification and receipts
+
+`solver.verify_eigen(A,lambda,x,{"normwise":true})` measures
+`||Ax-lambda*x||₂ / ((scale+|lambda|)*||x||₂)`. For
+`solver.verify_svd(A,sigma,u,x,{"normwise":true})` the left and right
+defects use the common denominator
+`(scale+sigma)*max(||u||₂,||x||₂)`. The SVD verdict uses the maximum of
+both scaled defects and the original unit-normalization errors.
+The scale is the exact spectral norm of a diagonal operator, the maximum
+absolute row sum of the supported symmetric grid operators, or the
+Frobenius upper bound for explicit dense and CSR coefficients. The result
+identifies the scale using `operator_scale_kind`. Values based on upper
+bounds are normalized diagnostics. They can be smaller than the value
+obtained using the exact spectral norm. Other structured operators report
+`unavailable` for this option. The historical `residual` and SVD side
+metrics keep their product-relative formula. With the option enabled,
+`verified` uses `normwise_residual`.
+
+The local verifiers report a read-only `verification` map for the selected
+criterion. Its schema is `arda.verification` version 1. It contains the
+criterion, units (`"1"` for relative measurements and `"rhs"` for absolute
+linear residuals), residual, tolerance, source, backend, precision, rank
+count and verdict. The verifier recomputes a residual in its own operator
+application. The measurement describes that arithmetic and tolerance.
+Inconclusive measurements fail the check. Linear verification uses
+`||b-Ax||₂/||b||₂` for nonzero RHS. At zero RHS, an explicit
+`{"atol": value}` selects the absolute receipt. Omitting it retains the
+legacy linear verdict with an absent receipt.
+
+
 ## Research and provenance
 
 Reference recurrences define the implementations. Source code is original. LAPACK is used

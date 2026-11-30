@@ -1,5 +1,6 @@
 #include "mathdoc_report.h"
 #include "metadata.h"
+#include "verification.h"
 
 typedef enum { MARKDOWN, JSON, HTML, LATEX, MATHML } Format;
 typedef struct {
@@ -174,6 +175,10 @@ static bool write_report(int fd, const void *context) {
 static void verify_residual(VM *v, Val verification) {
     if (!isobj(verification, O_MAP))
         vmerror_kind(v, "verification", "verified export requires residual and tolerance");
+    Val kind = get(verification, "kind");
+    if (isobj(kind, O_STRING) && !strcmp(kind.o->as.str.s, "arda.verification") &&
+        !verification_is_native(verification))
+        vmerror_kind(v, "verification", "verified export needs a live native receipt");
     Val residual = get(verification, "residual"), tolerance = get(verification, "tolerance");
     if ((residual.t != V_NUM && residual.t != V_INT) ||
         (tolerance.t != V_NUM && tolerance.t != V_INT))
@@ -259,6 +264,10 @@ Val mathdoc_export(VM *v, int argc, Val *args) {
         field(v, record, "reproduction", reproduction);
         field(v, observed, "verification_checked", boolean(require_verified));
         field(v, observed, "verification", verification);
+        if (require_verified)
+            field(v, observed, "verification_source",
+                  objval(string(v, verification_is_native(verification) ? "native_receipt"
+                                                                        : "caller_supplied")));
         field(v, observed, "trace", trace);
         field(v, record, "observed", objval(observed));
         value = objval(record);

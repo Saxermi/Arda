@@ -157,6 +157,18 @@ local factor failure and nonfinite values coordinate the same outcome
 on all ranks. An apparent convergence from the recurrence is checked
 against the actual residual before success.
 
+`dist.verify(comm,a,b,x[,options])` recomputes the global Float64 residual
+of an existing candidate using the prepared CSR halo and global L2
+reductions. Both vectors must use the communicator's ordinary block-row
+partition, with lengths matching the range and domain respectively.
+All ranks agree on the matrix plan and tolerances before computing.
+The verifier uses `rtol` (default `1e-10`) or `atol` when the absolute
+threshold is larger. Explicit `atol` is required when the RHS is zero.
+Temporary storage per rank is one local residual vector plus the existing
+halo send and receive counts, all at eight bytes per entry. The immutable
+receipt can be passed to MathDoc by a single writer. It carries the
+criterion, threshold, precision and rank count for this measurement.
+
 Per iteration, the local work is proportional to local nonzeros plus
 local rows times the block width. Halo exchange and scalar reductions
 supply the communication. Cholesky setup takes local work

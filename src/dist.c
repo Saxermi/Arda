@@ -2,6 +2,7 @@
 #include "dist_checkpoint.h"
 #include "compute_topology.h"
 #include "typed_tensor.h"
+#include "verification.h"
 
 enum {
     AVAILABLE,
@@ -27,12 +28,15 @@ enum {
     PLAN_SPMV,
     RUN_SPMV,
     PROFILE,
+    VERIFY,
     TENSOR_SHAPE,
     HALO_STORAGE,
     HALO_COUNTS,
     HALO_VALIDATE,
     PCG_OPTIONS,
-    PCG_STORAGE
+    PCG_STORAGE,
+    VERIFY_OPTIONS,
+    VERIFY_STORAGE
 };
 static const char *const names[] = {"available",
                                     "partition",
@@ -56,7 +60,8 @@ static const char *const names[] = {"available",
                                     "getEfficiency",
                                     "plan_spmv",
                                     "run_spmv",
-                                    "profile"};
+                                    "profile",
+                                    "verify"};
 
 const char *dist_name(int id) {
     int method = id - DIST_BASE;
@@ -572,6 +577,40 @@ static bool solver_options(Val val, SolverOptions *options) {
     return true;
 }
 
+typedef struct {
+    double relative, absolute;
+    bool has_absolute;
+} VerifyOptions;
+
+static bool verify_options(Val config, VerifyOptions *options) {
+    *options = (VerifyOptions){.relative = 1e-10};
+    if (config.t == V_NIL)
+        return true;
+    if (!isobj(config, O_MAP))
+        return false;
+    const Table *table = &config.o->as.map.tab;
+    for (int i = 0; i < table->cap; i++) {
+        const Entry *entry = table->a + i;
+        if (!entry->key)
+            continue;
+        bool relative = !strcmp(entry->key, "rtol");
+        if (!relative && strcmp(entry->key, "atol"))
+            return false;
+        double value = entry->val.t == V_INT   ? (double)entry->val.i
+                       : entry->val.t == V_NUM ? entry->val.n
+                                               : NAN;
+        if (!isfinite(value) || value < 0 || (relative && value > 1))
+            return false;
+        if (relative)
+            options->relative = value == 0 ? 0 : value;
+        else {
+            options->absolute = value == 0 ? 0 : value;
+            options->has_absolute = true;
+        }
+    }
+    return true;
+}
+
 static int64_t tolerance_bits(double value) {
     int64_t bits;
     memcpy(&bits, &value, sizeof bits);
@@ -643,6 +682,35 @@ static long double residual(VM *v, MpiView comm, const Matrix *a, const double *
     for (int i = 0; i < a->rows.length; i++)
         r[i] = b[i] - r[i];
     return norm(v, comm, r, (size_t)a->rows.length);
+}
+
+static Val verify(VM *v, MpiView comm, const Matrix *a, const Shard *rhs, const Shard *solution,
+                  Val config) {
+    VerifyOptions options;
+    bool valid = verify_options(config, &options) && a && vector_matches(rhs, a->rows.total) &&
+                 vector_matches(solution, a->domain.total);
+    agree(v, comm, VERIFY, a ? a->id : 0, 0, 0, 0, valid ? MPI_ARDA_VALID : MPI_ARDA_ARGUMENT);
+    agree(v, comm, VERIFY_OPTIONS, tolerance_bits(options.relative),
+          tolerance_bits(options.absolute), options.has_absolute, 0, MPI_ARDA_VALID);
+
+    const double *b = data(rhs->local);
+    size_t n = (size_t)a->rows.length;
+    long double bnorm = norm(v, comm, b, n);
+    if (!bnorm && !options.has_absolute)
+        vmerror_kind(v, "verification", "zero right-hand side requires explicit atol");
+
+    uint64_t scratch = halo_bytes(a) + n * sizeof(double);
+    agree(v, comm, VERIFY_STORAGE, 0, 0, 0, 0, fit(v, scratch));
+    Obj *work = buffer_new(v, (size_t)scratch);
+    double *r = (double *)work->as.buffer.data;
+    long double error = residual(v, comm, a, data(solution->local), b, r, r + n);
+    tensor_buffer_discard(v, work);
+
+    bool absolute = !bnorm || (options.has_absolute &&
+                               options.absolute > (long double)options.relative * bnorm);
+    long double measurement = !isfinite(bnorm) ? INFINITY : absolute ? error : error / bnorm;
+    return verification_receipt(v, absolute ? VERIFY_ABSOLUTE_L2 : VERIFY_RELATIVE_L2, measurement,
+                                absolute ? options.absolute : options.relative, "mpi", comm.size);
 }
 
 static Val solve(VM *v, MpiView comm, const Matrix *a, const Shard *rhs, Val config) {
@@ -971,13 +1039,14 @@ void dist_trace(VM *v, Obj *object) {
 
 Val dist_call(VM *v, int id, int argc, Val *a) {
     static const int arities[] = {0, 2, 3, 4, 6, 3, 1, 1, 2, 2, 3, 3,
-                                  3, 3, 2, 1, 2, 1, 3, 3, 2, 3, 1};
+                                  3, 3, 2, 1, 2, 1, 3, 3, 2, 3, 1, 4};
     _Static_assert(sizeof arities / sizeof *arities == sizeof names / sizeof *names,
                    "dist arities");
     int op = id - DIST_BASE;
     bool optional = op == PCG || op == CHECKPOINT || op == RESTART || op == SCALING ||
-                    op == EFFICIENCY || op == PLAN_SPMV || op == RUN_SPMV || op == PROFILE;
-    if (op < AVAILABLE || op > PROFILE || argc < arities[op] || argc > arities[op] + optional)
+                    op == EFFICIENCY || op == PLAN_SPMV || op == RUN_SPMV || op == PROFILE ||
+                    op == VERIFY;
+    if (op < AVAILABLE || op > VERIFY || argc < arities[op] || argc > arities[op] + optional)
         vmerror_kind(v, "arity", "invalid dist argument count");
     Val config = optional && argc > arities[op] ? a[argc - 1] : nil();
     if (op == SCALING || op == EFFICIENCY)
@@ -1017,6 +1086,9 @@ Val dist_call(VM *v, int id, int argc, Val *a) {
         return spmv(v, comm, get_matrix(a[1], comm), get_shard(a[2], comm));
     case PCG:
         return solve(v, comm, get_matrix(a[1], comm), get_shard(a[2], comm), config);
+    case VERIFY:
+        return verify(v, comm, get_matrix(a[1], comm), get_shard(a[2], comm), get_shard(a[3], comm),
+                      config);
     case CHECKPOINT: {
         const Shard *s = get_shard(a[2], comm);
         uint64_t bytes = dist_checkpoint(v, comm, id, a[1], config, s ? s->rows : (Partition){0},

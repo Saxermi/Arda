@@ -459,6 +459,7 @@ struct Obj {
         } list;
         struct {
             Table tab;
+            bool verification_receipt;
         } map;
         struct {
             Table tab;

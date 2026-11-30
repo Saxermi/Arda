@@ -540,6 +540,8 @@ static void indexset(VM *v, Val a, Val b, Val x) {
         return;
     }
     if (isobj(a, O_MAP)) {
+        if (a.o->as.map.verification_receipt)
+            vmerror_kind(v, "readonly", "verification receipts are read-only");
         tableset(v, a.o, &a.o->as.map.tab, asstr(v, b), x);
         return;
     }

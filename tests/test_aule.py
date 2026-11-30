@@ -258,6 +258,77 @@ m.export(eigenproblem,"incorrect-eigenpair.json","json",
                     self.assertEqual(run.stdout.splitlines()[1::2], ["verification"] * 3)
                     self.assertEqual(path.read_bytes(), valid)
 
+    def test_opt_in_spectral_verification_preserves_legacy_nullspace_measurements(self):
+        self.run_code(IMPORTS + """
+let a = n.array([[1,3],[3,9]])
+let x = n.array([-0.9486832980505138,0.31622776601683794])
+let typed = t.array([1,3,3,9],"float64",[2,2])
+for op in [a,typed,sp.to_csr(sp.from_dense(a))]:
+    let legacy = s.verify_eigen(op,0,x)
+    let eig = s.verify_eigen(op,0,x,{"normwise":true})
+    let svd = s.verify_svd(op,0,x,x,{"normwise":true})
+    print(legacy["verified"],eig["residual"]==1,eig["verified"],svd["verified"])
+    print(eig["normwise_residual"]>1e-17 and eig["normwise_residual"]<2e-17,
+          svd["normwise_residual"]<1e-16,eig["operator_scale"],eig["operator_scale_kind"])
+let tiny = n.array([[1e-200]])
+let wrong = s.verify_eigen(tiny,2e-200,n.array([1e-200]),{"normwise":true})
+print(wrong["verified"],abs(wrong["normwise_residual"]-1.0/3.0)<1e-14)
+let wrong = s.verify_svd(tiny,2e-200,n.array([1]),n.array([1]),{"normwise":true})
+print(wrong["verified"],abs(wrong["normwise_residual"]-1.0/3.0)<1e-14)
+let zero = l.diagonal(n.array([0]))
+print(s.verify_eigen(zero,0,n.array([1]),{"normwise":true})["normwise_residual"])
+try:
+    s.verify_eigen(l.kron(a,a),0,n.ones(4),{"normwise":true})
+catch err:
+    print(err["code"])
+""", ("law nae nae nae\nnae nae 10 frobenius\n" * 3 +
+      "law nae\nlaw nae\n0\nunavailable").strip(), stress=True)
+
+    def test_native_verification_receipt_and_zero_rhs_explicit_tolerance(self):
+        import json
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            script = root / "verify.arda"
+            script.write_text(IMPORTS + """
+import mathdoc as m
+def problem(x):
+    return x
+let a = n.array([[2]])
+let x = n.array([3])
+let b = n.array([6])
+let receipt = s.verify(a,b,x)["verification"]
+m.export(problem,"verified.json","json",{"verification":receipt,"require_verified":true})
+try:
+    receipt["tolerance"] = 123
+catch e:
+    print(e["code"])
+let zero = n.array([0])
+print(s.verify(a,zero,zero)["verification"])
+let absolute = s.verify(a,zero,zero,{"atol":0})["verification"]
+print(absolute["criterion"],absolute["units"],absolute["verified"])
+let failed = s.verify(a,zero,x,{"atol":0})["verification"]
+for r in [failed,{"kind":"arda.verification","residual":0,"tolerance":1,"verified":true}]:
+    try:
+        m.export(problem,"verified.json","json",{"verification":r,"require_verified":true})
+    catch e:
+        print(e["code"])
+""", encoding="utf-8")
+            result = subprocess.run([test_arda.BIN, "--gc-stress", script], cwd=root,
+                                    capture_output=True, text=True, timeout=10)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.splitlines(), [
+                "readonly", "mun", "absolute_l2 rhs nae", "verification", "verification",
+            ])
+            observed = json.loads((root / "verified.json").read_bytes())["observed"]
+            self.assertEqual(observed["verification_source"], "native_receipt")
+            self.assertEqual(observed["verification"], {
+                "kind": "arda.verification", "schema": 1, "criterion": "relative_l2",
+                "units": "1", "residual": 0, "tolerance": 1e-08,
+                "source": "recomputed_residual", "backend": "portable", "precision": "float64",
+                "ranks": 1, "verified": True,
+            })
+
     def test_arnoldi_complex_pair_or_explicit_backend_error(self):
         self.run_code(IMPORTS + """
 let a = n.array([[0,-2,1],[2,0,0],[0,0,1]])
