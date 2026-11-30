@@ -136,7 +136,7 @@ Val solver_arnoldi(VM *v, Val input, Val seed, Val wanted, Val settings) {
             A(residuals).data[j] = residual;
             good &= isfinite(residual) && residual <= opts.tolerance;
         }
-        solver_discard_since(v, checkpoint);
+        discard_unpublished_buffers(v, checkpoint);
     }
     bool converged = good && got == wanted.i;
     Obj *result = newobj(v, O_MAP);

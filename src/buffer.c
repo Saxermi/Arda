@@ -133,3 +133,18 @@ Obj *buffer_new(VM *v, size_t bytes) {
     buffer_init_owned(v, buffer, mem(bytes), bytes);
     return buffer;
 }
+
+/* These calls are synchronous and do not invoke user code. No native
+ * buffer created after the checkpoint can escape an exception. */
+void discard_unpublished_buffers(VM *v, Obj *checkpoint) {
+    for (Obj *o = v->objects; o != checkpoint; o = o->next)
+        if (o->type == O_BUFFER && o->as.buffer.release && !o->as.buffer.mapped)
+            tensor_buffer_discard(v, o);
+}
+
+void native_buffer_unwind(VM *v) {
+    if (v->native_buffer_checkpoint) {
+        discard_unpublished_buffers(v, v->native_buffer_checkpoint);
+        v->native_buffer_checkpoint = NULL;
+    }
+}

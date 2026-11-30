@@ -65,7 +65,6 @@ void solver_check_symmetric(VM *v, Obj *input, const LinopContext *context,
 Obj *solver_workspace(VM *v, size_t work, size_t operator_workspace, size_t output,
                       const SolverOptions *options);
 void solver_workspace_done(VM *v, Obj *buffer);
-void solver_discard_since(VM *v, Obj *checkpoint);
 void solver_trace(SolverProblem *p, long double estimate);
 long double solver_residual(SolverProblem *p);
 size_t least_squares_workspace(const Obj *matrix, size_t cols);

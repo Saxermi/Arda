@@ -4,6 +4,8 @@ All notable changes to Arda are recorded here. Planned features are documented i
 
 ## Unreleased
 
+- Release unpublished LU and direct linear algebra buffers immediately on failure.
+
 - Return recoverable C ABI allocation errors for tensor import, clone, borrow and CSR copy.
 
 - Keep numeric source tokens, conversions and serialized decimal points independent of the host locale.

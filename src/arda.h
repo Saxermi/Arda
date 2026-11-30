@@ -615,7 +615,7 @@ typedef struct VM {
     struct ADReadCache *ad_read_cache;
     unsigned char *ad_read_memory;
     uint64_t ad_replay_operations;
-    Obj *sparse_checkpoint, *solver_checkpoint;
+    Obj *sparse_checkpoint, *native_buffer_checkpoint;
     FILE *sparse_file;
     int sparse_active;
     Proto **programs;
@@ -794,7 +794,8 @@ Val pde_call(VM *v, int id, int argc, Val *args);
 const char *pde_name(int id);
 Obj *solver_module(VM *v);
 Val solver_call(VM *v, int id, int argc, Val *args);
-void solver_unwind(VM *v);
+void discard_unpublished_buffers(VM *v, Obj *checkpoint);
+void native_buffer_unwind(VM *v);
 #define UNCERTAINTY_APPLY_ID UNCERTAINTY_BASE
 #define MATHDOC_SENSITIVITY_ID (MATHDOC_BASE + 6)
 Obj *optimizer_module(VM *v);

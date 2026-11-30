@@ -1036,7 +1036,7 @@ static Val spectral_call(VM *v, int op, int argc, Val *args) {
 #endif
 }
 
-Val linalg_call(VM *v, int id, int argc, Val *a) {
+static Val linalg_dispatch(VM *v, int id, int argc, Val *a) {
     int op = id - LINALG_BASE;
     if (op < 0 || op >= (int)(sizeof names / sizeof *names))
         vmerror(v, "unknown linalg operation");
@@ -1082,6 +1082,13 @@ Val linalg_call(VM *v, int id, int argc, Val *a) {
     if (!isobj(a[1], O_ARRAY))
         vmerror(v, "expected a numeric right-hand side");
     return objval(solve_factor(v, a[0].o, a[1].o));
+}
+
+Val linalg_call(VM *v, int id, int argc, Val *a) {
+    v->native_buffer_checkpoint = v->objects;
+    Val result = linalg_dispatch(v, id, argc, a);
+    v->native_buffer_checkpoint = NULL;
+    return result;
 }
 
 Obj *linalg_module(VM *v) {

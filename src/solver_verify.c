@@ -177,7 +177,7 @@ static long double linear_check(VM *v, Obj *object, const LinopContext *ctx, Lin
         else {
             Obj *checkpoint = v->objects;
             condition = dense_condition_inf(v, object);
-            solver_discard_since(v, checkpoint);
+            discard_unpublished_buffers(v, checkpoint);
         }
     }
     metric(v, result, "condition_inf", condition);

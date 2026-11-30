@@ -661,8 +661,8 @@ static Val run(VM *v, int which, int argc, Val *a) {
 }
 
 Val pde_call(VM *v, int id, int argc, Val *args) {
-    v->solver_checkpoint = v->objects;
+    v->native_buffer_checkpoint = v->objects;
     Val result = run(v, id - PDE_BASE, argc, args);
-    v->solver_checkpoint = NULL;
+    v->native_buffer_checkpoint = NULL;
     return result;
 }

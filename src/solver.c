@@ -180,21 +180,6 @@ void solver_workspace_done(VM *v, Obj *buffer) {
     tensor_buffer_discard(v, buffer);
 }
 
-/* Solver calls are synchronous and do not invoke user code. No native
- * buffer created after the checkpoint can escape an exception. */
-void solver_discard_since(VM *v, Obj *checkpoint) {
-    for (Obj *o = v->objects; o != checkpoint; o = o->next)
-        if (o->type == O_BUFFER && o->as.buffer.release && !o->as.buffer.mapped)
-            tensor_buffer_discard(v, o);
-}
-
-void solver_unwind(VM *v) {
-    if (v->solver_checkpoint) {
-        solver_discard_since(v, v->solver_checkpoint);
-        v->solver_checkpoint = NULL;
-    }
-}
-
 bool solver_update(size_t n, double *x, double alpha, const double *direction) {
     if (!isfinite(alpha))
         return false;
@@ -395,8 +380,8 @@ static Val dispatch(VM *v, int id, int argc, Val *a) {
 }
 
 Val solver_call(VM *v, int id, int argc, Val *a) {
-    v->solver_checkpoint = v->objects;
+    v->native_buffer_checkpoint = v->objects;
     Val result = dispatch(v, id, argc, a);
-    v->solver_checkpoint = NULL;
+    v->native_buffer_checkpoint = NULL;
     return result;
 }

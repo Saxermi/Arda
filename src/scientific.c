@@ -211,6 +211,15 @@ Val scientific_call(VM *v, int id, int argc, Val *a) {
         long double spread = scaled_moments_spread(&state, 0, k == S_STD);
         return number(spread > DBL_MAX ? INFINITY : (double)spread);
     }
+    if (k == S_SOLVE) {
+        Obj *y = asarray(v, a[1]);
+        v->native_buffer_checkpoint = v->objects;
+        Obj *left = tensor_contiguous(x) ? x : tensor_copy(v, x);
+        Obj *right = tensor_contiguous(y) ? y : tensor_copy(v, y);
+        Obj *result = solve(v, left, right);
+        v->native_buffer_checkpoint = NULL;
+        return objval(result);
+    }
     if (!tensor_contiguous(x)) {
         x = tensor_copy(v, x);
         p = A(x).data;
@@ -228,10 +237,6 @@ Val scientific_call(VM *v, int id, int argc, Val *a) {
     if (k == S_MATMUL) {
         Obj *y = asarray(v, a[1]);
         return objval(dense_matmul(v, x, tensor_contiguous(y) ? y : tensor_copy(v, y)));
-    }
-    if (k == S_SOLVE) {
-        Obj *y = asarray(v, a[1]);
-        return objval(solve(v, x, tensor_contiguous(y) ? y : tensor_copy(v, y)));
     }
     if (k == S_TRANSPOSE) {
         matrix(v, x);
