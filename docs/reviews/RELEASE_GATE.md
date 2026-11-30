@@ -1,6 +1,6 @@
 # Arda 1.0 release gate
 
-**Cycle 001 recommendation · NO-GO.** The current gate includes the owner-approved scope recorded after Cycle 001. Candidate evidence must come from the exact archive and revision being proposed. An independent reviewer closes verified corrective findings and compares the release record to the approved stable inventory. Owner-approved scope changes belong in the decision register and published acceptance, with the reason and impact recorded. [Roadmap](../../ROADMAP.md#arda-10--stable-scientific-computing-language)
+**Cycle 001 recommendation · NO-GO.** The current gate includes the owner-approved scope recorded after Cycle 001. Candidate evidence must come from the exact archive and revision being proposed. An independent reviewer closes verified corrective findings and compares the release record to the approved stable inventory. Owner-approved scope changes belong in the decision register and published acceptance, with the reason and impact recorded. [Roadmap](../../ROADMAP.md#arda-10--stable-scientific-computing-language) · [Draft stable API inventory](STABLE_API_0.29.md)
 
 | Gate | Measurable acceptance and evidence | Current status and limits |
 | --- | --- | --- |

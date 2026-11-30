@@ -472,7 +472,7 @@ Kontext, Gewichtscodierung, RAM-Budget, Energie, I/O und Dekodierdurchsatz erfas
 
 *Development codename: Valinor*
 
-- **0.29.0:** stabile API-Liste und Semantik-Freeze, Kompatibilitäts-/Migrationsleitfaden, öffentliche C-ABI soweit stabil, Dateiformatversionen, Fehlercodes und Ressourcenvertragsdokumentation. Experimentelle APIs separat kennzeichnen.
+- **0.29.0:** stabile API-Liste und Semantik-Freeze, Kompatibilitäts-/Migrationsleitfaden, öffentliche C-ABI soweit stabil, Dateiformatversionen, Fehlercodes und Ressourcenvertragsdokumentation. Experimentelle APIs separat kennzeichnen. [Entwurf zur Eigentümerprüfung](docs/reviews/STABLE_API_0.29.md)
 - **0.29.1:** Installationspakete, reproduzierbare Builds, Lizenz- und Dependency-Audit, Sicherheitsdokumentation, klare Nicht-Sandbox-Aussage, Tutorials und Referenzanwendungen.
 - **0.29.x / 1.0.0-rc.N:** nur Stabilisierung, kritische Bugs, Doku und Regressionen. Kein großer Architekturwechsel im RC. Release aus sauberem Archiv testen.
 - **Zusätzliches Gate:** stabile AMDE-Detailstufen und Provenance, numerische Verträge, reproduzierbare Berichte und Nutzerhandbuch für Laptop und Workstation. Optionale MPI/Distributed-APIs mit der belegten Ein-Knoten-Reichweite dokumentieren. Tolkien-Codenamen intern von neutralen APIs trennen; Marken-/Namens-/Lizenzprüfung vor öffentlichem Branding. Stabile und experimentelle Teilbereiche auch im gleichen Release klar ausweisen.
