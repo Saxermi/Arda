@@ -2,6 +2,7 @@
 #include "poisson.h"
 #include "pde.h"
 #include <float.h>
+#include <limits.h>
 
 #define A(o) ((o)->as.array)
 
@@ -199,27 +200,60 @@ static void eigenvector(VM *v, Val value, size_t n, double *real, double *imagin
 }
 
 long double solver_eigen_residual(LinearOperator op, double re, double im, const double *x,
-                                  const double *y, long double xnorm, double *ax, double *ay) {
+                                  const double *y, double *ax, double *ay) {
     size_t n = op.cols;
     op.apply(op.context, x, 1, ax, 1);
     if (y)
         op.apply(op.context, y, 1, ay, 1);
-    long double anorm = linear_norm(n, ax, 1);
-    if (y)
-        anorm = hypotl(anorm, linear_norm(n, ay, 1));
-    for (size_t i = 0; i < n; i++) {
-        long double a = (long double)ax[i] - (long double)re * x[i];
-        if (y) {
-            a += (long double)im * y[i];
-            long double b = (long double)ay[i] - (long double)re * y[i] - (long double)im * x[i];
-            ay[i] = (double)b;
-        }
-        ax[i] = (double)a;
+    long double axmax = max_abs(n, ax);
+    long double xmax = max_abs(n, x);
+    if (y) {
+        axmax = fmaxl(axmax, max_abs(n, ay));
+        xmax = fmaxl(xmax, max_abs(n, y));
     }
-    long double diff = linear_norm(n, ax, 1);
-    if (y)
-        diff = hypotl(diff, linear_norm(n, ay, 1));
-    return relative(diff, anorm + hypotl(re, im) * xnorm);
+    if (!isfinite(axmax) || !isfinite(xmax) || !xmax)
+        return INFINITY;
+
+    /* Scale both sides by the same power of two. Compute lambda times the
+     * vector in that scale, without forming a range-limited product first. */
+    int x_exp = ilogbl(xmax), a_exp = axmax ? ilogbl(axmax) : INT_MIN;
+    double lambda = fmax(fabs(re), fabs(im));
+    int l_exp = lambda ? x_exp + ilogb(lambda) : INT_MIN;
+    int scale = a_exp > l_exp ? a_exp : l_exp;
+    if (scale == INT_MIN)
+        return 0;
+    long double lr = scalbnl(re, x_exp - scale), li = scalbnl(im, x_exp - scale);
+    Norm original = {0}, applied = {0}, difference = {0};
+    for (size_t i = 0; i < n; i++) {
+        long double u = scalbnl(x[i], -x_exp), au = scalbnl(ax[i], -scale);
+        add_norm(&original, fabsl(u));
+        add_norm(&applied, fabsl(au));
+        if (y) {
+            long double z = scalbnl(y[i], -x_exp), az = scalbnl(ay[i], -scale);
+            add_norm(&original, fabsl(z));
+            add_norm(&applied, fabsl(az));
+            add_norm(&difference, fabsl((au - lr * u) + li * z));
+            add_norm(&difference, fabsl((az - lr * z) - li * u));
+        } else
+            add_norm(&difference, fabsl(au - lr * u));
+    }
+    return relative(norm_value(difference), norm_value(applied) +
+                                                hypotl(lr, li) * norm_value(original));
+}
+
+static bool exact_scale(size_t n, double *x, double *y, int shift) {
+    for (size_t i = 0; i < n; i++) {
+        double a = scalbn(x[i], shift), b = y ? scalbn(y[i], shift) : 0;
+        if (!isfinite(a) || scalbn(a, -shift) != x[i] ||
+            (y && (!isfinite(b) || scalbn(b, -shift) != y[i])))
+            return false;
+    }
+    for (size_t i = 0; i < n; i++) {
+        x[i] = scalbn(x[i], shift);
+        if (y)
+            y[i] = scalbn(y[i], shift);
+    }
+    return true;
 }
 
 static long double eigen_check(VM *v, LinearOperator op, Val eigenvalue, Val vector, double *w,
@@ -231,13 +265,32 @@ static long double eigen_check(VM *v, LinearOperator op, Val eigenvalue, Val vec
     if (!isfinite(re) || !isfinite(im))
         vmerror_kind(v, "domain", "eigenvalue must be finite");
     eigenvector(v, vector, n, x, y, complex);
+    long double xmax = max_abs(n, x);
+    if (y)
+        xmax = fmaxl(xmax, max_abs(n, y));
+    if (!(xmax > 0) || !isfinite(xmax))
+        vmerror_kind(v, "domain", "eigenvector must be finite and nonzero");
     long double xnorm = linear_norm(n, x, 1);
     if (complex)
         xnorm = hypotl(xnorm, linear_norm(n, y, 1));
-    if (!(xnorm > 0) || !isfinite(xnorm))
-        vmerror_kind(v, "domain", "eigenvector must have a finite nonzero norm");
     metric(v, out, "vector_norm", xnorm);
-    return solver_eigen_residual(op, re, im, x, y, xnorm, ax, ay);
+
+    int exponent = ilogbl(xmax);
+    int target = fmax(fabs(re), fabs(im)) < 0x1p-500 ? 512 : 0;
+    /* Prefer headroom for tiny eigenvalues. Retry a smaller exact scale
+     * when the operator product exceeds Float64 range. */
+    const int scales[] = {target, 0, -64};
+    for (size_t i = 0; i < sizeof scales / sizeof *scales; i++) {
+        if (i == 1 && target == 0)
+            continue;
+        if (!exact_scale(n, x, y, scales[i] - exponent))
+            continue;
+        exponent = scales[i];
+        long double residual = solver_eigen_residual(op, re, im, x, y, ax, ay);
+        if (isfinite(residual))
+            return residual;
+    }
+    return INFINITY;
 }
 
 static long double svd_check(VM *v, LinearOperator op, Val sigma, Val left, Val right, double *w,

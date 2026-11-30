@@ -1,4 +1,7 @@
 """Aulë solver contracts, stop reasons, workspace, and error recovery."""
+from pathlib import Path
+import subprocess
+import tempfile
 import unittest
 
 import test_arda
@@ -185,6 +188,66 @@ let u = n.array([0,1])
 print(s.verify_svd(diagonal,4,u,u)["verified"],s.verify_svd(diagonal,3,u,u)["verified"])
 print(s.requirements("minres")["symmetric"],s.requirements("lsqr")["apply_transpose"])
 """, "nae 2 0\nnae 0\nnae law\nnae nae", stress=True)
+
+    def test_eigen_verification_across_operator_and_vector_scales(self):
+        self.run_code(IMPORTS + """
+import complex as z
+import pde
+let valid = true
+for a in [1e-200,1e200]:
+    let dense = n.array([[a]])
+    let vector = n.array([a])
+    let typed = t.array([a],"float64",[1,1])
+    let csr = sp.to_csr(sp.from_dense(dense))
+    let operators = [dense,typed,csr,l.diagonal(vector),l.banded(0,0,dense),l.toeplitz(vector,vector),l.lowrank(dense,n.array([[1]])),l.kron(dense,n.array([[1]])),l.poisson([1],[a/2])]
+    for magnitude in [1e-200,1,1e200]:
+        let x = n.array([magnitude])
+        for op in operators:
+            let wrong = s.verify_eigen(op,2*a,x)
+            let right = s.verify_eigen(op,a,x)
+            valid = valid and !wrong["verified"] and abs(wrong["residual"]-1.0/3.0)<1e-14
+            valid = valid and right["verified"] and abs(right["vector_norm"]/magnitude-1)<1e-14
+        let rot = n.array([[0,-a],[a,0]])
+        let complex_vector = {"real":n.array([magnitude,0]),"imag":n.array([0,-magnitude])}
+        let wrong = s.verify_eigen(rot,z.new(0,2*a),complex_vector)
+        let right = s.verify_eigen(rot,z.new(0,a),complex_vector)
+        valid = valid and !wrong["verified"] and abs(wrong["residual"]-1.0/3.0)<1e-14
+        valid = valid and right["verified"] and abs(right["vector_norm"]/magnitude-1.4142135623730951)<1e-14
+let cartesian = pde.grid([1],1)
+let checked = s.verify_eigen(cartesian,4,n.array([1e-300]))
+valid = valid and !checked["verified"] and abs(checked["residual"]-1.0/3.0)<1e-14
+let huge = n.array([[1e308,1e308],[1e308,1e308]])
+let wrong = s.verify_eigen(huge,1e308,n.array([1e308,1e308]))
+print(valid,!wrong["verified"] and abs(wrong["residual"]-1.0/3.0)<1e-14)
+""", "nae nae", stress=True)
+
+    def test_bad_scaled_eigenpair_preserves_prior_verified_export(self):
+        reproduction = (Path(__file__).resolve().parents[1] /
+                        "docs/reviews/evidence/reproductions/qa_eigen_scale.arda")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "incorrect-eigenpair.json"
+            report = root / "valid.arda"
+            report.write_text(IMPORTS + """
+import mathdoc as m
+def eigenproblem(x):
+    return 1e-200*x
+
+let verification = s.verify_eigen(n.array([[1e-200]]),1e-200,n.array([1e-200]))
+verification["tolerance"] = 1e-10
+m.export(eigenproblem,"incorrect-eigenpair.json","json",
+         {"verification":verification,"require_verified":true})
+""", encoding="utf-8")
+            for script in (report, reproduction):
+                run = subprocess.run([test_arda.BIN, "--gc-stress", script], cwd=root,
+                                     capture_output=True, text=True, timeout=10)
+                self.assertEqual(run.returncode, 0, run.stderr)
+                if script == report:
+                    valid = path.read_bytes()
+                    self.assertIn(b'"verification_checked":true', valid)
+                else:
+                    self.assertEqual(run.stdout.splitlines()[1::2], ["verification"] * 3)
+                    self.assertEqual(path.read_bytes(), valid)
 
     def test_arnoldi_complex_pair_or_explicit_backend_error(self):
         self.run_code(IMPORTS + """

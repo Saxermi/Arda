@@ -155,7 +155,11 @@ path needs `O(n³)` work and the estimate can be sensitive to roundoff.
 complex vector parts as `{"real": real_vector, "imag": imag_vector}`. The residual scales
 `||Ax-λx||₂` by `||Ax||₂+|λ| ||x||₂`. `solver.verify_svd(A, sigma, u, v[,options])` checks
 both singular-vector equations and individual vector normalization. It verifies a triplet.
-Checking a full decomposition's completeness and orthogonality requires additional checks.
+Checking a full decomposition's completeness and orthogonality requires additional checks. The verifier uses an exactly representable common power-of-two
+scale for the candidate's real and imaginary components and forms the residual norm
+before narrowing any component to Float64. The report retains the original vector
+norm. When no supported scale yields a finite operator product, the verifier reports
+an infinite residual and declines verification.
 
 `solver.requirements(method)` describes symmetry, positive definiteness, shape, transpose
 and storage requirements. `assume` on a structured operator records `symmetric` or

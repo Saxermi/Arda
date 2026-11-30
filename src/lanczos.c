@@ -106,7 +106,7 @@ static bool ritz_vectors(LinearOperator op, int m, int basis_limit, const double
         long double norm = linear_norm(n, x, 1);
         for (size_t i = 0; i < n; i++)
             A(vectors).data[i * wanted + k] = x[i] = (double)(x[i] / norm);
-        long double residual = solver_eigen_residual(op, value, 0, x, NULL, 1, ax, NULL);
+        long double residual = solver_eigen_residual(op, value, 0, x, NULL, ax, NULL);
         good &= isfinite(residual) && residual <= tol;
         A(values).data[k] = value;
         A(residuals).data[k] = (double)residual;

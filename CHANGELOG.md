@@ -4,6 +4,8 @@ All notable changes to Arda are recorded here. Planned features are documented i
 
 ## Unreleased
 
+- Keep eigenpair verification and verified export reliable when rescaling the candidate vector.
+
 - Correct explicit Float64 and CSR transpose accumulation and LSQR/LSMR convergence checks under cancellation.
 
 - Record fresh-source Mandos cloud acceptance and independent Julia and PETSc numerical comparisons. [Cloud acceptance](docs/MANDOS_ACCEPTANCE.md)

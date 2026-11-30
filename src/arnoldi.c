@@ -52,7 +52,7 @@ static double lift_pair(LinearOperator op, const double *basis, int steps, int c
         real_out[i * width] = x[i] = (double)(x[i] / norm);
         imag_out[i * width] = y[i] = (double)(y[i] / norm);
     }
-    return (double)solver_eigen_residual(op, re, im, x, y, 1, ax, ay);
+    return (double)solver_eigen_residual(op, re, im, x, y, ax, ay);
 }
 #endif
 
