@@ -161,8 +161,10 @@ def gap(left, right, before_left):
         return b""
     if right in {"(", "["} and left in {"ID", ")", "]", "pedo"}:
         return b""
+    if left == "not":
+        return b" "
     if left in {"-", "!"} and before_left not in OPERANDS:
-        return None  # Keep both unary spellings, including the space in "not x".
+        return None
     if left in OPERATORS or right in OPERATORS or left in {",", ":"}:
         return b" "
     return None

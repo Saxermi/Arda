@@ -87,7 +87,8 @@ typedef enum {
     T_FFIELD,
     T_FEND,
     T_WITH,
-    T_YIELD
+    T_YIELD,
+    T_NOT
 } TokenType;
 typedef struct {
     TokenType t;

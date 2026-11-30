@@ -86,7 +86,7 @@ static TokenType keyword(const char *s) {
         {"tenna", T_TENNA},   {"while", T_TENNA},   {"pedo", T_PEDO},   {"print", T_PEDO},
         {"nae", T_TRUE},      {"true", T_TRUE},     {"law", T_FALSE},   {"false", T_FALSE},
         {"mun", T_NIL},       {"nil", T_NIL},       {"break", T_BREAK}, {"continue", T_CONTINUE},
-        {"and", T_AND},       {"or", T_OR},         {"not", T_BANG},    {"an", T_FOR},
+        {"and", T_AND},       {"or", T_OR},         {"not", T_NOT},    {"an", T_FOR},
         {"for", T_FOR},       {"in", T_IN},         {"nost", T_CLASS},  {"class", T_CLASS},
         {"tol", T_IMPORT},    {"import", T_IMPORT}, {"as", T_AS},       {"try", T_TRY},
         {"catch", T_CATCH},   {"throw", T_THROW},   {"raise", T_THROW}, {"pass", T_PASS},
@@ -106,7 +106,7 @@ const char *tokname(TokenType t) {
                               "ai",       "tenna", "pedo", "true",  "false",   "nil",    "break",
                               "continue", "for",   "in",   "class", "import",  "as",     "try",
                               "catch",    "throw", "pass", "elif",  "lambda",  "->",     "FSTRING",
-                              "FIELD",    "FEND",  "with", "yield"};
+                              "FIELD",    "FEND",  "with", "yield", "not"};
     return n[t];
 }
 

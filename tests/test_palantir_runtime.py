@@ -44,6 +44,23 @@ class PalantirTests(unittest.TestCase):
                 self.assertNotEqual(fail.returncode, 0)
                 self.assertIn("managed VM memory limit exceeded", fail.stderr)
 
+    def test_not_precedence_and_comparison_chain_diagnostics(self):
+        self.run_code("""
+            let visits = 0
+            def value():
+                visits = visits + 1
+                return 3
+            print(not 3 in [1,2], !3 in [1,2], (not 3) in [1,2])
+            print(not 1 == 2, not not 3 > 1, (1 < 2) == (3 < 4))
+            print(not value() == 3 and value() == 3, visits)
+            pedo(not 3 in [1,2] or value() == 3, visits)
+        """, "nae law law\nnae nae nae\nlaw 1\nnae 1")
+        for source in ("print(1 < 2 < 3)", "print(1 < 2 == true)", "print(1 == 2 in [2])"):
+            with self.subTest(source=source):
+                self.run_code(source, error="comparison chains require explicit parentheses")
+                self.run_code(source, error="comparison chains require explicit parentheses",
+                              flags=("check",))
+
     def test_collections_and_bounded_ranges(self):
         self.run_code("""
             let a = (1, "x", (3,))

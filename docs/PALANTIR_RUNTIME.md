@@ -2,6 +2,21 @@
 
 *Development codename: Palantír*
 
+## Logical operators and comparisons
+
+From tightest to loosest, expressions bind postfix operations, unary `-` and
+`!`, multiplication/division/remainder, addition/subtraction, a single
+comparison, word `not`, `and`, `or`, then assignment. Ordered comparisons,
+equality and `in` all count as comparisons for this rule. For example,
+`not 3 in [1,2]` evaluates as `not (3 in [1,2])`. To preserve the old
+word-negation order, use `(not 3) in [1,2]`. Symbolic `!` retains its
+tight binding. Parenthesize a negated operand of a comparison.
+
+Write `(a < b) and (b < c)` for a pair of comparisons, with an explicit
+temporary if evaluating `b` once matters. An unparenthesized comparison
+chain is a syntax error. A comparison of parenthesized results, such as
+`(a < b) == (c < d)`, is allowed.
+
 ## 0.22.0 Language contracts
 
 | Feature | Contract |
