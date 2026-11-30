@@ -33,7 +33,8 @@ checked against recomputed products. Reported stops include `converged`, `least_
 For explicit dense Float64, typed Float64 and CSR, LSQR/LSMR use compensated transpose
 products and a two-component recomputation of `b-Ax` for the stopping tests. The
 normal-residual computation applies the transpose to both components and carries a
-rounding bound into the test. The reported residuals are estimates of the same
+rounding bound into the test. Where ordinary products leave a stopping decision
+ambiguous, a second pass recovers product rounding errors with fused multiply-add. The reported residuals are estimates of the same
 metrics. A residual estimate below tolerance with an inconclusive bound can produce
 a nonconverged `stagnation` result. Structured operators keep their primal-residual
 check. Their rounded products can report a normal-residual estimate, with no

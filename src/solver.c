@@ -212,7 +212,10 @@ void solver_trace(SolverProblem *p, long double estimate) {
 Val solver_report(SolverProblem *p, Obj *solution, const char *method, size_t bytes) {
     long double residual, normal = 0;
     if (p->least_squares) {
-        if (!solver_least_check(p, false, &residual, &normal)) {
+        if (p->stop == STOP_CONVERGED || p->stop == STOP_LEAST_SQUARES) {
+            residual = p->checked_residual;
+            normal = p->checked_normal;
+        } else if (!solver_least_check(p, false, &residual, &normal)) {
             if (!isfinite(residual) || !isfinite(normal))
                 p->stop = STOP_BREAKDOWN;
             else if (residual <= p->options.tolerance || normal <= p->options.tolerance)
