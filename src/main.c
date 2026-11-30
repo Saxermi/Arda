@@ -185,7 +185,8 @@ static void help(void) {
          "commands: run repl check fmt test doc build profile bench explain slurm lock cache lsp "
          "debug kernel\n"
          "runtime options: --gc-profile --max-instructions=N --max-stack=N "
-         "--max-frames=N --max-vm-bytes=N --interruptible --no-file-io");
+         "--max-frames=N --max-vm-bytes=N --interruptible --no-file-io\n"
+         "--interruptible uses serial pointwise IR blocks for cancellation polling.");
 }
 
 /* Use the native runner when a file has no project manifest. Project
