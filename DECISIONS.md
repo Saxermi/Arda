@@ -2,6 +2,25 @@
 
 Record the question, evidence, decision or recommendation, and when to revisit it. Use **Proposed** while a decision is open and **Accepted** once it is agreed. Link to the benchmark or roadmap that supports each entry.
 
+## 2026-11-29 — Mandos performance and MPI evidence
+
+**Status** — Implemented for the cloud audit and open to owner revision
+
+- **Benchmark timing.** Verify full-precision outputs and measure sustained kernels separately from total process time. Interleave AMDE modes with an identical disabled run to expose timing noise. This gives separate workload, startup and RSS evidence. A single end-to-end timer would be simpler and would combine startup, compilation and numerical work.
+- **Distributed verification.** Add optional PCG with a separately generated right-hand side and collect MPI topology, rank-level memory and residuals. This exercises the stated tolerance and preserves the lighter SpMV and checkpoint workflow. A gathered solution checked by a serial reference would be simpler to inspect and would need central memory that grows with the entire problem.
+- **Pilot qualification.** Keep repeatable local pilot runs and external participant observations as distinct evidence. Local runs establish fixture correctness. Independent pilot users bring realistic data and workflow constraints, and their results require access to those users and data.
+
+[Validation report](docs/MANDOS_VALIDATION.md) · [Cloud acceptance](docs/MANDOS_ACCEPTANCE.md)
+
+## 2026-11-29 — Mandos validation input and output contracts
+
+**Status** — Implemented for the first audit pass and open to owner revision
+
+- **Seeded input checks.** Check local reproducible source, sparse, file and shape cases using the public CLI, so the same cases can be compared across compiler and sanitizer builds. A guided fuzzer could explore deeper paths and would need instrumentation, a maintained corpus and a separate runner.
+- **Numerical data.** Read Arda's Float64 tensor export directly for independent comparisons. This preserves every value and exercises file interchange. Explicit 17-digit text output could make the values easier to inspect and would need a round-trip precision contract across the runtime formatters.
+
+[Mandos validation and results](docs/MANDOS_VALIDATION.md)
+
 ## 2026-11-29 — Imladris measurements, documentation and reproduction
 
 **Status** — Implemented in 0.27.3–0.27.4 and open to owner revision

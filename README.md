@@ -18,6 +18,11 @@ and inspect formulas and assumptions in the CLI, editor or notebook. Verify
 dataset and source fingerprints before reproducing a run.
 [Developer tools and CPU tutorial](docs/IMLADRIS_TOOLS.md)
 
+The Mandos audit exercises portability, numerical correctness, performance,
+scientific documentation and local MPI scaling. Cloud acceptance passed,
+and the report tracks the remaining external and physical hardware evidence.
+[Mandos validation](docs/MANDOS_VALIDATION.md) · [Cloud acceptance](docs/MANDOS_ACCEPTANCE.md)
+
 Train small models with synchronous MPI data parallelism and replicated
 AdamW state. Export static formulas for layers, attention, losses and the
 chain rule. Record timings, memory and accuracy tolerances with

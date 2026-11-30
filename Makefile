@@ -16,6 +16,8 @@ LLVM ?= 0
 LLVM_CONFIG ?= llvm-config
 MPICC ?= mpicc
 MPIEXEC ?= mpirun
+FUZZ_SEED ?= 20261129
+FUZZ_CASES ?= 48
 override CPPFLAGS += -D_XOPEN_SOURCE=700
 CFLAGS ?= -std=c11 -O2 -g -Wall -Wextra -Wpedantic
 override CFLAGS += -pthread
@@ -76,7 +78,7 @@ BIN := $(BUILD)/arda
 STAMP := $(BUILD)/flags.txt
 GENERATED := src/compute_source.h src/ode_source.h src/opt_source.h src/numerics_source.h src/uncertainty_source.h src/sim_source.h src/nn_source.h src/sciml_source.h src/distnn_source.h src/mlreport_source.h
 FORMAT_FILES := $(filter-out $(GENERATED) src/native_mathml.h,$(wildcard src/*.c src/*.h)) include/arda.h tests/host_embed.c
-.PHONY: all arda libarda.a libarda.so test test-reference test-host test-python test-mpi sanitize clean FORCE check-generated format format-check
+.PHONY: fuzz all arda libarda.a libarda.so test test-reference test-host test-python test-mpi sanitize clean FORCE check-generated format format-check
 all: arda libarda.a libarda.so
 arda: $(BIN)
 	ln -sfn $(BIN) $@
@@ -141,6 +143,10 @@ check-mathml:
 
 test: arda
 	ARDA_BIN="$(abspath $(BIN))" $(PYTHON) -m unittest discover -s tests -v
+
+fuzz: $(BIN)
+	$(PYTHON) tests/fuzz_mandos.py --binary "$(abspath $(BIN))" --seed "$(FUZZ_SEED)" --cases "$(FUZZ_CASES)"
+
 # Optional dependencies: numpy and scipy, installed in the development environment.
 test-reference: arda
 	ARDA_BIN="$(abspath $(BIN))" $(PYTHON) -m unittest discover -s tests -p 'reference_*.py' -v
