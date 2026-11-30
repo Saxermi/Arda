@@ -237,8 +237,8 @@ long double solver_eigen_residual(LinearOperator op, double re, double im, const
         } else
             add_norm(&difference, fabsl(au - lr * u));
     }
-    return relative(norm_value(difference), norm_value(applied) +
-                                                hypotl(lr, li) * norm_value(original));
+    return relative(norm_value(difference),
+                    norm_value(applied) + hypotl(lr, li) * norm_value(original));
 }
 
 static bool exact_scale(size_t n, double *x, double *y, int shift) {
@@ -257,8 +257,7 @@ static bool exact_scale(size_t n, double *x, double *y, int shift) {
 }
 
 static long double eigen_check(VM *v, const LinopContext *ctx, LinearOperator op, Val eigenvalue,
-                               Val vector, double *w,
-                               bool complex, Obj *out) {
+                               Val vector, double *w, bool complex, Obj *out) {
     size_t n = op.cols;
     double *x = w, *ax = w + n, *y = complex ? ax + n : NULL, *ay = complex ? y + n : NULL;
     double re = isobj(eigenvalue, O_COMPLEX) ? eigenvalue.o->as.cplx.re : asnum(v, eigenvalue);
@@ -289,8 +288,7 @@ static long double eigen_check(VM *v, const LinopContext *ctx, LinearOperator op
             continue;
         exponent = scales[i];
         long double residual = solver_eigen_residual(op, re, im, x, y, ax, ay);
-        if (isfinite(residual) &&
-            (lambda || residual || linop_zero_product_in_range(ctx, n, x, y)))
+        if (isfinite(residual) && (lambda || residual || linop_zero_product_in_range(ctx, n, x, y)))
             return residual;
     }
     return INFINITY;
@@ -339,7 +337,8 @@ Val solver_verify(VM *v, int which, int argc, Val *args) {
         vmerror_kind(v, "shape", "invalid verification operator dimensions");
     bool complex = which == 1 && (isobj(args[1], O_COMPLEX) || isobj(args[2], O_MAP));
     size_t count = which == 0 ? 2 * m + n : which == 2 ? 2 * (m + n) : (complex ? 4 : 2) * n;
-    size_t bytes = count * sizeof(double), extra = 0, op_bytes = linop_workspace(v, object, which == 2);
+    size_t bytes = count * sizeof(double), extra = 0,
+           op_bytes = linop_workspace(v, object, which == 2);
     if (opts.condition) {
         bool diagonal = object->type == O_LINOP && object->as.linop.kind == LINOP_DIAGONAL;
         if (!diagonal && (object->type != O_ARRAY || m != n || n > 128))

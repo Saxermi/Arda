@@ -1279,7 +1279,7 @@ Val tensor_stream_stats(VM *v, Val path_value, Val block, bool plan_only, bool p
     uint64_t samples = m.count + m.real.count;
     long double mean = m.real.count ? scaled_moments_mean(&m.real) : real_sample(m.origin) + m.mean;
     long double variance = m.real.count ? scaled_moments_spread(&m.real, 0, false)
-                          : m.count     ? m.squares / m.count
+                           : m.count    ? m.squares / m.count
                                         : 0;
     if (fabsl(mean) > DBL_MAX || variance > DBL_MAX)
         vmerror(v, "streaming moments exceed the Float64 range");

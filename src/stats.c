@@ -189,8 +189,8 @@ static Val dispersion(VM *v, Obj *x, Val correction, int standard_deviation) {
     ScaledMoments state = {0};
     for (int i = 0; i < n; i++)
         scaled_moments_update(&state, element(x, i));
-    return number(representable(v, scaled_moments_spread(&state, (uint64_t)correction.i,
-                                                        standard_deviation)));
+    return number(representable(
+        v, scaled_moments_spread(&state, (uint64_t)correction.i, standard_deviation)));
 }
 
 static Val distribution(VM *v, int op, Val *args) {

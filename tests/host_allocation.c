@@ -54,9 +54,11 @@ static void test_vm(unsigned flags) {
     assert(arda_vm_new(ARDA_ABI_VERSION, flags, &vm) == ARDA_OK);
     ArdaValue *source;
     assert(arda_tensor_copy(vm, &dense, &source) == ARDA_OK);
-    assert(arda_eval(vm, "import compute as c\nimport sparse as sp\n"
-                        "let t0=c.memory_stats()[\"tensor_heap_bytes\"]\n"
-                        "let s0=sp.memory()[\"used\"]", "allocations.arda") == ARDA_OK);
+    assert(arda_eval(vm,
+                     "import compute as c\nimport sparse as sp\n"
+                     "let t0=c.memory_stats()[\"tensor_heap_bytes\"]\n"
+                     "let s0=sp.memory()[\"used\"]",
+                     "allocations.arda") == ARDA_OK);
 
     const int allocations[] = {4, 4, 3, 5};
     int callbacks = 0;
@@ -82,10 +84,12 @@ static void test_vm(unsigned flags) {
             assert(remaining == -1);
             assert(status == ARDA_NOMEM && !result && callbacks == 0);
             assert(!strcmp(arda_last_error(vm)->code, "allocation"));
-            assert(arda_eval(vm, "if c.memory_stats()[\"tensor_heap_bytes\"] != t0 or "
-                                "sp.memory()[\"used\"] != s0:\n"
-                                "    raise {\"code\":\"accounting\",\"message\":\"bytes retained\"}\n"
-                                "let control = 40+2", "after-fault.arda") == ARDA_OK);
+            assert(arda_eval(vm,
+                             "if c.memory_stats()[\"tensor_heap_bytes\"] != t0 or "
+                             "sp.memory()[\"used\"] != s0:\n"
+                             "    raise {\"code\":\"accounting\",\"message\":\"bytes retained\"}\n"
+                             "let control = 40+2",
+                             "after-fault.arda") == ARDA_OK);
             assert(arda_get(vm, "control", &result) == ARDA_OK);
             int64_t control;
             assert(arda_read_int(result, &control) == ARDA_OK && control == 42);

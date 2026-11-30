@@ -121,7 +121,8 @@ static Obj *fft(VM *v, Obj *a, int inv) {
             wide = fabs(A(a).data[i]) > limit;
     }
     if (wide && 2 * (size_t)n * (sizeof(double) + sizeof(FftPart)) > tensor_memory_available(v))
-        vmerror_kind(v, "memory_budget", "inverse FFT output and range workspace exceed the budget");
+        vmerror_kind(v, "memory_budget",
+                     "inverse FFT output and range workspace exceed the budget");
     Obj *o = array_new(v, 2, n, 2);
     double *p = A(o).data;
     for (int i = 0; i < n; i++) {

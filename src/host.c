@@ -521,8 +521,12 @@ int arda_csr_copy(ArdaVM *vm, const ArdaCSR *csr, ArdaValue **out) {
         memcpy(values, csr->values, csr->nnz * sizeof *values);
     }
     gc_adopt_object(v, obj, O_SPARSE, 0);
-    obj->as.sparse = (Sparse){.rows = csr->rows, .cols = csr->cols, .csr = true,
-                              .nnz = csr->nnz, .offset = row_offsets, .col = columns,
+    obj->as.sparse = (Sparse){.rows = csr->rows,
+                              .cols = csr->cols,
+                              .csr = true,
+                              .nnz = csr->nnz,
+                              .offset = row_offsets,
+                              .col = columns,
                               .values = values};
     account(v, obj, 0, offsets + entries);
     root_handle(vm, handle, objval(obj));

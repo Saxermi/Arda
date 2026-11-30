@@ -147,7 +147,7 @@ static int market_write(FILE *f, const Sparse *s, int symmetric) {
             if (symmetric && s->col[j] > row)
                 break;
             if (numeric_fprintf(f, "%zu %" PRIu32 " %.17g\n", row + 1, s->col[j] + (uint32_t)1,
-                        s->values[j]) < 0)
+                                s->values[j]) < 0)
                 return 0;
         }
     }

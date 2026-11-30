@@ -79,8 +79,7 @@ static void residual_row(const LinopContext *ctx, size_t i, size_t n, const doub
         product(column, a, row.high);
         product(column, a, row.low);
         if (row.error && a)
-            column->error =
-                upward_add(column->error, nextafterl(fabsl(a) * row.error, INFINITY));
+            column->error = upward_add(column->error, nextafterl(fabsl(a) * row.error, INFINITY));
     }
 }
 
@@ -105,7 +104,8 @@ static bool within(long double upper, long double lower, double tolerance) {
     return nextafterl(relative, INFINITY) <= tolerance;
 }
 
-bool solver_least_check(SolverProblem *p, bool initial, long double *residual, long double *normal) {
+bool solver_least_check(SolverProblem *p, bool initial, long double *residual,
+                        long double *normal) {
     size_t m = p->op.rows, n = p->op.cols;
     if (!p->least_columns || fegetround() != FE_TONEAREST) {
         if (initial) {
@@ -129,8 +129,8 @@ bool solver_least_check(SolverProblem *p, bool initial, long double *residual, l
     memset(columns, 0, n * sizeof(*columns));
     ResidualNorm r = {0}, g = {0};
     for (size_t i = 0; i < m; i++)
-        residual_row(p->least_context, i, n, initial ? NULL : p->x, p->b[i],
-                     initial ? NULL : &r, columns);
+        residual_row(p->least_context, i, n, initial ? NULL : p->x, p->b[i], initial ? NULL : &r,
+                     columns);
     for (size_t j = 0; j < n; j++) {
         include(&g, columns[j]);
         if (initial)

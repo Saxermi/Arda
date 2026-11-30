@@ -244,7 +244,15 @@ static Node *unary(Parser *p) {
     return postfix(p);
 }
 
-typedef enum { PREC_UNARY, PREC_MUL, PREC_ADD, PREC_COMPARE, PREC_NOT, PREC_AND, PREC_OR } Precedence;
+typedef enum {
+    PREC_UNARY,
+    PREC_MUL,
+    PREC_ADD,
+    PREC_COMPARE,
+    PREC_NOT,
+    PREC_AND,
+    PREC_OR
+} Precedence;
 
 static bool comparison(TokenType t) {
     return t == T_LT || t == T_LE || t == T_GT || t == T_GE || t == T_IN || t == T_EQEQ ||

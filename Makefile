@@ -79,7 +79,7 @@ LIBOBJ := $(filter-out $(BUILD)/main.o,$(OBJ))
 BIN := $(BUILD)/arda
 STAMP := $(BUILD)/flags.txt
 GENERATED := src/compute_source.h src/ode_source.h src/opt_source.h src/numerics_source.h src/uncertainty_source.h src/sim_source.h src/nn_source.h src/sciml_source.h src/distnn_source.h src/mlreport_source.h
-FORMAT_FILES := $(filter-out $(GENERATED) src/native_mathml.h,$(wildcard src/*.c src/*.h)) include/arda.h tests/host_embed.c
+FORMAT_FILES := $(filter-out $(GENERATED) src/native_mathml.h,$(wildcard src/*.c src/*.h)) include/arda.h tests/host_embed.c tests/host_allocation.c
 .PHONY: fuzz all install test-install arda libarda.a libarda.so test test-reference test-host test-host-allocation test-python test-mpi sanitize clean FORCE check-generated format format-check
 all: arda libarda.a libarda.so
 arda: $(BIN)

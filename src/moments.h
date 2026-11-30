@@ -38,7 +38,7 @@ static inline void scaled_moments_update(ScaledMoments *state, double value) {
     int shift = -state->exponent;
     long double delta = (long double)value - state->origin;
     long double centered = isfinite(delta) ? scalbnl(delta, shift)
-                                          : scalbnl(value, shift) - scalbnl(state->origin, shift);
+                                           : scalbnl(value, shift) - scalbnl(state->origin, shift);
     moments_update(++state->count, centered, &state->mean, &state->squares);
 }
 

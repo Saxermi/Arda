@@ -14,10 +14,7 @@ static void csr_apply(const void *context, const double *x, size_t xs, double *y
 }
 
 LinearOperator sparse_operator(const Sparse *s) {
-    return (LinearOperator){.rows = s->rows,
-                            .cols = s->cols,
-                            .context = s,
-                            .apply = csr_apply};
+    return (LinearOperator){.rows = s->rows, .cols = s->cols, .context = s, .apply = csr_apply};
 }
 
 static void finite_elements(VM *v, Obj *o) {

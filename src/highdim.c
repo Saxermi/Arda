@@ -112,8 +112,8 @@ static void dense_apply(const void *context, const double *x, size_t xs, double 
  * including on targets where long double has Float64 precision. */
 void linear_sum_add(LinearSum *state, long double x) {
     long double total = state->sum + x;
-    state->correction += fabsl(state->sum) >= fabsl(x) ? (state->sum - total) + x
-                                                     : (x - total) + state->sum;
+    state->correction +=
+        fabsl(state->sum) >= fabsl(x) ? (state->sum - total) + x : (x - total) + state->sum;
     state->sum = total;
 }
 
