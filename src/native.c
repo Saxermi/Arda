@@ -111,7 +111,7 @@ char *value_string(Val v) {
     case V_MISSING:
         return copystr("<missing>");
     case V_NUM:
-        snprintf(b, sizeof b, "%.15g", v.n);
+        numeric_snprintf(b, sizeof b, "%.15g", v.n);
         return copystr(b);
     case V_OBJ:
         if (isobj(v, O_AD))
@@ -129,7 +129,7 @@ char *value_string(Val v) {
         } else if (isobj(v, O_FACTOR)) {
             snprintf(b, sizeof b, "<linear algebra factor>");
         } else if (isobj(v, O_COMPLEX)) {
-            snprintf(b, sizeof b, "(%.15g%+.15gi)", v.o->as.cplx.re, v.o->as.cplx.im);
+            numeric_snprintf(b, sizeof b, "(%.15g%+.15gi)", v.o->as.cplx.re, v.o->as.cplx.im);
         } else if (isobj(v, O_LINOP)) {
             snprintf(b, sizeof b, "<linear operator shape=%dx%d>", v.o->as.linop.rows,
                      v.o->as.linop.cols);
@@ -373,7 +373,7 @@ Val native_call(VM *v, int id, int argc, Val *a) {
                 vmerror(v, "integer overflow");
             return integer((int64_t)i);
         }
-        double d = strtod(s, &end);
+        double d = numeric_strtod(s, &end);
         if (end == s || *end)
             vmerror(v, "invalid number");
         return number(d);
@@ -488,7 +488,7 @@ Val native_call(VM *v, int id, int argc, Val *a) {
         if (isobj(a[0], O_STRING)) {
             const char *s = asstr(v, a[0]);
             char *e;
-            double d = strtod(s, &e);
+            double d = numeric_strtod(s, &e);
             if (e == s || *e)
                 vmerror(v, "invalid float");
             return number(d);

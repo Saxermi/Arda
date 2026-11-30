@@ -67,7 +67,7 @@ static bool write_scalar(RecordOutput *out, Val value, bool json) {
         if (!isfinite(value.n))
             return invalid();
         if (json) {
-            snprintf(repr, sizeof repr, "%.17g", value.n);
+            numeric_snprintf(repr, sizeof repr, "%.17g", value.n);
             return record_text(out, repr);
         }
         tag = META_REAL;

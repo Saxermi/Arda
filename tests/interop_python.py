@@ -1,4 +1,10 @@
 """Python host and optional NumPy/SciPy interoperability tests."""
+from concurrent.futures import ThreadPoolExecutor
+import json
+import locale
+import math
+from pathlib import Path
+import tempfile
 import unittest
 import weakref
 
@@ -16,6 +22,55 @@ except ImportError:
 
 
 class HostTests(unittest.TestCase):
+    def test_numeric_locale_independence_in_parallel_vms(self):
+        original = locale.setlocale(locale.LC_NUMERIC)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            matrix = root / "matrix.mtx"
+            matrix.write_text("%%MatrixMarket matrix coordinate real general\n1 1 1\n1 1 1.5\n")
+
+            def evaluate(index):
+                output = root / f"copy-{index}.mtx"
+                with VM(file_io=True, gc_stress=True) as vm:
+                    vm.eval(f"""
+import sparse as sp
+let entries = len([1,5])
+def combine(a,b):
+    return a*10+b
+
+let named = combine(a:1,b:5)
+let literal = 1.25e+1
+let converted = float("1.5")
+let text = str(converted)
+let min_int = -9223372036854775808
+let neg_zero = -0.0
+let hex_float = 0x1.8p1
+sp.write_mm({json.dumps(str(output))},sp.read_mm({json.dumps(str(matrix))}))
+""")
+                    values = []
+                    for name in ("entries", "named", "literal", "converted", "text", "min_int", "neg_zero",
+                                 "hex_float"):
+                        with vm.get(name) as value:
+                            values.append(value.scalar())
+                self.assertTrue(output.read_text().endswith("1 1 1.5\n"))
+                self.assertIs(type(values[0]), int)
+                self.assertIs(type(values[2]), float)
+                self.assertEqual(math.copysign(1, values[6]), -1)
+                return values
+
+            try:
+                for name in ("C", "de_DE.utf8"):
+                    try:
+                        selected = locale.setlocale(locale.LC_NUMERIC, name)
+                    except locale.Error:
+                        self.skipTest(f"{name} is unavailable")
+                    with ThreadPoolExecutor(max_workers=4) as pool:
+                        snapshots = list(pool.map(evaluate, range(8)))
+                    self.assertEqual(locale.setlocale(locale.LC_NUMERIC), selected)
+                    self.assertEqual(snapshots, [[2, 15, 12.5, 1.5, "1.5", -(2**63), -0.0, 3.0]] * 8)
+            finally:
+                locale.setlocale(locale.LC_NUMERIC, original)
+
     def test_scalar_calls_isolation_and_recovery(self):
         with VM(gc_stress=True) as a, VM() as b:
             a.eval("def identity(x):\n    collect()\n    return x")

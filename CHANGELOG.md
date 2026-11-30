@@ -4,6 +4,8 @@ All notable changes to Arda are recorded here. Planned features are documented i
 
 ## Unreleased
 
+- Keep numeric source tokens, conversions and serialized decimal points independent of the host locale.
+
 - Avoid intermediate overflow in both inverse FFT entry points.
 
 - Share range-safe centered moments across dense, online and real file streaming statistics.

@@ -64,7 +64,7 @@ static void numa_snapshot(FILE *output) {
     const char *separator = "";
     for (unsigned node = 0; node < MAX_NODES; node++)
         if (pages[node]) {
-            fprintf(output, "%s\"%u\":%" PRIu64, separator, node, pages[node]);
+            numeric_fprintf(output, "%s\"%u\":%" PRIu64, separator, node, pages[node]);
             separator = ",";
         }
     fputc('}', output);
@@ -118,12 +118,12 @@ bool cli_profile_finish(const CliProfile *profile, const VM *v, const GCProfile 
         return false;
     double elapsed = (double)(end.tv_sec - profile->start.tv_sec) +
                      (double)(end.tv_nsec - profile->start.tv_nsec) * 1e-9;
-    fprintf(output,
+    numeric_fprintf(output,
             "{\"schema\":1,\"kind\":\"arda_profile\",\"arda_version\":\"%s\","
             "\"exit_status\":%d,\"wall_seconds\":%.9f,",
             ARDA_VERSION, status, elapsed);
     if (usage_available) {
-        fprintf(output,
+        numeric_fprintf(output,
                 "\"user_cpu_seconds\":%.6f,\"system_cpu_seconds\":%.6f,"
                 "\"minor_faults\":%ld,\"major_faults\":%ld,",
                 time_value(usage.ru_utime) - time_value(profile->usage.ru_utime),
@@ -137,10 +137,10 @@ bool cli_profile_finish(const CliProfile *profile, const VM *v, const GCProfile 
     }
     uint64_t rss = process_peak_rss(&usage);
     if (rss)
-        fprintf(output, "\"peak_rss_bytes\":%" PRIu64 ",", rss);
+        numeric_fprintf(output, "\"peak_rss_bytes\":%" PRIu64 ",", rss);
     else
         fputs("\"peak_rss_bytes\":null,", output);
-    fprintf(output,
+    numeric_fprintf(output,
             "\"gc\":{\"sweeps\":%zu,\"total_sweep_ns\":%" PRIu64 ",\"max_sweep_ns\":%" PRIu64
             ",\"peak_managed_bytes\":%zu},"
             "\"peak_tensor_budgeted_bytes\":%zu,\"io\":",
@@ -148,7 +148,7 @@ bool cli_profile_finish(const CliProfile *profile, const VM *v, const GCProfile 
     if (io_available) {
         const char *separator = "{";
         for (size_t i = 0; i < sizeof io_names / sizeof *io_names; i++) {
-            fprintf(output, "%s\"%s\":%" PRIu64, separator, io_names[i],
+            numeric_fprintf(output, "%s\"%s\":%" PRIu64, separator, io_names[i],
                     io[i] >= profile->io[i] ? io[i] - profile->io[i] : 0);
             separator = ",";
         }
@@ -160,7 +160,7 @@ bool cli_profile_finish(const CliProfile *profile, const VM *v, const GCProfile 
     numa_snapshot(output);
     fputs(",\"mpi\":", output);
     if (ranks > 0)
-        fprintf(output,
+        numeric_fprintf(output,
                 "{\"rank\":%d,\"ranks\":%d,\"finalize_seconds\":%.9f,"
                 "\"api_calls\":%" PRIu64 ",\"api_seconds\":%.9f}",
                 rank, ranks, finalize_seconds, v->mpi_profile->calls, v->mpi_profile->seconds);

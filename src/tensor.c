@@ -186,7 +186,7 @@ static void print_rec(Obj *x, int d, size_t off, size_t *shown) {
         }
         size_t j = off + (size_t)i * A(x).stride[d];
         if (d + 1 == A(x).rank) {
-            printf("%.15g", A(x).data[j]);
+            numeric_fprintf(stdout, "%.15g", A(x).data[j]);
             (*shown)++;
         } else
             print_rec(x, d + 1, j, shown);

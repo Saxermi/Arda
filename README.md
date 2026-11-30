@@ -476,7 +476,7 @@ Both keyword spellings are supported and can be mixed. Each pair maps to the sam
 | `nost` | `class` | Class |
 | `tol` | `import` | Module import |
 
-Blocks use `:` and spaces for indentation; semicolons and indentation tabs are rejected. Strings are UTF-8 and index Unicode code points. Integer arithmetic is checked signed 64-bit; floating-point arithmetic uses double precision. Bare standard-module names resolve through the standard library. Quoted paths resolve from the importing file. Modules are cached per VM. Use ordinary English scientific API names regardless of keyword dialect.
+Blocks use `:` and spaces for indentation; semicolons and indentation tabs are rejected. Strings are UTF-8 and index Unicode code points. Integer arithmetic is checked signed 64-bit; floating-point arithmetic uses double precision. Numeric literals and numeric conversions use a decimal point independently of the host locale. Bare standard-module names resolve through the standard library. Quoted paths resolve from the importing file. Modules are cached per VM. Use ordinary English scientific API names regardless of keyword dialect.
 
 ## Tools and project layout
 

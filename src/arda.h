@@ -19,6 +19,11 @@
 _Noreturn void die(const char *fmt, ...);
 void *mem(size_t n);
 void *resize(void *p, size_t n);
+double numeric_strtod(const char *text, char **end);
+int numeric_snprintf(char *dest, size_t size, const char *format, ...);
+int numeric_vsnprintf(char *dest, size_t size, const char *format, va_list args);
+int numeric_vfprintf(FILE *dest, const char *format, va_list args);
+int numeric_fprintf(FILE *dest, const char *format, ...);
 char *copystr(const char *s);
 char *slice(const char *s, size_t n);
 char *readfile(const char *path);
