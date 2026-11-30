@@ -245,6 +245,10 @@ workspace and remaining budget where applicable.
   record. Verified export using that schema requires a live recomputation.
   Attach estimates, plans, units and manifests with `cost`, `plan`, `units`
   and `reproduction`.
+- `compute.cpu()` distinguishes the last packed matmul's selected backend,
+  Arda-requested threads and observed workers. When CBLAS controls the
+  team, the two worker fields are `mun`. They are also `mun` before any
+  packed matmul runs.
 - Supply `compute.manifest` a map from logical names to
   `{"path": ..., "max_bytes": ...}` specifications. Save the result with
   `experiment.save`. Later, `compute.reproduce(manifest, approved_inputs)`

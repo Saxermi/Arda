@@ -82,7 +82,12 @@ static Val cpu_info(VM *v) {
     field(v, map, "auto_matmul", objval(string(v, cpu_matmul_auto(v))));
     field(v, map, "vector_math_available", boolean(cpu_vector_math_available(v)));
     field(v, map, "native_threads_available", boolean(cpu_parallel_available()));
-    field(v, map, "last_packed_matmul_threads", integer(v->last_matmul_threads));
+    field(v, map, "last_packed_matmul_backend",
+          v->last_matmul_backend ? objval(string(v, v->last_matmul_backend)) : nil());
+    field(v, map, "last_packed_matmul_requested_threads",
+          v->last_matmul_requested_threads ? integer(v->last_matmul_requested_threads) : nil());
+    field(v, map, "last_packed_matmul_threads",
+          v->last_matmul_threads ? integer(v->last_matmul_threads) : nil());
     return objval(map);
 }
 

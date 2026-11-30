@@ -215,10 +215,13 @@ pre-1.0 hardware acceptance. [MPI tests](../tests/mpi_local.py) · [Hardware mat
 Pointwise IR runs serially under `arda --interruptible` so the VM can
 poll for cancellation between bounded blocks. This policy applies from the
 start of the run. For example, a two-worker request still appears as
-`requested_threads=2` in `ir.inspect`, while `ir.run` reports one worker
-for the completed interruptible run. Use the returned team when recording
-benchmarks. A trace also executes serially. Ordinary eligible OpenMP runs
-may use the requested team subject to the kernel and workspace limits.
+`requested_threads=2` in `ir.inspect`, together with
+`thread_policy="serial_interruptible"`. `ir.run` reports the same reason
+and the observed one-worker team. A trace reports `serial_trace` and one
+worker. Ordinary pointwise runs report `pointwise` and may use the
+requested OpenMP team subject to kernel and workspace limits. Contractions
+report `compute_plan` and use the underlying plan's policy. An external
+CBLAS team's unobservable size is reported as `mun`.
 
 ### Cold and warm native execution
 

@@ -664,7 +664,7 @@ void vm_init(VM *v, int stress) {
     v->frame_limit = ARDA_MAX_FRAMES;
     v->vm_byte_limit = SIZE_MAX;
     v->cpu_features = cpu_detect();
-    v->native_threads = v->last_matmul_threads = 1;
+    v->native_threads = 1;
     v->next_gc = 65536;
     v->sparse_limit = SIZE_MAX;
     v->tensor_memory.limit = tensor_memory_unlimited();

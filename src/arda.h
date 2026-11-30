@@ -606,7 +606,8 @@ typedef struct VM {
     size_t ng, gcap, live, bytes, next_gc, cycles;
     int marking, stress;
     unsigned cpu_features;
-    int matmul_kernel, native_threads, last_matmul_threads;
+    int matmul_kernel, native_threads, last_matmul_threads, last_matmul_requested_threads;
+    const char *last_matmul_backend;
     bool vector_math;
     size_t sparse_bytes, sparse_limit;
     TensorMemory tensor_memory;

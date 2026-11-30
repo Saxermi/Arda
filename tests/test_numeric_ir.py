@@ -32,6 +32,23 @@ class NumericIrTests(unittest.TestCase):
         """, "float64 [3] fused 0 [0, -0, 10]\nnae nae nae\n"
              "float64 [3] fused 0 [0, -0, 10]\nnae nae nae", stress=True)
 
+    def test_interruptible_plan_reports_serial_execution_policy(self):
+        code = """
+        import ir
+        import tensor as t
+        def kernel(a,b):
+            return a*b+a
+        let a = t.zeros([65539],"float64")+2
+        let p = ir.compile(kernel,[a,a],{"threads":2,"workspace_bytes":262144})
+        let run = ir.run(p)
+        let trace = ir.run(p,2)
+        print(ir.inspect(p)["thread_policy"],ir.inspect(p)["requested_threads"])
+        print(run["thread_policy"],run["requested_threads"],run["threads"],t.sum(run["value"]))
+        print(trace["thread_policy"],trace["threads"])
+        """
+        self.run_code(code, "serial_interruptible 2\nserial_interruptible 2 1 393234\nserial_trace 1",
+                      flags=("--interruptible",), stress=True)
+
     def test_folding_elimination_and_workspace(self):
         self.run_code("""
         import tensor as t
