@@ -355,9 +355,16 @@ static Rotation rotate(long double a, long double b) {
     return rho ? (Rotation){rho, a / rho, b / rho} : (Rotation){0, 1, 0};
 }
 
-static bool least_stop(SolverProblem *p) {
-    long double residual, normal;
-    bool done = solver_least_check(p, false, &residual, &normal);
+static bool least_stop(SolverProblem *p, long double normal_estimate) {
+    long double residual = solver_residual(p), normal;
+    if (p->normal_rhs_norm)
+        normal_estimate /= p->normal_rhs_norm;
+    /* Recurrence estimates can drift. They select candidates for the more
+     * expensive check but never certify a result. Check periodically as
+     * well, independently of both candidate estimates. */
+    bool candidate = p->iterations == 1 || p->iterations % 8 == 0 ||
+                     residual <= p->options.tolerance || normal_estimate <= p->options.tolerance;
+    bool done = candidate && solver_least_check(p, false, &residual, &normal);
     solver_trace(p, residual);
     return done;
 }
@@ -379,7 +386,7 @@ static void lsqr(SolverProblem *p, Bidiagonal *b, double *w) {
         for (size_t i = 0; i < n; i++)
             w[i] = b->v[i] - (double)(theta / q.rho) * w[i];
         p->iterations++;
-        if (least_stop(p))
+        if (least_stop(p, fabsl(b->alpha * q.s * phi)))
             return;
     }
     if (p->iterations < p->options.max_iterations)
@@ -411,7 +418,7 @@ static void lsmr(SolverProblem *p, Bidiagonal *b, double *h) {
         for (size_t i = 0; i < n; i++)
             h[i] = b->v[i] - (double)(theta / q.rho) * h[i];
         p->iterations++;
-        if (least_stop(p))
+        if (least_stop(p, fabsl(zeta_bar)))
             return;
     }
     if (p->iterations < p->options.max_iterations)

@@ -71,7 +71,8 @@ static void residual_row(const LinopContext *ctx, size_t i, size_t n, const doub
     if (x)
         for (size_t j = first; j < end; j++)
             product(&row, -coefficient(ctx, i, j), x[s ? s->col[j] : j]);
-    include(primal, row);
+    if (primal)
+        include(primal, row);
     for (size_t j = first; j < end; j++) {
         ResidualSum *column = &normal[s ? s->col[j] : j];
         long double a = coefficient(ctx, i, j);
@@ -128,7 +129,8 @@ bool solver_least_check(SolverProblem *p, bool initial, long double *residual, l
     memset(columns, 0, n * sizeof(*columns));
     ResidualNorm r = {0}, g = {0};
     for (size_t i = 0; i < m; i++)
-        residual_row(p->least_context, i, n, initial ? NULL : p->x, p->b[i], &r, columns);
+        residual_row(p->least_context, i, n, initial ? NULL : p->x, p->b[i],
+                     initial ? NULL : &r, columns);
     for (size_t j = 0; j < n; j++) {
         include(&g, columns[j]);
         if (initial)

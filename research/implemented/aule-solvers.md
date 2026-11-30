@@ -77,7 +77,7 @@ have their own contracts.
 | MINRES | Symmetric, including indefinite | Short symmetric Lanczos recurrence with Givens rotations. The initial implementation uses the unpreconditioned Euclidean norm. |
 | Restarted GMRES | Square with general coefficients | A restart length of 1–256, default 30. Two modified Gram–Schmidt passes, left preconditioning and a final true residual. Workspace grows as `O(nk + k²)` for restart `k`. |
 | BiCGSTAB | Square with general coefficients | Fixed vector count, right preconditioning and breakdown checks. |
-| LSQR and LSMR | Rectangular or square | Golub–Kahan bidiagonalization using apply and transpose. Fixed vector count, no explicit normal-equation matrix. The initial path verifies the data and normal residual every iteration. |
+| LSQR and LSMR | Rectangular or square | Golub–Kahan bidiagonalization using apply and transpose. Fixed vector count, no explicit normal-equation matrix. Checks the recomputed data and normal residual for stopping candidates, periodically, and before publishing a result. |
 
 Use `preconditioner` with `"jacobi"`, `"block_jacobi"`, `"ilu0"` or `"ic0"` where
 supported. Jacobi uses positive diagonal entries. Block Jacobi inverts consecutive SPD
