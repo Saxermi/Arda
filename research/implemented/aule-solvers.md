@@ -159,7 +159,9 @@ Checking a full decomposition's completeness and orthogonality requires addition
 scale for the candidate's real and imaginary components and forms the residual norm
 before narrowing any component to Float64. The report retains the original vector
 norm. When no supported scale yields a finite operator product, the verifier reports
-an infinite residual and declines verification.
+an infinite residual and declines verification. For a zero eigenvalue an
+all-zero operator image also requires sufficient binary range for the
+stored operator products, including factored intermediates.
 
 `solver.requirements(method)` describes symmetry, positive definiteness, shape, transpose
 and storage requirements. `assume` on a structured operator records `symmetric` or

@@ -256,7 +256,8 @@ static bool exact_scale(size_t n, double *x, double *y, int shift) {
     return true;
 }
 
-static long double eigen_check(VM *v, LinearOperator op, Val eigenvalue, Val vector, double *w,
+static long double eigen_check(VM *v, const LinopContext *ctx, LinearOperator op, Val eigenvalue,
+                               Val vector, double *w,
                                bool complex, Obj *out) {
     size_t n = op.cols;
     double *x = w, *ax = w + n, *y = complex ? ax + n : NULL, *ay = complex ? y + n : NULL;
@@ -276,7 +277,8 @@ static long double eigen_check(VM *v, LinearOperator op, Val eigenvalue, Val vec
     metric(v, out, "vector_norm", xnorm);
 
     int exponent = ilogbl(xmax);
-    int target = fmax(fabs(re), fabs(im)) < 0x1p-500 ? 512 : 0;
+    double lambda = fmax(fabs(re), fabs(im));
+    int target = !lambda ? 900 : lambda < 0x1p-500 ? 512 : 0;
     /* Prefer headroom for tiny eigenvalues. Retry a smaller exact scale
      * when the operator product exceeds Float64 range. */
     const int scales[] = {target, 0, -64};
@@ -287,7 +289,8 @@ static long double eigen_check(VM *v, LinearOperator op, Val eigenvalue, Val vec
             continue;
         exponent = scales[i];
         long double residual = solver_eigen_residual(op, re, im, x, y, ax, ay);
-        if (isfinite(residual))
+        if (isfinite(residual) &&
+            (lambda || residual || linop_zero_product_in_range(ctx, n, x, y)))
             return residual;
     }
     return INFINITY;
@@ -360,7 +363,7 @@ Val solver_verify(VM *v, int which, int argc, Val *args) {
         residual = linear_check(v, object, &context, op, work, work + m, work + m + n, args[1],
                                 args[2], opts, out);
     else if (which == 1)
-        residual = eigen_check(v, op, args[1], args[2], work, complex, out);
+        residual = eigen_check(v, &context, op, args[1], args[2], work, complex, out);
     else
         residual = svd_check(v, op, args[1], args[2], args[3], work, out);
     linop_close(v, &context);

@@ -221,6 +221,15 @@ let wrong = s.verify_eigen(huge,1e308,n.array([1e308,1e308]))
 print(valid,!wrong["verified"] and abs(wrong["residual"]-1.0/3.0)<1e-14)
 """, "nae nae", stress=True)
 
+    def test_underflow_is_inconclusive_for_a_zero_eigenvalue(self):
+        self.run_code(IMPORTS + """
+let factor = n.array([[1e-300]])
+let x = n.array([1])
+for op in [l.lowrank(factor,factor),l.kron(factor,factor)]:
+    print(s.verify_eigen(op,0,x)["verified"])
+print(s.verify_eigen(l.diagonal(n.array([0])),0,x)["verified"])
+""", "law\nlaw\nnae", stress=True)
+
     def test_bad_scaled_eigenpair_preserves_prior_verified_export(self):
         reproduction = (Path(__file__).resolve().parents[1] /
                         "docs/reviews/evidence/reproductions/qa_eigen_scale.arda")

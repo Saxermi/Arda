@@ -40,6 +40,8 @@ typedef struct {
 LinearOperator dense_operator(struct Obj *matrix);
 void linop_shape(struct VM *v, struct Obj *input, size_t *rows, size_t *cols);
 double linop_dense_at(const struct Obj *input, size_t row, size_t col);
+bool linop_zero_product_in_range(const LinopContext *context, size_t n, const double *x,
+                                 const double *y);
 size_t linop_workspace(struct VM *v, struct Obj *input, bool adjoint);
 LinearOperator linop_open(struct VM *v, struct Obj *input, LinopContext *context, bool adjoint);
 void linop_close(struct VM *v, LinopContext *context);
