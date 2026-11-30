@@ -138,11 +138,13 @@ application data files can be distributed independently.
 Configure an LSP client to launch `arda lsp` over stdio for
 `*.arda` files. The server handles diagnostics for open buffers, lexical
 completion, semantic token highlighting, go-to-definition for visible
-bindings and local or locked package member declarations, and formatting
-edits. It uses the native token stream and converts positions to the
-protocol's UTF-16 coordinates. Definition queries use lexical scope and
-source bindings. Runtime member resolution and builtin source navigation
-are outside this initial resolver.
+bindings and local, locked package, or matching embedded source declarations.
+It uses the native token stream and converts positions to UTF-16 coordinates.
+Bare standard module names take precedence over adjacent files, matching the
+runtime. Use a quoted `"./name.arda"` path to select a local file explicitly.
+A standard native member without a source declaration has no definition or
+source hover. Embedded source navigation requires a byte-for-byte match
+with the running executable's embedded source.
 [Language Server Protocol 3.17](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/)
 
 ### Debugger

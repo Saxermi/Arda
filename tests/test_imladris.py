@@ -363,6 +363,36 @@ catch problem:
                          b"unknown binding 'scratch'", b"reused = 4"):
             self.assertIn(expected, result.stderr)
 
+    def test_lsp_standard_imports_win_over_local_collisions(self):
+        local = self.file("tensor.arda", "def sum(x):\n    return 99\n")
+        self.file("compute.arda", "def map_file(x):\n    return 99\n")
+        source = ('import tensor as built\nimport "std:tensor" as explicit\n'
+                  'import "./tensor.arda" as local\nimport compute as embedded\n'
+                  'print(built.sum(built.array([1,2],"float64")))\n'
+                  'print(explicit.sum(explicit.array([1,2],"float64")))\n'
+                  'print(local.sum(0))\n'
+                  'let f = embedded.map_file\n')
+        path = self.file("editor.arda", source)
+        self.assertEqual(self.arda(str(path)).stdout, b"3\n3\n99\n")
+        document = {"uri": path.as_uri()}
+        wire = [message("initialize", {"rootUri": self.root.as_uri()}, 1),
+                message("textDocument/didOpen",
+                        {"textDocument": {**document, "text": source, "version": 1}})]
+        for identifier, line, character in ((2, 4, 12), (3, 5, 16), (4, 6, 13), (5, 7, 20)):
+            wire.append(message("textDocument/definition",
+                                {"textDocument": document,
+                                 "position": {"line": line, "character": character}}, identifier))
+        wire.append(message("textDocument/hover",
+                            {"textDocument": document, "position": {"line": 4, "character": 12}}, 6))
+        wire.extend((message("shutdown", identifier=7), message("exit")))
+        result = self.arda("lsp", text=b"".join(wire).decode())
+        replies = {item["id"]: item["result"] for item in messages(result.stdout) if "id" in item}
+        self.assertIsNone(replies[2])
+        self.assertIsNone(replies[3])
+        self.assertEqual(replies[4]["uri"], local.as_uri())
+        self.assertTrue(replies[5]["uri"].endswith("/lib/compute.arda"))
+        self.assertIsNone(replies[6])
+
     def test_lsp_diagnostics_completion_highlighting_and_definitions(self):
         module = self.file("units.arda", 'def scale(x):\n    return 3*x\n'
                            'raise {"code":"test","message":"LSP executed code"}\n')

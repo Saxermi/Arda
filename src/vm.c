@@ -1081,6 +1081,34 @@ static void addhandler(VM *v, Frame *f, int ip, int slots) {
     v->handlers[v->nh++] = (Handler){v->nf - 1, ip, v->sp, slots, f->env, f->no_grad};
 }
 
+typedef struct {
+    const char *name, *path, *source;
+} StandardModule;
+
+static const StandardModule stdlib[] = {
+    {"compute", "<stdlib:compute>", compute_source},
+    {"ode", "<stdlib:ode>", ode_source},
+    {"sim", "<stdlib:sim>", sim_source},
+    {"opt", "<stdlib:opt>", opt_source},
+    {"numerics", "<stdlib:numerics>", numerics_source},
+    {"nn", "<stdlib:nn>", nn_source},
+    {"distnn", "<stdlib:distnn>", distnn_source},
+    {"mlreport", "<stdlib:mlreport>", mlreport_source},
+    {"sciml", "<stdlib:sciml>", sciml_source},
+    {"uncertainty", "<stdlib:uncertainty>", uncertainty_source},
+};
+static const StandardModule *find_embedded_module(const char *name) {
+    for (size_t i = 0; i < sizeof stdlib / sizeof *stdlib; i++)
+        if (!strcmp(name, stdlib[i].name))
+            return &stdlib[i];
+    return NULL;
+}
+
+const char *embedded_module_source(const char *name) {
+    const StandardModule *module = find_embedded_module(name);
+    return module ? module->source : NULL;
+}
+
 static void module_import(VM *v, Frame *f, const char *name) {
     bool package = !strncmp(name, "pkg:", 4);
     bool standard = !strncmp(name, "std:", 4);
@@ -1091,20 +1119,6 @@ static void module_import(VM *v, Frame *f, const char *name) {
     bool bare = !ext && !strchr(name, '/');
     const char *embedded = NULL;
     char *path = NULL;
-    static const struct {
-        const char *name, *path, *source;
-    } stdlib[] = {
-        {"compute", "<stdlib:compute>", compute_source},
-        {"ode", "<stdlib:ode>", ode_source},
-        {"sim", "<stdlib:sim>", sim_source},
-        {"opt", "<stdlib:opt>", opt_source},
-        {"numerics", "<stdlib:numerics>", numerics_source},
-        {"nn", "<stdlib:nn>", nn_source},
-        {"distnn", "<stdlib:distnn>", distnn_source},
-        {"mlreport", "<stdlib:mlreport>", mlreport_source},
-        {"sciml", "<stdlib:sciml>", sciml_source},
-        {"uncertainty", "<stdlib:uncertainty>", uncertainty_source},
-    };
     if (package) {
         vm_require_file_access(v);
         const char *id = name + 4;
@@ -1124,12 +1138,11 @@ static void module_import(VM *v, Frame *f, const char *name) {
             vmerror_kind(v, "package", "package '%s' is absent from the verified lock", id);
     }
     if (!package && (standard || bare)) {
-        for (size_t i = 0; i < sizeof stdlib / sizeof *stdlib; i++)
-            if (!strcmp(name, stdlib[i].name)) {
-                path = copystr(stdlib[i].path);
-                embedded = stdlib[i].source;
-                break;
-            }
+        const StandardModule *module = find_embedded_module(name);
+        if (module) {
+            path = copystr(module->path);
+            embedded = module->source;
+        }
         if (!path) {
             Obj *mod = native_module(v, name);
             if (mod) {

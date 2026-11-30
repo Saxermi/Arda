@@ -279,7 +279,6 @@ Val calculus_call(VM *v, int id, int argc, Val *a) {
 #endif
 }
 
-const char **calculus_names(int *n) {
-    *n = (int)(sizeof names / sizeof *names);
-    return names;
+Obj *calculus_module(VM *v) {
+    return named_native_module(v, "calc", names, sizeof names / sizeof *names, CALC_BASE);
 }

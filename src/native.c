@@ -686,92 +686,77 @@ Obj *named_native_module(VM *v, const char *name, const char *const *names, size
     return module;
 }
 
+static const int math_ids[] = {5, 17, 18, 19, 20, 21, -1}, time_ids[] = {22, -1},
+                 text_ids[] = {23, 24, 25, 26, -1}, io_ids[] = {11, 12, -1},
+                 collections_ids[] = {0, 1, 2, 10, 13, -1};
+
+typedef struct {
+    const char *name;
+    Obj *(*load)(VM *);
+    const int *builtin_ids;
+} NativeModule;
+
+static const NativeModule native_modules[] = {
+    {"llm", llm_module, NULL},
+    {"_nn", nn_module, NULL},
+    {"device", device_module, NULL},
+    {"dist", dist_module, NULL},
+    {"sym", sym_module, NULL},
+    {"ir", ir_module, NULL},
+    {"mpi", mpi_module, NULL},
+    {"model", model_module, NULL},
+    {"contract", contract_module, NULL},
+    {"lazy", lazy_module, NULL},
+    {"experiment", experiment_module, NULL},
+    {"plot", plot_module, NULL},
+    {"_checkpoint", checkpoint_module, NULL},
+    {"fem", fem_module, NULL},
+    {"pde", pde_module, NULL},
+    {"solver", solver_module, NULL},
+    {"quant", quant_module, NULL},
+    {"_uncertainty", uncertainty_module, NULL},
+    {"_optimizer", optimizer_module, NULL},
+    {"units", units_module, NULL},
+    {"lowrank", lowrank_module, NULL},
+    {"_compute", compute_module, NULL},
+    {"tensor", typed_tensor_module, NULL},
+    {"special", special_module, NULL},
+    {"mathdoc", mathdoc_module, NULL},
+    {"complex", complex_module, NULL},
+    {"linop", linop_module, NULL},
+    {"random", random_module, NULL},
+    {"stats", stats_module, NULL},
+    {"linalg", linalg_module, NULL},
+    {"sparse", sparse_module, NULL},
+    {"high", high_module, NULL},
+    {"numc", scientific_module, NULL},
+    {"ad", ad_module, NULL},
+    {"calc", calculus_module, NULL},
+    {"math", NULL, math_ids},
+    {"time", NULL, time_ids},
+    {"text", NULL, text_ids},
+    {"io", NULL, io_ids},
+    {"collections", NULL, collections_ids},
+};
+
+static const NativeModule *find_native_module(const char *name) {
+    for (size_t i = 0; i < sizeof native_modules / sizeof *native_modules; i++)
+        if (!strcmp(name, native_modules[i].name))
+            return &native_modules[i];
+    return NULL;
+}
+
+bool native_module_exists(const char *name) {
+    return find_native_module(name) != NULL;
+}
+
 Obj *native_module(VM *v, const char *name) {
-    if (!strcmp(name, "llm"))
-        return llm_module(v);
-    if (!strcmp(name, "_nn"))
-        return nn_module(v);
-    if (!strcmp(name, "device"))
-        return device_module(v);
-    if (!strcmp(name, "dist"))
-        return dist_module(v);
-    if (!strcmp(name, "sym"))
-        return sym_module(v);
-    if (!strcmp(name, "ir"))
-        return ir_module(v);
-    if (!strcmp(name, "mpi"))
-        return mpi_module(v);
-    if (!strcmp(name, "model"))
-        return model_module(v);
-    if (!strcmp(name, "contract"))
-        return contract_module(v);
-    if (!strcmp(name, "lazy"))
-        return lazy_module(v);
-    if (!strcmp(name, "experiment"))
-        return experiment_module(v);
-    if (!strcmp(name, "plot"))
-        return plot_module(v);
-    if (!strcmp(name, "_checkpoint"))
-        return checkpoint_module(v);
-    if (!strcmp(name, "fem"))
-        return fem_module(v);
-    if (!strcmp(name, "pde"))
-        return pde_module(v);
-    if (!strcmp(name, "solver"))
-        return solver_module(v);
-    if (!strcmp(name, "quant"))
-        return quant_module(v);
-    if (!strcmp(name, "_uncertainty"))
-        return uncertainty_module(v);
-    if (!strcmp(name, "_optimizer"))
-        return optimizer_module(v);
-    if (!strcmp(name, "units"))
-        return units_module(v);
-    if (!strcmp(name, "lowrank"))
-        return lowrank_module(v);
-    if (!strcmp(name, "_compute"))
-        return compute_module(v);
-    if (!strcmp(name, "tensor"))
-        return typed_tensor_module(v);
-    if (!strcmp(name, "special"))
-        return special_module(v);
-    if (!strcmp(name, "mathdoc"))
-        return mathdoc_module(v);
-    if (!strcmp(name, "complex"))
-        return complex_module(v);
-    if (!strcmp(name, "linop"))
-        return linop_module(v);
-    if (!strcmp(name, "random"))
-        return random_module(v);
-    if (!strcmp(name, "stats"))
-        return stats_module(v);
-    if (!strcmp(name, "linalg"))
-        return linalg_module(v);
-    if (!strcmp(name, "sparse"))
-        return sparse_module(v);
-    if (!strcmp(name, "high"))
-        return high_module(v);
-    if (!strcmp(name, "numc"))
-        return scientific_module(v);
-    Obj *extra = extra_module(v, name);
-    if (extra)
-        return extra;
-    const int *ids = NULL;
-    static const int math_ids[] = {5, 17, 18, 19, 20, 21, -1}, time_ids[] = {22, -1},
-                     text_ids[] = {23, 24, 25, 26, -1}, io_ids[] = {11, 12, -1},
-                     collections_ids[] = {0, 1, 2, 10, 13, -1};
-    if (!strcmp(name, "math"))
-        ids = math_ids;
-    else if (!strcmp(name, "time"))
-        ids = time_ids;
-    else if (!strcmp(name, "text"))
-        ids = text_ids;
-    else if (!strcmp(name, "io"))
-        ids = io_ids;
-    else if (!strcmp(name, "collections"))
-        ids = collections_ids;
-    else
+    const NativeModule *module = find_native_module(name);
+    if (!module)
         return NULL;
+    if (module->load)
+        return module->load(v);
+    const int *ids = module->builtin_ids;
     char key[64];
     snprintf(key, sizeof key, "<native:%s>", name);
     Entry *cached = tablefind(&v->modules, key);

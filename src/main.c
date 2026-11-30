@@ -232,6 +232,15 @@ static bool standalone_run(int argc, char **argv) {
 }
 
 int main(int argc, char **argv) {
+    if (argc == 3 && !strcmp(argv[1], "--internal-standard-module")) {
+        const char *source = embedded_module_source(argv[2]);
+        if (source) {
+            puts("embedded");
+            fputs(source, stdout);
+        } else
+            puts(native_module_exists(argv[2]) ? "native" : "absent");
+        return 0;
+    }
     const char *commands[] = {"run", "fmt",    "test",  "build", "profile", "lock", "cache",
                               "lsp", "kernel", "debug", "bench", "explain", "slurm"};
     bool direct = argc > 1 && !strcmp(argv[1], "run") && standalone_run(argc, argv);

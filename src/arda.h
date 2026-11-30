@@ -759,7 +759,10 @@ Val tensor_call(VM *v, int id, int argc, Val *a);
 Val calculus_call(VM *v, int id, int argc, Val *a);
 Val ad_call(VM *v, int id, int argc, Val *a);
 Val ad_binary(VM *v, Op op, Val a, Val b);
-Obj *extra_module(VM *v, const char *name);
+Obj *ad_module(VM *v);
+Obj *calculus_module(VM *v);
+bool native_module_exists(const char *name);
+const char *embedded_module_source(const char *name);
 void install_tensor(VM *v, Obj *module);
 #define TENSOR_BASE 200
 #define CALC_BASE 300

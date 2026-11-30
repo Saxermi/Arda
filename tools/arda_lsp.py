@@ -1,6 +1,7 @@
 """Stdio Language Server Protocol support backed by Arda's native frontend."""
 from bisect import bisect_right
 from dataclasses import dataclass
+from functools import lru_cache
 import json
 from itertools import islice
 from pathlib import Path
@@ -29,6 +30,16 @@ def file_path(uri):
     if parsed.scheme != "file" or parsed.netloc not in {"", "localhost"}:
         return None
     return Path(unquote(parsed.path)).resolve()
+
+
+@lru_cache(maxsize=128)
+def standard_module(binary, name):
+    result = subprocess.run([binary, "--internal-standard-module", name], capture_output=True,
+                            timeout=5, check=False)
+    if result.returncode:
+        return b"unknown", b""
+    kind, _, source = result.stdout.partition(b"\n")
+    return kind, source
 
 
 @dataclass(frozen=True)
@@ -237,11 +248,24 @@ class Server:
                    "params": {"uri": uri, "version": version, "diagnostics": diagnostics}})
 
     def module(self, document, name):
-        if not document.path or name.startswith(("std:", "/")):
+        if not document.path:
             return None
         root = self.root or document.path.parent
         if not document.path.is_relative_to(root):
             return None
+        explicit_standard = name.startswith("std:")
+        standard = name[4:] if explicit_standard else name
+        if explicit_standard or ("/" not in name and ":" not in name and not name.endswith(".arda")):
+            kind, source = standard_module(self.binary, standard)
+            if kind == b"embedded":
+                path = Path(__file__).resolve().parents[1] / "lib" / f"{standard}.arda"
+                if path.is_file() and read(path, MAX_MESSAGE) == source:
+                    open_document = self.documents.get(path.as_uri())
+                    if open_document is None or open_document.data == source:
+                        return path
+                return None
+            if explicit_standard or kind != b"absent":
+                return None
         if name.startswith("pkg:"):
             project = discover(document.path)
             if not project or not project.root.is_relative_to(root):
