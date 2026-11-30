@@ -35,7 +35,7 @@ use expression fields without a separate format-specification language.
 | `--max-instructions=N` | Stop after N bytecode instructions per evaluation. A single native operation can do substantial work before returning to dispatch. |
 | `--max-stack=N` | Cap operand slots, including locals stored on the operand stack. The default ceiling is 1,000,000 slots. |
 | `--max-frames=N` | Cap active VM frames, including a resumed generator. The default ceiling is 512. |
-| `--max-vm-bytes=N` | Check accounted managed bytes at instruction boundaries. Collect before rejecting live state over the limit. Native scratch storage, frontend memory and process RSS have separate accounting. A single instruction can temporarily exceed the cap. |
+| `--max-vm-bytes=N` | Check accounted managed bytes at instruction boundaries. Finish any active collection. If its earlier marks still leave the heap above the cap, make a fresh root traversal before rejecting live state. Native scratch storage, frontend memory and process RSS have separate accounting. A single instruction can temporarily exceed the cap. |
 | `--interruptible` | Observe SIGINT at the next dispatch boundary. Native work already in progress can delay the stop. |
 | `--no-file-io` | Deny script-level file operations and filesystem imports. Embedded standard-library imports and the host's initial program read remain available. |
 | `--gc-profile` | Report sweep count, total and maximum sweep duration, maximum objects visited in a sweep and peak accounted VM bytes at instruction boundaries. |

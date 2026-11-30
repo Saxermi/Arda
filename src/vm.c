@@ -1311,7 +1311,12 @@ static _Noreturn void terminate(VM *v, const char *code, const char *message) {
 static void check_managed_bytes(VM *v) {
     if (v->bytes <= v->vm_byte_limit)
         return;
+    bool incremental = v->marking;
     gcfull(v);
+    /* An active cycle still marks objects that lost their last reference
+     * after marking began. Recheck a fresh live graph before rejecting. */
+    if (incremental && v->bytes > v->vm_byte_limit)
+        gcfull(v);
     if (v->bytes > v->vm_byte_limit)
         terminate(v, "memory_limit", "managed VM memory limit exceeded");
 }
