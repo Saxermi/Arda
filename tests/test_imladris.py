@@ -1,4 +1,5 @@
 import fcntl
+import hashlib
 import io
 import os
 import json
@@ -145,6 +146,75 @@ catch problem:
 """)
         self.assertEqual(self.arda("run", "verify.arda", "--gc-stress").stdout,
                          b"1\ninput_mismatch\nmanifest_format\ndisk_budget\nversion_mismatch\n")
+
+    def test_versioned_replay_rechecks_inputs_identity_and_numerical_criterion(self):
+        self.file("value.txt", "2\n")
+        self.file("relocated/value.txt", "2\n")
+        self.file("other.txt", "3\n")
+        setup = """import compute as c
+import experiment as e
+import solver as s
+import tensor as t
+import numc as n
+let a = t.zeros([8,8],"float64")+2
+let out = t.matmul(a,a)
+let matrix = n.array([[2]])
+let rhs = n.array([64])
+let x = n.array([t.at(out,[0,0])])
+let checked = s.verify(matrix,rhs,x,{"tol":1e-12})["verification"]
+let backend = {"algorithm":"matmul","block":8}
+let settings = {"execution":"eager_matmul","backend_options":backend}
+"""
+        self.file("record.arda", setup + """
+let paths = {"data":{"path":"value.txt","max_bytes":16}}
+let manifest = c.manifest(paths)
+let record = e.replay_record(manifest,checked,settings)
+manifest["inputs"]["data"]["sha256"] = "changed"
+backend["algorithm"] = "changed"
+e.save("run.exp",record)
+print(record["kind"],record["schema"],record["runtime"]["precision"])
+print(record["executable_sha256"])
+print(record["verification"]["residual"],record["runtime"]["ranks"])
+""")
+        output = self.arda("run", "record.arda", "--gc-stress").stdout.decode().splitlines()
+        self.assertEqual(output[0], "arda.replay 1 float64")
+        digest = hashlib.sha256(BIN.read_bytes()).hexdigest()
+        if sys.platform == "linux" and Path("/proc/self/exe").exists():
+            self.assertEqual(output[1], digest)
+        else:
+            self.assertEqual(output[1], "mun")
+        self.assertEqual(output[2], "0 1")
+        self.file("check-replay.arda", setup + """
+let paths = {"data":{"path":"relocated/value.txt","max_bytes":16}}
+let baseline = e.load("run.exp")
+let r = e.check_replay(baseline,paths,checked,settings)
+print(r["inputs_checked"],r["same_build_configuration"],r["same_run_configuration"],
+      r["same_criterion"],r["numerically_verified"],r["same_executable"])
+print(r["same_observed_workers"] == nil,r["record"]["runtime"]["backend"]=="cblas")
+backend["block"] = 4
+let r = e.check_replay(baseline,paths,checked,settings)
+print(r["same_run_configuration"],r["numerically_verified"])
+let wrong = s.verify(matrix,rhs,n.array([0]),{"tol":1e-12})["verification"]
+let changed_tol = s.verify(matrix,rhs,x,{"tol":1e-10})["verification"]
+for receipt in [wrong,changed_tol]:
+    let r = e.check_replay(baseline,paths,receipt,settings)
+    print(r["same_criterion"],r["numerically_verified"])
+paths["data"]["path"] = "other.txt"
+try:
+    e.check_replay(baseline,paths,checked,settings)
+catch err:
+    print(err["code"])
+try:
+    e.replay_record(baseline["input_manifest"],baseline["verification"],settings)
+catch err:
+    print(err["code"])
+""")
+        result = self.arda("run", "check-replay.arda", "--gc-stress").stdout.decode().splitlines()
+        identity = "nae" if output[1] == digest else "mun"
+        self.assertEqual(result[0], f"1 nae nae nae nae {identity}")
+        self.assertIn(result[1], ("law law", "nae nae"))
+        self.assertEqual(result[2:], ["law nae", "nae law", "law law", "input_mismatch",
+                                      "verification"])
 
     def test_static_mathematical_documentation_and_dialect_modes(self):
         path = self.file("math.arda", """# units: x in m and result in m^2

@@ -778,3 +778,17 @@ labels legacy caller-supplied data separately and consumes live receipts
 without a manual adapter. Replacing the established report outright would
 require callers to migrate existing uses of its fields and criterion.
 [Verification contract](research/implemented/aule-solvers.md#cycle-001-normwise-verification-and-receipts)
+
+
+## Cycle 001 packed execution and replay evidence
+
+Use a versioned replay artifact alongside the input receipt. It carries
+the current executable hash where available, build features, declared
+backend settings and a recomputed numerical receipt. A separate comparison
+can check the same scientific criterion across distinct build identities.
+Adding an optional section to the old manifest would combine transport
+into one artifact and require more compatibility rules around the
+input-only format. The replay API costs one executable hash and a separate
+verification call. It leaves unknown provider-library and worker evidence
+visible without guessing from requested settings.
+[Replay contract](docs/IMLADRIS_TOOLS.md#versioned-scientific-replay-records)

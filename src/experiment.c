@@ -1,5 +1,7 @@
 #include "experiment.h"
+#include "cpu_kernels.h"
 #include "metadata.h"
+#include "verification.h"
 #include "../include/arda.h"
 
 #include <fcntl.h>
@@ -117,32 +119,57 @@ static Val load(VM *v, Val filename, Val budget) {
     return result;
 }
 
+static bool file_digest(int fd, uint64_t size, char hex[2 * SHA256_BYTES + 1]) {
+    Sha256 hash = sha256_begin();
+    unsigned char block[8192], digest[SHA256_BYTES];
+    for (uint64_t remaining = size; remaining;) {
+        size_t length = remaining < sizeof block ? (size_t)remaining : sizeof block;
+        if (!read_bytes(fd, block, length))
+            return false;
+        sha256_add(&hash, block, length);
+        remaining -= length;
+    }
+    if (!at_end(fd))
+        return false;
+    sha256_finish(&hash, digest);
+    for (int i = 0; i < SHA256_BYTES; i++)
+        snprintf(hex + 2 * i, 3, "%02x", (unsigned)digest[i]);
+    return true;
+}
+
 static Val fingerprint(VM *v, Val path, Val budget) {
     if (budget.t != V_INT || budget.i < 0 || (uint64_t)budget.i > UINT64_MAX / 8)
         vmerror_kind(v, "disk_budget", "fingerprint needs a nonnegative explicit byte limit");
     uint64_t size;
     int fd = input_file(v, path, (uint64_t)budget.i, &size);
-    Sha256 hash = sha256_begin();
-    unsigned char block[8192], digest[SHA256_BYTES];
-    bool ok = true;
-    for (uint64_t remaining = size; remaining;) {
-        size_t length = remaining < sizeof block ? (size_t)remaining : sizeof block;
-        if (!read_bytes(fd, block, length)) {
-            ok = false;
-            break;
-        }
-        sha256_add(&hash, block, length);
-        remaining -= length;
-    }
-    ok = ok && at_end(fd);
+    char hex[2 * SHA256_BYTES + 1];
+    bool ok = file_digest(fd, size, hex);
     close(fd);
     if (!ok)
         vmerror_kind(v, "io", "experiment input changed size or became unreadable");
-    sha256_finish(&hash, digest);
-    char hex[2 * SHA256_BYTES + 1];
-    for (int i = 0; i < SHA256_BYTES; i++)
-        snprintf(hex + 2 * i, 3, "%02x", (unsigned)digest[i]);
     return objval(string(v, hex));
+}
+
+static Val executable_digest(VM *v) {
+#ifdef __linux__
+    /* procfs identifies the running image even after renaming the CLI.
+     * In an embedded VM this would identify the host executable. */
+    if (!v->embedded) {
+        int fd = open("/proc/self/exe", O_RDONLY | O_CLOEXEC | O_NONBLOCK);
+        if (fd >= 0) {
+            struct stat st;
+            char hex[2 * SHA256_BYTES + 1];
+            bool ok = !fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_size > 0 &&
+                      st.st_size <= 256 * 1024 * 1024 && file_digest(fd, (uint64_t)st.st_size, hex);
+            close(fd);
+            if (ok)
+                return objval(string(v, hex));
+        }
+    }
+#else
+    (void)v;
+#endif
+    return nil();
 }
 
 static Val field(Val value, const char *key) {
@@ -231,8 +258,248 @@ Val experiment_reproduce(VM *v, Val manifest, Val paths) {
     return objval(out);
 }
 
-enum { SAVE, LOAD, FINGERPRINT };
-static const char *const names[] = {"save", "load", "fingerprint"};
+static bool named(Val value, const char *text) {
+    return isobj(value, O_STRING) && !strcmp(value.o->as.str.s, text);
+}
+
+static bool text_fields(Val value) {
+    return value.t == V_NIL || value.t == V_BOOL || value.t == V_INT ||
+           (value.t == V_NUM && isfinite(value.n)) || isobj(value, O_STRING);
+}
+
+static Obj *snapshot_options(VM *v, Val options) {
+    Obj *copy = newobj(v, O_MAP);
+    if (options.t == V_NIL)
+        return copy;
+    if (!isobj(options, O_MAP) || options.o->as.map.tab.n > 64)
+        vmerror_kind(v, "replay_format", "backend_options must contain at most 64 named scalars");
+    const Table *table = &options.o->as.map.tab;
+    for (int i = 0; i < table->cap; i++) {
+        const Entry *entry = table->a + i;
+        if (entry->key) {
+            if (!text_fields(entry->val))
+                vmerror_kind(v, "replay_format", "backend options must be finite scalar metadata");
+            put(v, copy, entry->key, entry->val);
+        }
+    }
+    RecordOutput count = {.fd = -1, .limit = METADATA_BYTES / 4};
+    if (!metadata_binary(&count, objval(copy)))
+        record_error(v, "replay backend options", errno);
+    return copy;
+}
+
+static Val snapshot_manifest(VM *v, Val manifest) {
+    Val schema = field(manifest, "schema"), version = field(manifest, "arda_version");
+    if (schema.t != V_INT || schema.i != 1 || !named(version, ARDA_VERSION))
+        vmerror_kind(v, "manifest_format", "replay needs an input manifest for this Arda release");
+    Table *table = inputs_table(v, field(manifest, "inputs"));
+    Obj *copy = newobj(v, O_MAP), *files = newobj(v, O_MAP);
+    put(v, copy, "schema", schema);
+    put(v, copy, "arda_version", version);
+    put(v, copy, "inputs", objval(files));
+    for (int i = 0; i < table->cap; i++) {
+        const Entry *entry = table->a + i;
+        if (!entry->key)
+            continue;
+        Val hash = field(entry->val, "sha256"), limit = field(entry->val, "max_bytes");
+        if (!sha256_hex(hash) || limit.t != V_INT || limit.i < 0 ||
+            (uint64_t)limit.i > UINT64_MAX / 8)
+            vmerror_kind(v, "manifest_format", "invalid manifest input '%s'", entry->key);
+        Obj *file = newobj(v, O_MAP);
+        put(v, file, "sha256", hash);
+        put(v, file, "max_bytes", limit);
+        put(v, files, entry->key, objval(file));
+    }
+    return objval(copy);
+}
+
+static Val build_configuration(VM *v) {
+    Obj *build = newobj(v, O_MAP);
+    put(v, build, "abi", integer(ARDA_ABI_VERSION));
+#ifdef __VERSION__
+    put(v, build, "compiler", objval(string(v, __VERSION__)));
+#else
+    put(v, build, "compiler", nil());
+#endif
+    put(v, build, "architecture", objval(string(v, cpu_architecture())));
+#if defined(ARDA_BLAS)
+    put(v, build, "cblas", boolean(true));
+#else
+    put(v, build, "cblas", boolean(false));
+#endif
+#if defined(ARDA_LAPACK)
+    put(v, build, "lapack", boolean(true));
+#else
+    put(v, build, "lapack", boolean(false));
+#endif
+#if defined(_OPENMP)
+    put(v, build, "openmp", boolean(true));
+#else
+    put(v, build, "openmp", boolean(false));
+#endif
+#if defined(ARDA_MPI)
+    put(v, build, "mpi", boolean(true));
+#else
+    put(v, build, "mpi", boolean(false));
+#endif
+#if defined(ARDA_LLVM)
+    put(v, build, "llvm", boolean(true));
+#else
+    put(v, build, "llvm", boolean(false));
+#endif
+#if defined(ARDA_OPENCL)
+    put(v, build, "opencl", boolean(true));
+#else
+    put(v, build, "opencl", boolean(false));
+#endif
+    return objval(build);
+}
+
+static Val replay_record(VM *v, Val manifest, Val verification, Val config) {
+    if (!verification_is_native(verification))
+        vmerror_kind(v, "verification", "replay requires a live numerical verification receipt");
+    Val mode = field(config, "execution");
+    bool eager = named(mode, "eager_matmul");
+    if (config.t != V_NIL && !isobj(config, O_MAP))
+        vmerror_kind(v, "replay_format", "expected a replay settings map");
+    if (mode.t != V_NIL && !eager)
+        vmerror_kind(v, "replay_format", "unknown replay execution observation");
+    if (isobj(config, O_MAP)) {
+        const Table *table = &config.o->as.map.tab;
+        for (int i = 0; i < table->cap; i++) {
+            const char *key = table->a[i].key;
+            if (key && strcmp(key, "execution") && strcmp(key, "backend_options"))
+                vmerror_kind(v, "replay_format", "unknown replay setting '%s'", key);
+        }
+    }
+    if (eager && !v->last_matmul_backend)
+        vmerror_kind(v, "replay_format", "no packed matmul has been observed in this VM");
+
+    Val inputs = snapshot_manifest(v, manifest);
+    Obj *options = snapshot_options(v, field(config, "backend_options"));
+    Obj *run = newobj(v, O_MAP), *record = newobj(v, O_MAP);
+    put(v, run, "native_threads_configured", integer(v->native_threads));
+    put(v, run, "matmul_kernel_configured", objval(string(v, cpu_matmul_name(v))));
+    put(v, run, "vector_math_configured", boolean(v->vector_math));
+    put(v, run, "interruptible", boolean(v->interrupted != NULL));
+    put(v, run, "observation",
+        objval(string(v, eager ? "last_packed_matmul" : "explicit_verification")));
+    put(v, run, "backend",
+        eager ? objval(string(v, v->last_matmul_backend)) : field(verification, "backend"));
+    put(v, run, "provider_library", nil());
+    int requested = eager ? v->last_matmul_requested_threads : 1;
+    int observed = eager ? v->last_matmul_threads : 1;
+    put(v, run, "workers_requested", requested ? integer(requested) : nil());
+    put(v, run, "workers_observed", observed ? integer(observed) : nil());
+    put(v, run, "precision", field(verification, "precision"));
+    put(v, run, "ranks", eager ? integer(1) : field(verification, "ranks"));
+
+    put(v, record, "kind", objval(string(v, "arda.replay")));
+    put(v, record, "schema", integer(1));
+    put(v, record, "arda_version", objval(string(v, ARDA_VERSION)));
+    put(v, record, "executable_sha256", executable_digest(v));
+    put(v, record, "build", build_configuration(v));
+    put(v, record, "runtime", objval(run));
+    put(v, record, "backend_options_declared", objval(options));
+    put(v, record, "input_manifest", inputs);
+    put(v, record, "verification", verification);
+    return objval(record);
+}
+
+static bool same_scalar(Val left, Val right) {
+    if (left.t != right.t)
+        return false;
+    switch (left.t) {
+    case V_NIL:
+        return true;
+    case V_BOOL:
+    case V_NUM:
+        return left.n == right.n;
+    case V_INT:
+        return left.i == right.i;
+    case V_OBJ:
+        return isobj(right, O_STRING) && named(left, right.o->as.str.s);
+    default:
+        return false;
+    }
+}
+
+static bool same_scalar_map(Val left, Val right, const char *ignored) {
+    if (!isobj(left, O_MAP) || !isobj(right, O_MAP) ||
+        left.o->as.map.tab.n != right.o->as.map.tab.n)
+        return false;
+    Table *a = &left.o->as.map.tab, *b = &right.o->as.map.tab;
+    for (int i = 0; i < a->cap; i++) {
+        const Entry *entry = a->a + i;
+        if (entry->key) {
+            Entry *other = tablefind(b, entry->key);
+            if (!other ||
+                ((!ignored || strcmp(entry->key, ignored)) && !same_scalar(entry->val, other->val)))
+                return false;
+        }
+    }
+    return true;
+}
+
+static Val compare_known(Val left, Val right) {
+    return left.t == V_NIL || right.t == V_NIL ? nil() : boolean(same_scalar(left, right));
+}
+
+static bool passed(Val receipt) {
+    Val residual = field(receipt, "residual"), tolerance = field(receipt, "tolerance");
+    Val verified = field(receipt, "verified");
+    return verified.t == V_BOOL && verified.n && residual.t == V_NUM && tolerance.t == V_NUM &&
+           isfinite(residual.n) && isfinite(tolerance.n) && residual.n >= 0 &&
+           residual.n <= tolerance.n;
+}
+
+static Val check_replay(VM *v, Val reference, Val paths, Val verification, Val config) {
+    Val schema = field(reference, "schema"), version = field(reference, "arda_version");
+    if (!named(field(reference, "kind"), "arda.replay") || schema.t != V_INT || schema.i != 1 ||
+        !isobj(version, O_STRING))
+        vmerror_kind(v, "replay_format", "unsupported experiment replay record");
+    if (!named(version, ARDA_VERSION))
+        vmerror_kind(v, "version_mismatch", "replay requires Arda %s", version.o->as.str.s);
+    Val expected = field(reference, "verification"), prior_run = field(reference, "runtime");
+    Val prior_hash = field(reference, "executable_sha256");
+    if (!named(field(expected, "kind"), "arda.verification") || !isobj(prior_run, O_MAP) ||
+        !isobj(field(reference, "build"), O_MAP) ||
+        !isobj(field(reference, "backend_options_declared"), O_MAP) ||
+        (prior_hash.t != V_NIL && !sha256_hex(prior_hash)))
+        vmerror_kind(v, "replay_format", "invalid experiment replay record");
+
+    Val manifest = field(reference, "input_manifest");
+    Val actual = replay_record(v, manifest, verification, config);
+    Val inputs = experiment_reproduce(v, manifest, paths);
+    Val run = field(actual, "runtime");
+    bool same_criterion = true;
+    const char *const criteria[] = {"schema",    "criterion", "units",
+                                    "tolerance", "source",    "precision"};
+    for (size_t i = 0; i < sizeof criteria / sizeof *criteria; i++)
+        same_criterion &=
+            same_scalar(field(expected, criteria[i]), field(verification, criteria[i]));
+    Val digest_match = compare_known(prior_hash, field(actual, "executable_sha256"));
+    Val team_match =
+        compare_known(field(prior_run, "workers_observed"), field(run, "workers_observed"));
+    bool same_build = same_scalar_map(field(reference, "build"), field(actual, "build"), NULL);
+    bool same_config = same_scalar_map(prior_run, run, "workers_observed") &&
+                       same_scalar_map(field(reference, "backend_options_declared"),
+                                       field(actual, "backend_options_declared"), NULL);
+    bool verified = same_criterion && passed(expected) && passed(verification);
+    Obj *report = newobj(v, O_MAP);
+    put(v, report, "inputs_checked", field(inputs, "inputs_checked"));
+    put(v, report, "same_executable", digest_match);
+    put(v, report, "same_build_configuration", boolean(same_build));
+    put(v, report, "same_run_configuration", boolean(same_config));
+    put(v, report, "same_observed_workers", team_match);
+    put(v, report, "same_criterion", boolean(same_criterion));
+    put(v, report, "numerically_verified", boolean(verified));
+    put(v, report, "record", actual);
+    return objval(report);
+}
+
+enum { SAVE, LOAD, FINGERPRINT, REPLAY_RECORD, CHECK_REPLAY };
+static const char *const names[] = {"save", "load", "fingerprint", "replay_record", "check_replay"};
 
 Obj *experiment_module(VM *v) {
     return named_native_module(v, "experiment", names, sizeof names / sizeof *names,
@@ -253,6 +520,14 @@ Val experiment_call(VM *v, int id, int argc, Val *args) {
     case FINGERPRINT:
         if (argc == 2)
             return fingerprint(v, args[0], args[1]);
+        break;
+    case REPLAY_RECORD:
+        if (argc == 2 || argc == 3)
+            return replay_record(v, args[0], args[1], argc == 3 ? args[2] : nil());
+        break;
+    case CHECK_REPLAY:
+        if (argc == 3 || argc == 4)
+            return check_replay(v, args[0], args[1], args[2], argc == 4 ? args[3] : nil());
         break;
     }
     vmerror_kind(v, "arity", "invalid experiment API arity");

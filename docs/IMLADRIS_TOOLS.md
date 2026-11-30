@@ -309,6 +309,43 @@ Review the binary and source paths and the site's MPI launcher
 configuration before using the script. The template generator does
 its work locally and leaves job submission explicit.
 
+### Versioned scientific replay records
+
+`experiment.replay_record(manifest, verification[, options])` creates an
+`arda.replay` version 1 record. Build the input manifest with
+`compute.manifest` and obtain a live receipt by recomputing the workflow's
+numerical criterion. Include the program and scientific input files in
+the manifest. The replay record copies the input manifest and the declared
+options. Save it separately with `experiment.save`. Input-only receipts
+and their existing `compute.reproduce` contract remain available.
+
+The record includes the Arda release, executable SHA-256 when it can be
+observed, compiler and build features, configured runtime options and the
+checked residual and tolerance. The runtime section normally describes
+the explicit verifier. With `{"execution":"eager_matmul"}` it instead
+records the last packed eager matmul in that VM, so capture the record
+before a subsequent packed operation. The verification section still
+describes the verifier, including its precision and rank count. Declare
+the algorithm and externally configured options in the optional
+`backend_options` map of up to 64 named scalar values. A CBLAS team and
+dynamic library identity are unknown. A Linux CLI can identify its
+running executable via procfs. Embedded hosts and platforms without
+that facility record `mun` for the executable hash.
+
+Run the workflow independently and call
+`experiment.check_replay(reference, approved_inputs, verification[, options])`
+with a fresh native verification receipt. The function rechecks the input
+contents under the caller's approved paths and budgets. It reports
+executable, build, runtime configuration and observed-worker comparisons
+separately from whether the recorded and new residuals both meet the
+same criterion and tolerance. Unknown executable and team comparisons
+are `mun`. The comparison covers the recorded measurement. The caller
+must run the intended workflow, associate the result with its input
+manifest and select a criterion that can distinguish incorrect outputs.
+A run record does not execute code, authenticate archived observations,
+or qualify another machine.
+
+
 ## Validation
 
 ```sh
