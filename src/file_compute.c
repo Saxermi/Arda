@@ -142,73 +142,105 @@ typedef struct {
     void *workspace;
 } FileSpmv;
 
-static bool csr_row(const FileSpmv *job, size_t row, int64_t *end) {
-    return tensor_file_read(job->input, row, 1, end);
+typedef struct {
+    double *data;
+    size_t block, slots, recent;
+    size_t start[2], count[2];
+} VectorCache;
+
+static bool cached_value(const TensorFile *file, VectorCache *cache, size_t index, double *value) {
+    size_t slot = cache->recent;
+    if (index < cache->start[slot] || index - cache->start[slot] >= cache->count[slot]) {
+        slot = cache->slots == 2 ? 1 - slot : slot;
+        if (index < cache->start[slot] || index - cache->start[slot] >= cache->count[slot]) {
+            size_t start = index - index % cache->block;
+            size_t count = file->layout.n - start;
+            if (count > cache->block)
+                count = cache->block;
+            if (!tensor_file_read(file, start, count, cache->data + slot * cache->block))
+                return false;
+            cache->start[slot] = start;
+            cache->count[slot] = count;
+        }
+    }
+    cache->recent = slot;
+    *value = cache->data[slot * cache->block + index - cache->start[slot]];
+    return true;
 }
 
 static bool spmv_output(int fd, const void *context) {
     const FileSpmv *job = context;
-    const TensorFile *indices = job->input + 1, *values = job->input + 2, *x = job->input + 3;
+    const TensorFile *offsets = job->input, *indices = offsets + 1, *values = offsets + 2;
+    const TensorFile *x = offsets + 3;
     size_t block = job->block;
+    bool batched = block >= 4;
+    size_t chunk = batched ? block / 4 : block;
+    size_t rows = batched ? chunk : 1;
     int64_t *columns = job->workspace;
-    double *entries = (double *)(columns + block), *vector = entries + block;
+    double *entries = (double *)(columns + chunk);
+    VectorCache vector = {.data = entries + chunk, .block = block, .slots = batched ? 2 : 1};
+    int64_t single_offset;
+    double single_output;
+    int64_t *ends = batched ? (int64_t *)(vector.data + 2 * block) : &single_offset;
+    double *output = batched ? (double *)(ends + rows) : &single_output;
     int64_t begin;
-    if (!csr_row(job, 0, &begin))
+    if (!tensor_file_read(offsets, 0, 1, &begin))
         return false;
     if (begin != 0) {
         errno = EDOM;
         return false;
     }
-    size_t cached = 0, valid = 0;
-    for (size_t row = 0; row < job->output.n; row++) {
-        int64_t end, last = -1;
-        long double sum = 0;
-        if (!csr_row(job, row + 1, &end))
+    size_t chunk_start = 0, chunk_end = 0;
+    for (size_t row = 0; row < job->output.n;) {
+        size_t height = job->output.n - row;
+        if (height > rows)
+            height = rows;
+        if (!tensor_file_read(offsets, row + 1, height, ends))
             return false;
-        if (end < begin || (uint64_t)end > values->layout.n) {
-            errno = EDOM;
-            return false;
-        }
-        for (size_t pos = (size_t)begin; pos < (size_t)end;) {
-            size_t count = (size_t)end - pos;
-            if (count > block)
-                count = block;
-            if (!tensor_file_read(indices, pos, count, columns) ||
-                !tensor_file_read(values, pos, count, entries))
+        for (size_t i = 0; i < height; i++) {
+            int64_t end = ends[i], last = -1;
+            if (end < begin || (uint64_t)end > values->layout.n) {
+                errno = EDOM;
                 return false;
-            for (size_t i = 0; i < count; i++) {
-                int64_t col = columns[i];
-                if (col <= last || (uint64_t)col >= x->layout.n || !isfinite(entries[i])) {
+            }
+            long double sum = 0;
+            for (size_t pos = (size_t)begin; pos < (size_t)end; pos++) {
+                if (pos == chunk_end) {
+                    size_t count = values->layout.n - pos;
+                    if (count > chunk)
+                        count = chunk;
+                    if (!tensor_file_read(indices, pos, count, columns) ||
+                        !tensor_file_read(values, pos, count, entries))
+                        return false;
+                    chunk_start = pos;
+                    chunk_end = pos + count;
+                }
+                size_t element = pos - chunk_start;
+                int64_t col = columns[element];
+                if (col <= last || (uint64_t)col >= x->layout.n || !isfinite(entries[element])) {
                     errno = EDOM;
                     return false;
                 }
                 last = col;
-                size_t index = (size_t)col;
-                if (index < cached || index - cached >= valid) {
-                    cached = index - index % block;
-                    valid = x->layout.n - cached;
-                    if (valid > block)
-                        valid = block;
-                    if (!tensor_file_read(x, cached, valid, vector))
-                        return false;
-                }
-                double input = vector[index - cached];
+                double input;
+                if (!cached_value(x, &vector, (size_t)col, &input))
+                    return false;
                 if (!isfinite(input)) {
                     errno = EDOM;
                     return false;
                 }
-                sum += (long double)entries[i] * input;
+                sum += (long double)entries[element] * input;
             }
-            pos += count;
+            if (!isfinite(sum) || fabsl(sum) > DBL_MAX) {
+                errno = ERANGE;
+                return false;
+            }
+            output[i] = (double)sum;
+            begin = end;
         }
-        if (!isfinite(sum) || fabsl(sum) > DBL_MAX) {
-            errno = ERANGE;
+        if (!tensor_file_write(fd, output, height * sizeof *output))
             return false;
-        }
-        double y = (double)sum;
-        if (!tensor_file_write(fd, &y, sizeof y))
-            return false;
-        begin = end;
+        row += height;
     }
     if ((uint64_t)begin != values->layout.n) {
         errno = EDOM;

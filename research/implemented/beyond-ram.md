@@ -20,7 +20,14 @@ Callback block sizes default to 65,536 elements. Callbacks run synchronously. Ar
 
 The tiled product holds two input tiles and one output tile, with at most `24 * tile ** 2` workspace bytes for large axes. It accumulates in ascending inner-index order and writes each output tile once. With matrix dimensions $m \times k$ and $k \times n$, input payload reads are $8mk\lceil n/b\rceil + 8kn\lceil m/b\rceil$ bytes for nonempty products with tile width $b$. The result payload is $8mn$ bytes. This counts logical requests. Filesystem cache and readahead affect device traffic. Empty inner axes produce a logically zero-filled result. [Tiled product and file workspace](../../src/file_compute.c)
 
-The CSR product reads indices and values in bounded blocks with one cached segment of the input vector. It processes rows and their entries in stored order, accumulates in `long double`, and checks that each result is representable as Float64. The workspace is at most 24 bytes per requested block element. Irregular access can reread vector segments. CSR structural or numeric errors roll back publication.
+The CSR product coalesces row pointers, index/value reads and output writes.
+With a block size of at least four, it uses two vector segments and batches
+the CSR stream and output in groups of one quarter of the block size.
+Smaller blocks read one row at a time with one cached vector segment.
+Rows and entries stay in stored order and each dot product accumulates in
+`long double`. The workspace remains at most 24 bytes per requested block
+element. Irregular access across more than two active vector segments can
+still cause rereads. CSR structural or numeric errors roll back publication.
 
 The tall QR uses a flat sequential reduction. It factors each new row panel stacked below the previous triangular factor using the shared scaled Householder implementation. It reads each input element once and holds at most $8(b+n)n$ bytes of workspace plus $8n^2$ bytes for an $n$-column result. Its work is $O(mn^2)$ for $b \ge n$. The SVD stage operates on the square factor using the existing LAPACK workspace checks. [Communication-optimal QR and LU](https://doi.org/10.1137/080731992) · [Householder implementation](../../src/linalg.c)
 

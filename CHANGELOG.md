@@ -4,6 +4,8 @@ All notable changes to Arda are recorded here. Planned features are documented i
 
 ## Unreleased
 
+- Batch file CSR reads and writes and cache two vector blocks within the existing workspace limit.
+
 - Resolve standard imports before local files in editor definitions and scientific hover.
 
 - Install the relocatable executable, tools, Python adapter and C embedding libraries as one prefix.
