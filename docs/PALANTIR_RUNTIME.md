@@ -43,6 +43,34 @@ consume the generator with a `for` or comprehension first. Formatted strings
 use expression fields without a separate format-specification language.
 [Runnable example](../examples/palantir_runtime.arda) · [Regression tests](../tests/test_palantir_runtime.py)
 
+## Float64 machine text
+
+Use `text.format_float64(value)` to write a Float64 scalar, and
+`text.parse_float64(string)` to read it back. The format round-trips the
+binary64 value including signed zero and subnormals. It uses 17-digit round-trip precision
+and marks whole numbers with a decimal point or exponent. The decimal
+separator is always a point. Human-readable `str` output stays compact.
+
+```arda
+import text as t
+let value = 1.0000000000000002
+let encoded = t.format_float64(value)
+print(encoded)                         # 1.0000000000000002
+print(type(t.parse_float64("1")))      # float
+print(t.format_float64(-0.0))          # -0.0
+```
+
+Finite inputs follow the ASCII grammar
+`[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)?`.
+The special values use exactly `inf`, `-inf` and `nan`. Parsing `nan`
+returns a quiet NaN. NaN signs and payloads are outside this text contract.
+
+Conversion uses nearest rounding and preserves the caller's floating-point
+environment. Malformed text raises `domain`. Decimal overflow to infinity
+and nonzero input that rounds to zero raise `range`. A nonzero subnormal is
+a valid result. Passing a value of the wrong type raises `type`. Use an
+explicit conversion if you intend to format an Int64 as Float64.
+
 ## 0.22.1 VM controls
 
 | Option | Contract |

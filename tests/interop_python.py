@@ -4,6 +4,8 @@ import json
 import locale
 import math
 from pathlib import Path
+import random
+import struct
 import tempfile
 import unittest
 import weakref
@@ -34,6 +36,7 @@ class HostTests(unittest.TestCase):
                 with VM(file_io=True, gc_stress=True) as vm:
                     vm.eval(f"""
 import sparse as sp
+import text as t
 let entries = len([1,5])
 def combine(a,b):
     return a*10+b
@@ -45,11 +48,12 @@ let text = str(converted)
 let min_int = -9223372036854775808
 let neg_zero = -0.0
 let hex_float = 0x1.8p1
+let machine = t.format_float64(t.parse_float64("1.0000000000000002"))
 sp.write_mm({json.dumps(str(output))},sp.read_mm({json.dumps(str(matrix))}))
 """)
                     values = []
                     for name in ("entries", "named", "literal", "converted", "text", "min_int", "neg_zero",
-                                 "hex_float"):
+                                 "hex_float", "machine"):
                         with vm.get(name) as value:
                             values.append(value.scalar())
                 self.assertTrue(output.read_text().endswith("1 1 1.5\n"))
@@ -67,9 +71,29 @@ sp.write_mm({json.dumps(str(output))},sp.read_mm({json.dumps(str(matrix))}))
                     with ThreadPoolExecutor(max_workers=4) as pool:
                         snapshots = list(pool.map(evaluate, range(8)))
                     self.assertEqual(locale.setlocale(locale.LC_NUMERIC), selected)
-                    self.assertEqual(snapshots, [[2, 15, 12.5, 1.5, "1.5", -(2**63), -0.0, 3.0]] * 8)
+                    self.assertEqual(snapshots, [[2, 15, 12.5, 1.5, "1.5", -(2**63), -0.0, 3.0, "1.0000000000000002"]] * 8)
             finally:
                 locale.setlocale(locale.LC_NUMERIC, original)
+
+    def test_float64_machine_text_against_python(self):
+        rng = random.Random(20261130)
+        patterns = [0, 1 << 63, 1, (1 << 52) - 1, 1 << 52, 0x7FEFFFFFFFFFFFFF]
+        patterns += [(exponent << 52) | rng.getrandbits(52) | ((exponent % 2) << 63)
+                     for exponent in range(2047)]
+        with VM(gc_stress=True) as vm:
+            vm.eval("import text as t\nlet encode=t.format_float64\nlet decode=t.parse_float64")
+            with vm.get("encode") as encode, vm.get("decode") as decode:
+                for bits in patterns:
+                    raw = struct.pack(">Q", bits)
+                    value = struct.unpack(">d", raw)[0]
+                    with vm.call(encode, value) as encoded:
+                        formatted = encoded.scalar()
+                        self.assertEqual(struct.pack(">d", float(formatted)), raw, hex(bits))
+                        with vm.call(decode, formatted) as decoded:
+                            self.assertEqual(struct.pack(">d", decoded.scalar()), raw, hex(bits))
+                    with vm.call(decode, repr(value)) as decoded:
+                        self.assertIs(type(decoded.scalar()), float)
+                        self.assertEqual(struct.pack(">d", decoded.scalar()), raw, hex(bits))
 
     def test_aborted_module_requires_a_new_vm_and_preserves_completed_dependencies(self):
         with tempfile.TemporaryDirectory() as directory:

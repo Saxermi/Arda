@@ -10,7 +10,11 @@
 #include "analysis.h"
 #include "autodiff.h"
 #include "simulation_checkpoint.h"
+#include <fenv.h>
+#include <float.h>
 #include <time.h>
+
+enum { TEXT_FORMAT_FLOAT64 = BUILTIN_CLOSE_ITERATOR + 1, TEXT_PARSE_FLOAT64 };
 static const char *names[] = {
     "len",      "push",       "pop",     "str",   "num",        "sqrt",          "heap",
     "clock_gc", "heap_bytes", "collect", "range", "read_text",  "write_text",    "keys",
@@ -18,15 +22,24 @@ static const char *names[] = {
     "ceil",     "monotonic",  "split",   "join",  "startswith", "endswith",      "isinstance",
     "list",     "iter",       "next",    "set",   "signature",  "close_iterator"};
 
+static const char *const float64_text_names[] = {"format_float64", "parse_float64"};
+_Static_assert(TEXT_FORMAT_FLOAT64 == sizeof names / sizeof *names, "text builtin IDs");
+
 const char *native_builtin_name(int id) {
-    return id >= 0 && (size_t)id < sizeof names / sizeof *names ? names[id] : NULL;
+    if (id >= TEXT_FORMAT_FLOAT64 && id <= TEXT_PARSE_FLOAT64)
+        return float64_text_names[id - TEXT_FORMAT_FLOAT64];
+    return id >= 0 && id < TEXT_FORMAT_FLOAT64 ? names[id] : NULL;
 }
+
+static Val native_function(VM *v, int id) {
+    Obj *o = newobj(v, O_NATIVE);
+    o->as.native.id = id;
+    return objval(o);
+}
+
 void install_builtins(VM *v) {
-    for (size_t i = 0; i < sizeof names / sizeof *names; i++) {
-        Obj *o = newobj(v, O_NATIVE);
-        o->as.native.id = (int)i;
-        tableset(v, v->builtins, &v->builtins->as.env.tab, names[i], objval(o));
-    }
+    for (int i = 0; i < TEXT_FORMAT_FLOAT64; i++)
+        tableset(v, v->builtins, &v->builtins->as.env.tab, names[i], native_function(v, i));
 }
 
 static const char *typename(Val v) {
@@ -224,7 +237,7 @@ int indexnum(VM *v, Val x, int n) {
 
 static void arity(VM *v, int id, int argc, int n) {
     if (argc != n)
-        vmerror(v, "%s expects %d arguments, got %d", names[id], n, argc);
+        vmerror(v, "%s expects %d arguments, got %d", native_builtin_name(id), n, argc);
 }
 
 static int64_t range_integer(VM *v, Val value) {
@@ -252,6 +265,98 @@ static Val mpi_or_dist(VM *v, int id, int argc, Val *args, bool distributed) {
         v->mpi_profile->seconds += (double)(after.tv_sec - before.tv_sec) +
                                    1e-9 * (double)(after.tv_nsec - before.tv_nsec);
     return value;
+}
+
+/* Use nearest rounding for the explicit text contract while preserving
+ * the embedding thread's rounding mode, exception flags and traps. */
+static void restore_float64_text_environment(VM *v, const fenv_t *saved) {
+    if (fesetenv(saved))
+        vmerror_kind(v, "numeric_environment", "cannot restore the floating-point environment");
+}
+
+static void begin_float64_text_conversion(VM *v, fenv_t *saved) {
+    if (feholdexcept(saved))
+        vmerror_kind(v, "numeric_environment", "cannot save the floating-point environment");
+    if (fesetround(FE_TONEAREST)) {
+        restore_float64_text_environment(v, saved);
+        vmerror_kind(v, "numeric_environment", "cannot set nearest rounding");
+    }
+}
+
+static Val format_float64(VM *v, Val value) {
+    if (value.t != V_NUM)
+        vmerror_kind(v, "type", "format_float64 expects a Float64 scalar");
+    char text[64];
+    fenv_t saved;
+    begin_float64_text_conversion(v, &saved);
+    const char *special = NULL;
+    if (isnan(value.n))
+        special = "nan";
+    else if (isinf(value.n))
+        special = signbit(value.n) ? "-inf" : "inf";
+    int length =
+        special ? 0 : numeric_snprintf(text, sizeof text - 2, "%.*g", DBL_DECIMAL_DIG, value.n);
+    restore_float64_text_environment(v, &saved);
+    if (special)
+        return objval(string(v, special));
+    if (length <= 0 || (size_t)length >= sizeof text - 2)
+        vmerror_kind(v, "numeric_environment", "cannot format Float64");
+    if (!strpbrk(text, ".e"))
+        memcpy(text + length, ".0", sizeof ".0");
+    return objval(string(v, text));
+}
+
+static bool decimal_float64(const char *text, bool *nonzero) {
+    static const char digits[] = "0123456789";
+    if (*text == '+' || *text == '-')
+        text++;
+    size_t whole = strspn(text, digits);
+    *nonzero = strspn(text, "0") < whole;
+    text += whole;
+    size_t fraction = 0;
+    if (*text == '.') {
+        text++;
+        fraction = strspn(text, digits);
+        *nonzero |= strspn(text, "0") < fraction;
+        text += fraction;
+    }
+    if (!whole && !fraction)
+        return false;
+    if (*text == 'e' || *text == 'E') {
+        text++;
+        if (*text == '+' || *text == '-')
+            text++;
+        size_t exponent = strspn(text, digits);
+        if (!exponent)
+            return false;
+        text += exponent;
+    }
+    return *text == '\0';
+}
+
+static Val parse_float64(VM *v, Val value) {
+    if (!isobj(value, O_STRING))
+        vmerror_kind(v, "type", "parse_float64 expects a string");
+    const char *text = value.o->as.str.s;
+    if (!strcmp(text, "inf"))
+        return number(INFINITY);
+    if (!strcmp(text, "-inf"))
+        return number(-INFINITY);
+    if (!strcmp(text, "nan"))
+        return number(NAN);
+    bool nonzero;
+    if (!decimal_float64(text, &nonzero))
+        vmerror_kind(v, "domain", "invalid Float64 text");
+    fenv_t saved;
+    begin_float64_text_conversion(v, &saved);
+    char *end;
+    double result = numeric_strtod(text, &end);
+    restore_float64_text_environment(v, &saved);
+    if (end == text || *end)
+        vmerror_kind(v, "numeric_environment", "cannot parse Float64");
+    if (!isfinite(result) || (nonzero && result == 0))
+        vmerror_kind(v, "range", "Float64 text is out of range");
+    return number(result);
 }
 
 Val native_call(VM *v, int id, int argc, Val *a) {
@@ -578,6 +683,12 @@ Val native_call(VM *v, int id, int argc, Val *a) {
         size_t n = strlen(s), m = strlen(p);
         return boolean(m <= n && !memcmp(id == 25 ? s : s + n - m, p, m));
     }
+    case TEXT_FORMAT_FLOAT64:
+        arity(v, id, argc, 1);
+        return format_float64(v, a[0]);
+    case TEXT_PARSE_FLOAT64:
+        arity(v, id, argc, 1);
+        return parse_float64(v, a[0]);
     case 27: {
         arity(v, id, argc, 2);
         if (!isobj(a[1], O_CLASS))
@@ -677,18 +788,16 @@ Obj *named_native_module(VM *v, const char *name, const char *const *names, size
     module->as.mod.state = 1;
     module->as.mod.env = environment(v, NULL);
     for (size_t i = 0; i < count; i++) {
-        Obj *function = newobj(v, O_NATIVE);
-        function->as.native.id = base + (int)i;
         tableset(v, module->as.mod.env, &module->as.mod.env->as.env.tab, names[i],
-                 objval(function));
+                 native_function(v, base + (int)i));
     }
     tableset(v, NULL, &v->modules, key, objval(module));
     return module;
 }
 
 static const int math_ids[] = {5, 17, 18, 19, 20, 21, -1}, time_ids[] = {22, -1},
-                 text_ids[] = {23, 24, 25, 26, -1}, io_ids[] = {11, 12, -1},
-                 collections_ids[] = {0, 1, 2, 10, 13, -1};
+                 text_ids[] = {23, 24, 25, 26, TEXT_FORMAT_FLOAT64, TEXT_PARSE_FLOAT64, -1},
+                 io_ids[] = {11, 12, -1}, collections_ids[] = {0, 1, 2, 10, 13, -1};
 
 typedef struct {
     const char *name;
@@ -768,8 +877,10 @@ Obj *native_module(VM *v, const char *name) {
     o->as.mod.state = 1;
     o->as.mod.env = environment(v, NULL);
     for (; *ids >= 0; ids++) {
-        Entry *e = tablefind(&v->builtins->as.env.tab, names[*ids]);
-        tableset(v, o->as.mod.env, &o->as.mod.env->as.env.tab, names[*ids], e->val);
+        const char *member = native_builtin_name(*ids);
+        Val function = *ids < TEXT_FORMAT_FLOAT64 ? tablefind(&v->builtins->as.env.tab, member)->val
+                                                  : native_function(v, *ids);
+        tableset(v, o->as.mod.env, &o->as.mod.env->as.env.tab, member, function);
     }
     if (!strcmp(name, "math"))
         tableset(v, o->as.mod.env, &o->as.mod.env->as.env.tab, "pi",

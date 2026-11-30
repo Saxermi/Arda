@@ -4,6 +4,8 @@ All notable changes to Arda are recorded here. Planned features are documented i
 
 ## Unreleased
 
+- Add explicit Float64 machine text formatting and typed parsing with locale-independent round trips.
+
 - Batch file CSR reads and writes and cache two vector blocks within the existing workspace limit.
 
 - Resolve standard imports before local files in editor definitions and scientific hover.

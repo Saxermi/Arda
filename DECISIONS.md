@@ -750,3 +750,13 @@ working directory, the word-negation migration and deferred physical
 MPI qualification. The decision register records the exact dispositions
 and the public contract choices held for inventory review.
 [Cycle 001 owner dispositions](docs/reviews/DECISION_REGISTER.md#owner-dispositions-after-cycle-001)
+
+### Cycle 001 Float64 machine text
+
+DEC-002 uses explicit `text.format_float64` and `text.parse_float64` APIs.
+The implementation uses C decimal conversion at binary64 round-trip
+precision and a checked ASCII grammar. The conversion retains legacy display
+behavior and preserves the host's numeric locale and floating-point environment.
+Shortest-round-trip formatting could produce smaller output. It would need a
+different conversion implementation and its own boundary-case validation.
+[Machine text contract](docs/PALANTIR_RUNTIME.md#float64-machine-text)

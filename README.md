@@ -478,6 +478,9 @@ Both keyword spellings are supported and can be mixed. Each pair maps to the sam
 
 Blocks use `:` and spaces for indentation; semicolons and indentation tabs are rejected. Strings are UTF-8 and index Unicode code points. Integer arithmetic is checked signed 64-bit; floating-point arithmetic uses double precision. Numeric literals and numeric conversions use a decimal point independently of the host locale. Bare standard-module names resolve through the standard library. Quoted paths resolve from the importing file. Modules are cached per VM. Use ordinary English scientific API names regardless of keyword dialect.
 
+Use `text.format_float64` and `text.parse_float64` for portable Float64
+machine text, including signed zero and subnormals. [Machine text contract](docs/PALANTIR_RUNTIME.md#float64-machine-text)
+
 ## Tools and project layout
 
 ```sh

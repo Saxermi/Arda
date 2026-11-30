@@ -1,6 +1,7 @@
 #include "arda.h"
 
 #include <assert.h>
+#include <fenv.h>
 #include <stdbool.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -72,6 +73,46 @@ static void embedded_program(void) {
     assert(arda_vm_free(b) == ARDA_BUSY);
     arda_release(b_x);
     assert(!arda_vm_free(a) && !arda_vm_free(b));
+}
+
+static void float64_text_environment(void) {
+    ArdaVM *vm;
+    assert(arda_vm_new(ARDA_ABI_VERSION, 0, &vm) == ARDA_OK);
+    assert(arda_eval(vm, "import text as t", NULL) == ARDA_OK);
+    ArdaValue *input;
+    assert(arda_make_real(vm, 0x1.0000000000001p0, &input) == ARDA_OK);
+    assert(arda_set(vm, "input", input) == ARDA_OK);
+    arda_release(input);
+
+    fenv_t saved;
+    assert(!fegetenv(&saved));
+    const int modes[] = {FE_UPWARD, FE_DOWNWARD};
+    for (size_t i = 0; i < sizeof modes / sizeof *modes; i++) {
+        assert(!fesetround(modes[i]));
+        assert(!feclearexcept(FE_ALL_EXCEPT));
+        assert(!feraiseexcept(FE_DIVBYZERO));
+        int flags = fetestexcept(FE_ALL_EXCEPT);
+        assert(arda_eval(vm,
+                         "let encoded=t.format_float64(input)\n"
+                         "let halfway=t.parse_float64("
+                         "\"1.00000000000000011102230246251565404236316680908203125\")",
+                         NULL) == ARDA_OK);
+        assert(fegetround() == modes[i] && fetestexcept(FE_ALL_EXCEPT) == flags);
+        assert(arda_get(vm, "encoded", &input) == ARDA_OK);
+        const char *decimal;
+        assert(arda_read_string(input, &decimal) == ARDA_OK);
+        assert(!strcmp(decimal, "1.0000000000000002"));
+        arda_release(input);
+        assert(arda_get(vm, "halfway", &input) == ARDA_OK);
+        double rounded;
+        assert(arda_read_real(input, &rounded) == ARDA_OK && rounded == 1.0);
+        arda_release(input);
+        assert(arda_eval(vm, "t.parse_float64(\"1e9999\")", NULL) == ARDA_RUNTIME);
+        assert(!strcmp(arda_last_error(vm)->code, "range"));
+        assert(fegetround() == modes[i] && fetestexcept(FE_ALL_EXCEPT) == flags);
+    }
+    assert(!fesetenv(&saved));
+    assert(arda_vm_free(vm) == ARDA_OK);
 }
 
 typedef struct {
@@ -228,6 +269,7 @@ static void frontend_services(void) {
 int main(void) {
     frontend_services();
     embedded_program();
+    float64_text_environment();
     buffers();
     foreign_functions();
     puts("host API, GC roots, buffer leases and foreign bindings passed");
