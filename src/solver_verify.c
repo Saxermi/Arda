@@ -338,7 +338,8 @@ static long double eigen_check(VM *v, const LinopContext *ctx, LinearOperator op
             continue;
         exponent = scales[i];
         long double residual = eigen_residual(op, re, im, x, y, ax, ay, operator_scale, normwise);
-        if (isfinite(residual) && (lambda || residual || linop_zero_product_in_range(ctx, n, x, y)))
+        if (isfinite(residual) &&
+            (lambda || residual || linop_zero_product_in_range(ctx, &op, x, y, false)))
             return residual;
     }
     if (normwise)
@@ -346,43 +347,36 @@ static long double eigen_check(VM *v, const LinopContext *ctx, LinearOperator op
     return INFINITY;
 }
 
-static long double singular_defect(size_t n, const double *ax, const double *u, double sigma,
-                                   int shift, long double scale, long double vector_norm) {
-    long double maximum = max_abs(n, ax), input = max_abs(n, u);
-    if (!isfinite(maximum))
-        return INFINITY;
-    int a_exp = maximum ? ilogbl(maximum) : INT_MIN;
-    int s_exp = sigma && input ? ilogbl(input) + ilogb(sigma) : INT_MIN;
+typedef struct {
+    long double norm, relative;
+    int exponent;
+} SingularDefect;
+
+static SingularDefect singular_defect(size_t n, const double *ax, const double *u, double sigma,
+                                      long double axmax) {
+    long double umax = max_abs(n, u);
+    int a_exp = axmax ? ilogbl(axmax) : INT_MIN;
+    int s_exp = sigma ? ilogbl(umax) + ilogb(sigma) : INT_MIN;
     int e = a_exp > s_exp ? a_exp : s_exp;
     if (e == INT_MIN)
-        return 0;
-    int x_exp = input ? ilogbl(input) : 0;
+        return (SingularDefect){0};
+    int x_exp = ilogbl(umax);
     long double factor = scalbnl(sigma, x_exp - e);
-    Norm diff = {0};
-    for (size_t i = 0; i < n; i++)
-        add_norm(&diff, fabsl(scalbnl(ax[i], -e) - factor * scalbnl(u[i], -x_exp)));
-    return normwise_ratio(norm_value(diff), e - shift, vector_norm, 0, scale, sigma, 0);
+    Norm diff = {0}, applied = {0}, input = {0};
+    for (size_t i = 0; i < n; i++) {
+        long double product = scalbnl(ax[i], -e), component = scalbnl(u[i], -x_exp);
+        add_norm(&diff, fabsl(product - factor * component));
+        add_norm(&applied, fabsl(product));
+        add_norm(&input, fabsl(component));
+    }
+    long double defect = norm_value(diff);
+    return (SingularDefect){defect,
+                            relative(defect, norm_value(applied) + factor * norm_value(input)), e};
 }
 
-static long double svd_normwise(LinearOperator op, double sigma, double *u, double *x, double *av,
-                                double *atu, long double scale, long double norms,
-                                long double normalization, VM *v, Obj *out) {
-    size_t m = op.rows, n = op.cols;
-    /* Avoid subnormal products in the Float64 operator callbacks. */
-    int shift = fmaxl(scale, sigma) < 0x1p-500L ? 512 : 0;
-    if (shift && (!exact_scale(m, u, NULL, shift) || !exact_scale(n, x, NULL, shift)))
-        return INFINITY;
-    op.apply(op.context, x, 1, av, 1);
-    op.apply_transpose(op.context, u, 1, atu, 1);
-    long double left = singular_defect(m, av, u, sigma, shift, scale, norms);
-    long double right = singular_defect(n, atu, x, sigma, shift, scale, norms);
-    metric(v, out, "normwise_left_residual", left);
-    metric(v, out, "normwise_right_residual", right);
-    return fmaxl(normalization, fmaxl(left, right));
-}
-
-static long double svd_check(VM *v, LinearOperator op, Val sigma, Val left, Val right, double *w,
-                             Obj *out, long double operator_scale, long double *normwise) {
+static long double svd_check(VM *v, const LinopContext *ctx, LinearOperator op, Val sigma, Val left,
+                             Val right, double *w, Obj *out, long double operator_scale,
+                             long double *normwise) {
     size_t m = op.rows, n = op.cols;
     double *u = w, *x = u + m, *av = x + n, *atu = av + m;
     double s = asnum(v, sigma);
@@ -393,24 +387,50 @@ static long double svd_check(VM *v, LinearOperator op, Val sigma, Val left, Val 
     long double unorm = linear_norm(m, u, 1), xnorm = linear_norm(n, x, 1);
     if (!(unorm > 0 && xnorm > 0) || !isfinite(unorm) || !isfinite(xnorm))
         vmerror_kind(v, "domain", "singular vectors must have finite nonzero norms");
-    op.apply(op.context, x, 1, av, 1);
-    op.apply_transpose(op.context, u, 1, atu, 1);
-    long double lscale = linear_norm(m, av, 1) + (long double)s * unorm;
-    long double rscale = linear_norm(n, atu, 1) + (long double)s * xnorm;
-    for (size_t i = 0; i < m; i++)
-        av[i] = (double)((long double)av[i] - (long double)s * u[i]);
-    for (size_t i = 0; i < n; i++)
-        atu[i] = (double)((long double)atu[i] - (long double)s * x[i]);
-    long double lres = relative(linear_norm(m, av, 1), lscale);
-    long double rres = relative(linear_norm(n, atu, 1), rscale);
     long double norm_error = fmaxl(fabsl(unorm - 1), fabsl(xnorm - 1));
-    metric(v, out, "left_residual", lres);
-    metric(v, out, "right_residual", rres);
     metric(v, out, "normalization_error", norm_error);
-    if (normwise)
-        *normwise = svd_normwise(op, s, u, x, av, atu, operator_scale, fmaxl(unorm, xnorm),
-                                 norm_error, v, out);
-    return isfinite(lres) && isfinite(rres) ? fmaxl(norm_error, fmaxl(lres, rres)) : INFINITY;
+
+    /* Use a common exact rescaling so underflow in the Float64 products
+     * cannot make a displayed zero certify an incorrect singular triplet. */
+    int headroom = !s ? 900 : s < 0x1p-500 ? 512 : 0;
+    const int shifts[] = {headroom, 0, -64};
+    int shift = 0;
+    SingularDefect lhs = {.relative = INFINITY}, rhs = {.relative = INFINITY};
+    bool measured = false;
+    for (size_t i = 0; i < sizeof shifts / sizeof *shifts; i++) {
+        if (i != 0 && shifts[i] == shift)
+            continue;
+        if (!exact_scale(m + n, u, NULL, shifts[i] - shift))
+            continue;
+        shift = shifts[i];
+        op.apply(op.context, x, 1, av, 1);
+        op.apply_transpose(op.context, u, 1, atu, 1);
+        long double amax = max_abs(m, av), tmax = max_abs(n, atu);
+        if (!isfinite(amax) || !isfinite(tmax))
+            continue;
+        if (!s && ((!amax && !linop_zero_product_in_range(ctx, &op, x, NULL, false)) ||
+                   (!tmax && !linop_zero_product_in_range(ctx, &op, u, NULL, true))))
+            continue;
+        lhs = singular_defect(m, av, u, s, amax);
+        rhs = singular_defect(n, atu, x, s, tmax);
+        measured = true;
+        break;
+    }
+    metric(v, out, "left_residual", lhs.relative);
+    metric(v, out, "right_residual", rhs.relative);
+    if (normwise) {
+        long double scale = fmaxl(unorm, xnorm);
+        long double lres = measured ? normwise_ratio(lhs.norm, lhs.exponent - shift, scale, 0,
+                                                     operator_scale, s, 0)
+                                    : INFINITY;
+        long double rres = measured ? normwise_ratio(rhs.norm, rhs.exponent - shift, scale, 0,
+                                                     operator_scale, s, 0)
+                                    : INFINITY;
+        metric(v, out, "normwise_left_residual", lres);
+        metric(v, out, "normwise_right_residual", rres);
+        *normwise = fmaxl(norm_error, fmaxl(lres, rres));
+    }
+    return fmaxl(norm_error, fmaxl(lhs.relative, rhs.relative));
 }
 
 Val solver_verify(VM *v, int which, int argc, Val *args) {
@@ -479,7 +499,7 @@ Val solver_verify(VM *v, int which, int argc, Val *args) {
         residual = eigen_check(v, &context, op, args[1], args[2], work, complex, out, a_scale,
                                normwise ? &alternative : NULL);
     else
-        residual = svd_check(v, op, args[1], args[2], args[3], work, out, a_scale,
+        residual = svd_check(v, &context, op, args[1], args[2], args[3], work, out, a_scale,
                              normwise ? &alternative : NULL);
     linop_close(v, &context);
     solver_workspace_done(v, buf);

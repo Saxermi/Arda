@@ -197,7 +197,9 @@ bounds are normalized diagnostics. They can be smaller than the value
 obtained using the exact spectral norm. Other structured operators report
 `unavailable` for this option. The historical `residual` and SVD side
 metrics keep their product-relative formula. With the option enabled,
-`verified` uses `normwise_residual`.
+`verified` uses `normwise_residual`. Singular-vector products are
+rescaled by a common exact power of two when useful. A rounded zero
+product that could hide a term outside Float64 range is inconclusive.
 
 The local verifiers report a read-only `verification` map for the selected
 criterion. Its schema is `arda.verification` version 1. It contains the

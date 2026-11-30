@@ -272,8 +272,9 @@ static bool product_in_range(int x, int a, int b) {
 /* A rounded all-zero image is ambiguous if a nonzero exact term could fall
  * below Float64 range. Bound the common binary quantum of stored products,
  * including the intermediate stage of the two-factor operators. */
-bool linop_zero_product_in_range(const LinopContext *ctx, size_t n, const double *x,
-                                 const double *y) {
+bool linop_zero_product_in_range(const LinopContext *ctx, const LinearOperator *shape,
+                                 const double *x, const double *y, bool transpose) {
+    size_t n = transpose ? shape->rows : shape->cols;
     int vector = vector_quantum(n, x), imaginary = y ? vector_quantum(n, y) : INT_MAX;
     if (imaginary < vector)
         vector = imaginary;
@@ -285,8 +286,8 @@ bool linop_zero_product_in_range(const LinopContext *ctx, size_t n, const double
         const Sparse *s = &ctx->csr->as.sparse;
         first = vector_quantum(s->nnz, s->values);
     } else if (op->type == O_ARRAY || op->type == O_TYPED_TENSOR) {
-        for (size_t i = 0; i < n; i++)
-            for (size_t j = 0; j < n; j++)
+        for (size_t i = 0; i < shape->rows; i++)
+            for (size_t j = 0; j < shape->cols; j++)
                 first = extend_quantum(first, linop_dense_at(op, i, j));
     } else if (L(op).kind == LINOP_POISSON || L(op).kind == LINOP_CARTESIAN) {
         first = vector_quantum((size_t)L(op).grid_rank, L(op).weights);

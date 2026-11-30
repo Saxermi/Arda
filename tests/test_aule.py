@@ -352,6 +352,24 @@ catch err:
 """, ("law nae nae nae\nnae nae 10 frobenius\n" * 3 +
       "law nae\nlaw nae\n0\nunavailable").strip(), stress=True)
 
+    def test_svd_receipts_refuse_underflowed_singular_vector_products(self):
+        self.run_code(IMPORTS + """
+let a = n.array([[5e-324,0],[0,0]])
+let x = n.array([0.4,0.916515138991168])
+let right = n.array([0,1])
+for op in [a,t.array([5e-324,0,0,0],"float64",[2,2]),sp.to_csr(sp.from_dense(a))]:
+    let legacy = s.verify_svd(op,0,x,x)
+    let scaled = s.verify_svd(op,0,x,x,{"normwise":true})
+    let exact = s.verify_svd(op,0,right,right)
+    print(legacy["verification"]["verified"],legacy["residual"]==1,
+          scaled["verification"]["verified"],abs(scaled["normwise_residual"]-0.4)<1e-14,
+          exact["verification"]["verified"])
+let factor = n.array([[1e-300]])
+let hidden = l.lowrank(factor,factor)
+let result = s.verify_svd(hidden,0,n.ones(1),n.ones(1))
+print(result["verification"]["verified"],result["verification"]["residual"])
+""", "law nae law nae nae\n" * 3 + "law mun", stress=True)
+
     def test_native_verification_receipt_and_zero_rhs_explicit_tolerance(self):
         import json
 
