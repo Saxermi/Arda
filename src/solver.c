@@ -214,12 +214,6 @@ long double solver_residual(SolverProblem *p) {
     return p->rhs_norm != 0 ? r / p->rhs_norm : r;
 }
 
-long double solver_normal_residual(SolverProblem *p) {
-    p->op.apply_transpose(p->op.context, p->residual, 1, p->normal, 1);
-    long double r = linear_norm(p->op.cols, p->normal, 1);
-    return p->normal_rhs_norm != 0 ? r / p->normal_rhs_norm : r;
-}
-
 void solver_trace(SolverProblem *p, long double estimate) {
     if (!p->trace || p->trace->as.list.n >= p->options.trace_limit)
         return;
@@ -231,16 +225,23 @@ void solver_trace(SolverProblem *p, long double estimate) {
 }
 
 Val solver_report(SolverProblem *p, Obj *solution, const char *method, size_t bytes) {
-    long double residual = solver_residual(p);
-    long double normal = p->least_squares ? solver_normal_residual(p) : 0;
-    if (residual <= p->options.tolerance)
-        p->stop = STOP_CONVERGED;
-    else if (p->least_squares && isfinite(residual) && normal <= p->options.tolerance)
-        p->stop = STOP_LEAST_SQUARES;
-    else if (!isfinite(residual) || (p->least_squares && !isfinite(normal)))
-        p->stop = STOP_BREAKDOWN;
-    else if (p->stop == STOP_CONVERGED || p->stop == STOP_LEAST_SQUARES)
-        p->stop = STOP_LIMIT;
+    long double residual, normal = 0;
+    if (p->least_squares) {
+        if (!solver_least_check(p, false, &residual, &normal)) {
+            if (!isfinite(residual) || !isfinite(normal))
+                p->stop = STOP_BREAKDOWN;
+            else if (residual <= p->options.tolerance || normal <= p->options.tolerance)
+                p->stop = STOP_STAGNATION;
+        }
+    } else {
+        residual = solver_residual(p);
+        if (residual <= p->options.tolerance)
+            p->stop = STOP_CONVERGED;
+        else if (!isfinite(residual))
+            p->stop = STOP_BREAKDOWN;
+        else if (p->stop == STOP_CONVERGED)
+            p->stop = STOP_LIMIT;
+    }
     return solver_result(p, solution, method, bytes, residual, normal);
 }
 
@@ -299,10 +300,14 @@ static Val solve(VM *v, SolverMethod method, Val input, Val rhs, Val settings) {
         vmerror_kind(v, "memory_budget", "solver workspace is not addressable");
     size_t base_work = (extra + scratch) * sizeof(double);
     size_t pc_bytes = preconditioner_bytes(v, object, n, opts.preconditioner);
-    if (pc_bytes > SIZE_MAX - base_work)
+    size_t verification_bytes = least ? least_squares_workspace(object, n) : 0;
+    if (pc_bytes > SIZE_MAX - base_work || verification_bytes > SIZE_MAX - base_work - pc_bytes)
         vmerror_kind(v, "memory_budget", "solver workspace is not addressable");
-    size_t work_bytes = base_work + pc_bytes, op_bytes = linop_workspace(v, object, least);
-    Obj *buffer = solver_workspace(v, work_bytes, op_bytes, n * sizeof(double), &opts);
+    size_t work_bytes = base_work + pc_bytes + verification_bytes;
+    size_t op_bytes = linop_workspace(v, object, least);
+    Obj *buffer = solver_workspace(v, base_work + pc_bytes, op_bytes + verification_bytes,
+                                   n * sizeof(double), &opts);
+    Obj *verification = verification_bytes ? buffer_new(v, verification_bytes) : NULL;
     double *work = (double *)buffer->as.buffer.data;
     if (!b) {
         solver_read_vector(v, rhs, m, work);
@@ -328,20 +333,20 @@ static Val solve(VM *v, SolverMethod method, Val input, Val rhs, Val settings) {
                        .x = A(x).data,
                        .rhs_norm = norm,
                        .trace = opts.trace_limit ? list(v) : NULL,
-                       .least_squares = least};
+                       .least_squares = least,
+                       .least_context = &context,
+                       .least_columns = verification ? verification->as.buffer.data : NULL};
+    if (least)
+        solver_least_check(&p, true, NULL, NULL);
     if (norm) {
         p.preconditioner = preconditioner_setup(v, object, &context, n, opts.preconditioner,
                                                 buffer->as.buffer.data + base_work);
-        if (least) {
-            op.apply_transpose(op.context, p.b, 1, p.normal, 1);
-            p.normal_rhs_norm = linear_norm(n, p.normal, 1);
-            if (!isfinite(p.normal_rhs_norm))
-                vmerror_kind(v, "domain", "normal right-hand-side norm is not representable");
-        }
         krylov_run(&p, method, recurrence);
     }
     Val result = solver_report(&p, x, methods[method], work_bytes + op_bytes);
     linop_close(v, &context);
+    if (verification)
+        solver_workspace_done(v, verification);
     solver_workspace_done(v, buffer);
     return result;
 }

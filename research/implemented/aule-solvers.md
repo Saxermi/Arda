@@ -2,7 +2,7 @@
 
 ## 0.19.0 operator and result contracts
 
-`linop.info(A)` reports shape, Float64 dtype, apply workspace, COO conversion workspace and
+`linop.info(A)` reports shape, Float64 dtype, maximum apply/transpose workspace, COO conversion workspace and
 transpose availability. `linop.apply(A,x)` and `linop.apply_transpose(A,x)` use the same
 operator abstraction as the solvers. Supported representations are rank-two Float64
 `numc` and typed tensors, COO/CSR, and the native structured and Poisson operators.
@@ -30,6 +30,17 @@ residual when the denominator is zero. Least-squares methods also report
 may succeed at the normal-equation tolerance for an inconsistent system. Convergence is
 checked against recomputed products. Reported stops include `converged`, `least_squares`,
 `max_iterations`, `numerical_breakdown`, `nonpositive_curvature` and `stagnation`.
+For explicit dense Float64, typed Float64 and CSR, LSQR/LSMR use compensated transpose
+products and a two-component recomputation of `b-Ax` for the stopping tests. The
+normal-residual computation applies the transpose to both components and carries a
+rounding bound into the test. The reported residuals are estimates of the same
+metrics. A residual estimate below tolerance with an inconclusive bound can produce
+a nonconverged `stagnation` result. Structured operators keep their primal-residual
+check. Their rounded products can report a normal-residual estimate, with no
+stationarity certification. CSR transpose and explicit least-squares verification use
+workspace proportional to the number of columns and charge it to the existing
+budgets. [Verification source](../../src/least_squares.c)
+
 Invalid arguments, incompatible options, and preconditioner setup errors raise error maps.
 
 Common options are `tol` (default 1e-8), `maxiter` (method-specific bounds), `trace` (maximum

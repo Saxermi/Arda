@@ -45,7 +45,10 @@ typedef struct {
     Preconditioner preconditioner;
     const double *b;
     double *x, *residual, *normal;
-    long double rhs_norm, normal_rhs_norm;
+    long double rhs_norm, normal_rhs_norm, normal_rhs_lower;
+    const LinopContext *least_context;
+    void *least_columns;
+    bool normal_rhs_zero;
     Obj *trace;
     int iterations;
     SolverStop stop;
@@ -65,7 +68,8 @@ void solver_workspace_done(VM *v, Obj *buffer);
 void solver_discard_since(VM *v, Obj *checkpoint);
 void solver_trace(SolverProblem *p, long double estimate);
 long double solver_residual(SolverProblem *p);
-long double solver_normal_residual(SolverProblem *p);
+size_t least_squares_workspace(const Obj *matrix, size_t cols);
+bool solver_least_check(SolverProblem *p, bool initial, long double *residual, long double *normal);
 Val solver_report(SolverProblem *p, Obj *x, const char *method, size_t bytes);
 Val solver_result(SolverProblem *p, Obj *x, const char *method, size_t bytes, long double residual,
                   long double normal);

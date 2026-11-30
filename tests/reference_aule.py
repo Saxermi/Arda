@@ -1,4 +1,7 @@
 """Seeded independent SciPy/NumPy checks for Aulë numerical algorithms."""
+from decimal import Decimal, localcontext
+from fractions import Fraction
+from itertools import permutations
 from pathlib import Path
 import subprocess
 import tempfile
@@ -115,6 +118,45 @@ print(r["reason"])
 t.save("x.atn",r["solution"])
 """, ("x",))
                 np.testing.assert_array_equal(recovered, la.solve(matrix, rhs))
+
+    def test_least_squares_cancellation_against_exact_binary_inputs(self):
+        for large in (2**33, 2**53):
+            rows = list(permutations((float(large), 1.0, -float(large))))
+            literal = repr([list(row) for row in rows])
+            values, = self.run_problem({}, """
+import sparse as sp
+let a = n.array([[1],[1],[1]])
+let csr = sp.to_csr(sp.from_dense(a))
+let typed = t.array([1,1,1],"float64",[3,1])
+let values = []
+for rhs in """ + literal + """:
+    for op in [a,typed,csr]:
+        push(values,l.apply_transpose(op,n.array(rhs))[0])
+        for method in ["lsqr","lsmr"]:
+            let r = s.solve(method,op,n.array(rhs),{"tol":1e-10,"maxiter":10})
+            print(r["reason"])
+            push(values,r["solution"][0])
+            push(values,r["residual"])
+            push(values,r["normal_residual"])
+t.save("values.atn",t.array(values,"float64"))
+""", ("values",))
+            for rhs, group in zip(rows, values.reshape(len(rows), 3, 7), strict=True):
+                exact_b = list(map(Fraction, rhs))
+                for adjoint, *diagnostics in group:
+                    self.assertEqual(adjoint, sum(exact_b))
+                    for value, residual, normal in np.asarray(diagnostics).reshape(2, 3):
+                        x = Fraction(value)
+                        exact_r = [b - x for b in exact_b]
+                        exact_normal = abs(sum(exact_r) / sum(exact_b))
+                        relative_squared = sum(r*r for r in exact_r) / sum(b*b for b in exact_b)
+                        with localcontext() as context:
+                            context.prec = 70
+                            expected = (Decimal(relative_squared.numerator) /
+                                        Decimal(relative_squared.denominator)).sqrt()
+                        self.assertLessEqual(abs(x - Fraction(1, 3)), Fraction(1, 10**12))
+                        self.assertLessEqual(exact_normal, Fraction(1, 10**10))
+                        self.assertAlmostEqual(residual, float(expected), delta=1e-15)
+                        self.assertAlmostEqual(normal, float(exact_normal), delta=1e-22)
 
     def test_rectangular_rank_deficient_least_squares(self):
         rng = np.random.default_rng(1903)

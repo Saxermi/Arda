@@ -356,10 +356,10 @@ static Rotation rotate(long double a, long double b) {
 }
 
 static bool least_stop(SolverProblem *p) {
-    long double residual = solver_residual(p);
-    long double normal = solver_normal_residual(p);
+    long double residual, normal;
+    bool done = solver_least_check(p, false, &residual, &normal);
     solver_trace(p, residual);
-    return residual <= p->options.tolerance || normal <= p->options.tolerance;
+    return done;
 }
 
 static void lsqr(SolverProblem *p, Bidiagonal *b, double *w) {
@@ -438,15 +438,15 @@ void krylov_run(SolverProblem *p, SolverMethod method, double *w) {
         Bidiagonal b = {.u = w, .v = w + m, .work_m = w + m + n, .work_n = w + 2 * m + n};
         b.beta = p->rhs_norm;
         scale_copy(m, p->b, b.beta, b.u);
-        transpose(p, b.u, b.v);
-        b.alpha = linear_norm(n, b.v, 1);
+        long double normal_norm = linear_norm(n, p->normal, 1);
+        b.alpha = normal_norm / b.beta;
         if (!isfinite(b.alpha)) {
             p->stop = STOP_BREAKDOWN;
             return;
         }
         if (!b.alpha)
             return;
-        scale_copy(n, b.v, b.alpha, b.v);
+        scale_copy(n, p->normal, normal_norm, b.v);
         if (method == SOLVER_LSQR)
             lsqr(p, &b, b.work_n + n);
         else
