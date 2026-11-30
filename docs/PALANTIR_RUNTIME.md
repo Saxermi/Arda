@@ -77,6 +77,9 @@ branch can share one instruction. A suspended generator roots its bytecode
 and locals until it finishes, is closed, or becomes unreachable.
 [Compiler](../src/compiler.c) · [VM](../src/vm.c) · [Collector](../src/gc.c)
 
+An aborted module initializer stays failed in the current VM. Use a new VM
+to retry it. [Embedding and module recovery contract](EARENDIL_INTEROP.md#0230-c-embedding)
+
 ## Profiling and validation
 
 The profiling harness uses GNU gprof with separately instrumented binaries and

@@ -71,6 +71,47 @@ sp.write_mm({json.dumps(str(output))},sp.read_mm({json.dumps(str(matrix))}))
             finally:
                 locale.setlocale(locale.LC_NUMERIC, original)
 
+    def test_aborted_module_requires_a_new_vm_and_preserves_completed_dependencies(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = str(root / "host.arda")
+            (root / "complete.arda").write_text("""
+let count = 0
+def bump():
+    count = count + 1
+""")
+            (root / "aborted.arda").write_text("""
+import "complete.arda" as dependency
+import numc as n
+dependency.bump()
+let work = n.ones(65536)
+let result = 0
+for i in range(1000):
+    result = result + i
+""")
+            source = 'import "aborted.arda" as experiment\nlet result = experiment.result'
+            for key, limit, code in (("instructions", 200, "instruction_limit"),
+                                     ("managed_bytes", 200000, "memory_limit")):
+                with self.subTest(limit=key), VM(file_io=True) as vm:
+                    vm.eval('import "complete.arda" as done\nlet unrelated = 42', path)
+                    vm.set_limits(**{key: limit})
+                    with self.assertRaises(ArdaError) as stopped:
+                        vm.eval(source, path)
+                    self.assertEqual(stopped.exception.code, code)
+                    vm.set_limits()
+                    with self.assertRaisesRegex(ArdaError, "previously failed"):
+                        vm.eval(source, path)
+                    for name in ("experiment", "result"):
+                        with self.assertRaises(ArdaError):
+                            vm.get(name)
+                    vm.eval("let preserved = unrelated + done.count", path)
+                    with vm.get("preserved") as result:
+                        self.assertEqual(result.scalar(), 43)
+            with VM(file_io=True) as fresh:
+                fresh.eval(source, path)
+                with fresh.get("result") as result:
+                    self.assertEqual(result.scalar(), 499500)
+
     def test_scalar_calls_isolation_and_recovery(self):
         with VM(gc_stress=True) as a, VM() as b:
             a.eval("def identity(x):\n    collect()\n    return x")
