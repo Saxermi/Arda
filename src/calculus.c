@@ -1,4 +1,5 @@
 #include "arda.h"
+#include <float.h>
 #define A(x) ((x)->as.array)
 #ifdef ARDA_LAPACK
 extern void dgesv_(const int *, const int *, double *, const int *, int *, double *, const int *,
@@ -31,6 +32,76 @@ static int count(VM *v, Val a, int max) {
 
 static const char *names[] = {"trapz",      "simpson",      "fft",    "ifft",
                               "rk4_linear", "lapack_solve", "backend"};
+typedef struct {
+    double fraction;
+    int exponent;
+} FftPart;
+
+static FftPart fft_part(double value, int exponent) {
+    int shift;
+    double fraction = frexp(value, &shift);
+    return (FftPart){fraction, exponent + shift};
+}
+
+static FftPart fft_add(FftPart a, FftPart b) {
+    if (!a.fraction)
+        return b;
+    if (!b.fraction)
+        return a;
+    if (b.exponent > a.exponent) {
+        FftPart swap = a;
+        a = b;
+        b = swap;
+    }
+    int shift = b.exponent - a.exponent;
+    if (shift < -DBL_MANT_DIG - 2)
+        return a;
+    return fft_part(a.fraction + scalbn(b.fraction, shift), a.exponent);
+}
+
+static FftPart fft_subtract(FftPart a, FftPart b) {
+    b.fraction = -b.fraction;
+    return fft_add(a, b);
+}
+
+static FftPart fft_product(FftPart a, double factor) {
+    int exponent;
+    double fraction = frexp(factor, &exponent);
+    return fft_part(a.fraction * fraction, a.exponent + exponent);
+}
+
+/* Extend the exponent only for inverse transforms with insufficient Float64
+ * headroom. Each component keeps its own scale until the final normalization. */
+static void range_safe_inverse(VM *v, int n, double *p) {
+    Obj *buffer = buffer_new(v, 2 * (size_t)n * sizeof(FftPart));
+    FftPart *work = (FftPart *)buffer->as.buffer.data;
+    for (int i = 0; i < 2 * n; i++)
+        work[i] = fft_part(p[i], 0);
+    int stages = 0;
+    for (int m = 2; m <= n; m *= 2, stages++) {
+        double angle = 2 * acos(-1.0) / m, cr = cos(angle), ci = sin(angle);
+        for (int i = 0; i < n; i += m) {
+            double wr = 1, wi = 0;
+            for (int j = 0; j < m / 2; j++) {
+                int u = 2 * (i + j), w = 2 * (i + j + m / 2);
+                FftPart ur = work[u], ui = work[u + 1], vr = work[w], vi = work[w + 1];
+                FftPart tr = fft_subtract(fft_product(vr, wr), fft_product(vi, wi));
+                FftPart ti = fft_add(fft_product(vi, wr), fft_product(vr, wi));
+                work[u] = fft_add(ur, tr);
+                work[u + 1] = fft_add(ui, ti);
+                work[w] = fft_subtract(ur, tr);
+                work[w + 1] = fft_subtract(ui, ti);
+                double nr = wr * cr - wi * ci;
+                wi = wr * ci + wi * cr;
+                wr = nr;
+            }
+        }
+    }
+    for (int i = 0; i < 2 * n; i++)
+        p[i] = scalbn(work[i].fraction, work[i].exponent - stages);
+    tensor_buffer_discard(v, buffer);
+}
+
 /* In-place radix-2 DIT FFT, bit reversal, recurrence for twiddles. */
 static Obj *fft(VM *v, Obj *a, int inv) {
     int n = A(a).rows;
@@ -41,6 +112,16 @@ static Obj *fft(VM *v, Obj *a, int inv) {
     if (!inv && A(a).rank == 2 && A(a).cols != 2)
         vmerror(v, "fft expects vector or Nx2 real/imag array");
     finite_array(v, a);
+    bool wide = false;
+    if (inv && n > 1) {
+        /* Complex butterflies can grow by N in magnitude. Leave room for
+         * both components and roundoff in the twiddle recurrence. */
+        double limit = DBL_MAX / (4.0 * n);
+        for (int i = 0; i < 2 * n && !wide; i++)
+            wide = fabs(A(a).data[i]) > limit;
+    }
+    if (wide && 2 * (size_t)n * (sizeof(double) + sizeof(FftPart)) > tensor_memory_available(v))
+        vmerror_kind(v, "memory_budget", "inverse FFT output and range workspace exceed the budget");
     Obj *o = array_new(v, 2, n, 2);
     double *p = A(o).data;
     for (int i = 0; i < n; i++) {
@@ -61,6 +142,10 @@ static Obj *fft(VM *v, Obj *a, int inv) {
             p[2 * i + 1] = p[2 * j + 1];
             p[2 * j + 1] = t;
         }
+    }
+    if (wide) {
+        range_safe_inverse(v, n, p);
+        return o;
     }
     for (int m = 2; m <= n; m *= 2) {
         double ang = (inv ? 2 : -2) * acos(-1.0) / m, cr = cos(ang), ci = sin(ang);

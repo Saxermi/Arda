@@ -117,6 +117,26 @@ class CalculusTests(unittest.TestCase):
         pedo(nc.norm(nc.view(z,1,0,1,1) - nc.reshape(x,[4,1]))<1e-12)
         pedo(nc.norm(nc.view(z,1,1,2,1))<1e-12)
         ''','nae nae\nnae\nnae',stress=True)
+    def test_inverse_fft_keeps_representable_extremes(self):
+        self.check("""
+        tol tensor as t
+        tol complex as z
+        let tiny = 4.9406564584124654e-324
+        let huge = 1e308
+        let complex_input = nc.array([[huge,huge],[huge,huge]])
+        let dense = calc.ifft(complex_input)
+        let typed = t.ifft(t.array([z.new(huge,huge),z.new(huge,huge)],"complex128"))
+        print(nc.at(dense,[0,0])==huge,nc.at(dense,[0,1])==huge,nc.at(dense,[1,1])==0)
+        print(z.real(t.at(typed,[0]))==huge,z.imag(t.at(typed,[0]))==huge,z.real(t.at(typed,[1]))==0)
+        let mixed = [[huge,0],[2*tiny,0],[-huge,0],[2*tiny,0]]
+        let dense = calc.ifft(nc.array(mixed))
+        let typed = t.ifft(t.array([huge,2*tiny,-huge,2*tiny],"float64"))
+        print(nc.at(dense,[0,0])==tiny,z.real(t.at(typed,[0]))==tiny,tiny>0)
+        let subnormal = [[tiny,0],[tiny,0]]
+        print(nc.at(calc.ifft(nc.array(subnormal)),[0,0])==tiny,
+              z.real(t.at(t.ifft(t.array([tiny,tiny],"float64")),[0]))==tiny)
+        """, "nae nae nae\nnae nae nae\nnae nae nae\nnae nae", stress=True)
+
     def test_fft_complex(self):
         self.check('''
         esta x = nc.array([[1,2],[3,4],[5,6],[7,8]])

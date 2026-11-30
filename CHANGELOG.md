@@ -4,6 +4,8 @@ All notable changes to Arda are recorded here. Planned features are documented i
 
 ## Unreleased
 
+- Avoid intermediate overflow in both inverse FFT entry points.
+
 - Share range-safe centered moments across dense, online and real file streaming statistics.
 
 - Keep eigenpair verification and verified export reliable when rescaling the candidate vector.
