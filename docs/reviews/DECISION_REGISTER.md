@@ -1,6 +1,6 @@
 # Design decision register
 
-Cycle 001 proposes the decisions below. Owner disposition is pending on each. No binding policy has changed. The IDs persist across future cycles. Proposals can be approved, rejected or deferred with a date, scope and reason. The cycle reports are the technical evidence. [Findings registry](FINDINGS_REGISTRY.md)
+The table preserves the proposals made in Cycle 001. Current owner dispositions follow the table. The IDs persist across future cycles. Proposals can be approved, rejected or deferred with a date, scope and reason. The cycle reports are the technical evidence. [Findings registry](FINDINGS_REGISTRY.md)
 
 | ID | Current design and risk | Board proposal and alternatives | Effects, migration and timing |
 | --- | --- | --- | --- |
@@ -15,3 +15,15 @@ Cycle 001 proposes the decisions below. Owner disposition is pending on each. No
 | DEC-009 · Stable distributed and optional scope | A stable basic MPI Vector/CSR and SPD solver with physical multi-node evidence is a stated 1.0 condition. Several advanced acceleration and ML paths are experimental. COH-0002, HPC-0003, EXT-04 | Keep the existing MPI gate and schedule a verified two-node run. If an allocation genuinely cannot be obtained, explicitly choose whether to hold 1.0 or change the contract with basic MPI clearly downgraded or deferred. Advanced GPU, broad JIT and large model features can retain current experimental scope. | A scope change affects user expectations and stable API inventory. Publish the choice and rationale prior to freeze. Single-host evidence does not meet physical deployment acceptance. |
 
 The coherence pass found dependent design choices across DEC-003, DEC-004 and DEC-007. Shared reporting can standardize the meaning of measurements while retaining representation-specific metadata. Verification fixes and bounded ownership should lead those designs. The board found no substantiated need to add general complex solvers, sparse direct LU or universal distributed AD to 1.0. The review did not identify a material specialist disagreement over the NO-GO recommendation. Algorithm choices and owner scope choices remain open. [Cross-specialist assessment](cycles/001/COHERENCE.md)
+
+## Owner dispositions after Cycle 001
+
+Recorded 2026-11-30. Cycle 001 findings and measurements retain their original dispositions and evidence.
+
+| ID | Owner decision |
+| --- | --- |
+| DEC-001 | Give word `not` Boolean precedence, retain tight symbolic `!`, and reject comparison chains with an explanatory diagnostic. |
+| DEC-002, DEC-003, DEC-004, DEC-007 | Hold public contract additions until the owner has reviewed the stable API inventory. Correctness repairs within the current contracts can proceed. |
+| DEC-005 | A VM whose module initialization was aborted by a resource limit requires a new VM to retry that module. |
+| DEC-006 | Keep direct script behavior and implement an explicit project run directory. Distribution compatibility remains subject to independent review. |
+| DEC-009 | Defer physical multi-node qualification because no cluster is available for this release. The deferred qualification is nonblocking for 1.0. Claims about optional MPI are limited to the configurations actually tested. Multi-node support and scaling remain unqualified. |
