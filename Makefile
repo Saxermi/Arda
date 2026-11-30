@@ -1,6 +1,8 @@
 CC ?= cc
 AR ?= ar
 PYTHON ?= python3
+PREFIX ?= /usr/local
+DESTDIR ?=
 BLAS ?= 0
 LAPACK ?= 0
 SANITIZE ?= 0
@@ -78,7 +80,7 @@ BIN := $(BUILD)/arda
 STAMP := $(BUILD)/flags.txt
 GENERATED := src/compute_source.h src/ode_source.h src/opt_source.h src/numerics_source.h src/uncertainty_source.h src/sim_source.h src/nn_source.h src/sciml_source.h src/distnn_source.h src/mlreport_source.h
 FORMAT_FILES := $(filter-out $(GENERATED) src/native_mathml.h,$(wildcard src/*.c src/*.h)) include/arda.h tests/host_embed.c
-.PHONY: fuzz all arda libarda.a libarda.so test test-reference test-host test-host-allocation test-python test-mpi sanitize clean FORCE check-generated format format-check
+.PHONY: fuzz all install test-install arda libarda.a libarda.so test test-reference test-host test-host-allocation test-python test-mpi sanitize clean FORCE check-generated format format-check
 all: arda libarda.a libarda.so
 arda: $(BIN)
 	ln -sfn $(BIN) $@
@@ -140,6 +142,23 @@ generate-mathml:
 	$(PYTHON) tools/embed_mathml.py
 check-mathml:
 	$(PYTHON) tools/embed_mathml.py --check
+
+install: $(BIN) $(BUILD)/libarda.a $(BUILD)/libarda.so
+	install -d "$(DESTDIR)$(PREFIX)/bin" "$(DESTDIR)$(PREFIX)/lib" "$(DESTDIR)$(PREFIX)/include"
+	install -d "$(DESTDIR)$(PREFIX)/libexec/arda/tools" "$(DESTDIR)$(PREFIX)/libexec/arda/python"
+	install -d "$(DESTDIR)$(PREFIX)/libexec/arda/lib" "$(DESTDIR)$(PREFIX)/share/doc/arda"
+	install -m 0755 $(BIN) "$(DESTDIR)$(PREFIX)/bin/arda"
+	install -m 0644 $(BUILD)/libarda.a $(BUILD)/libarda.so "$(DESTDIR)$(PREFIX)/lib/"
+	install -m 0644 include/arda.h "$(DESTDIR)$(PREFIX)/include/"
+	install -m 0644 tools/arda_*.py "$(DESTDIR)$(PREFIX)/libexec/arda/tools/"
+	install -m 0644 python/arda.py "$(DESTDIR)$(PREFIX)/libexec/arda/python/"
+	install -m 0644 lib/*.arda "$(DESTDIR)$(PREFIX)/libexec/arda/lib/"
+	install -m 0644 LICENSE THIRD_PARTY_NOTICES.md "$(DESTDIR)$(PREFIX)/share/doc/arda/"
+
+test-install: $(BIN) $(BUILD)/libarda.a $(BUILD)/libarda.so
+	@staging=$$(mktemp -d); trap 'rm -rf "$$staging"' EXIT; \
+	  $(MAKE) install DESTDIR="$$staging" PREFIX=/arda-prefix && \
+	  CC="$(CC)" LDLIBS="$(LDLIBS)" $(PYTHON) tests/install_release.py "$$staging/arda-prefix"
 
 test: arda
 	ARDA_BIN="$(abspath $(BIN))" $(PYTHON) -m unittest discover -s tests -v

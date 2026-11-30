@@ -16,6 +16,27 @@ until they return. Builds supplying only the executable use the existing
 CLI frontend as a fallback. This path also supports ASan builds when
 Python cannot load the instrumented shared library.
 
+## Install and relocate a release build
+
+Run `make install PREFIX=/path/to/arda` for an unprivileged installation.
+Use `DESTDIR` to stage the same tree for a package. The prefix holds the
+executable in `bin`, static and shared C libraries in `lib`, the public C
+header in `include`, and version-matched developer tools and the Python
+adapter under `libexec/arda`. Move the entire prefix together. The
+standalone executable can run Arda scripts by itself. Developer commands
+also use Python 3, and the Jupyter kernel requires its optional Python
+packages.
+
+For a C consumer, compile with `-I"$ARDA_PREFIX/include"`. Link the static
+archive explicitly with `-lm -pthread` and any libraries selected by the
+build. To link dynamically, add `-L"$ARDA_PREFIX/lib" -larda` and arrange
+for the loader to find the shared library at its current location.
+Python consumers can set `PYTHONPATH="$ARDA_PREFIX/libexec/arda/python"`
+and `ARDA_LIBRARY="$ARDA_PREFIX/lib/libarda.so"`. The Jupyter kernelspec
+records absolute paths, so register it again after moving the prefix.
+Use `make test-install` to run the portable installation and relocation
+smoke test.
+
 ## 0.27.0 — CLI and diagnostics
 
 | Command | Behavior |

@@ -109,41 +109,54 @@ static char *executable(const char *arg) {
     return result;
 }
 
+static char *tool_script(const char *root, const char *suffix) {
+    size_t size = strlen(root) + strlen(suffix) + 1;
+    char *path = mem(size);
+    snprintf(path, size, "%s%s", root, suffix);
+    if (!access(path, R_OK))
+        return path;
+    free(path);
+    return NULL;
+}
+
 static int tools(int argc, char **argv) {
     char *binary = executable(argv[0]);
     if (!binary)
         die("cannot locate Arda executable");
-    char *parent = copystr(binary);
+    char *parent = copystr(binary), *script = NULL;
     for (int depth = 0; depth < 4; depth++) {
         char *slash = strrchr(parent, '/');
         if (!slash)
             break;
         *slash = 0;
-        size_t size = strlen(parent) + sizeof "/tools/arda_cli.py";
-        char *script = mem(size);
-        snprintf(script, size, "%s/tools/arda_cli.py", parent);
-        if (!access(script, R_OK)) {
-            char **args = mem((size_t)(argc + 5) * sizeof *args);
-            args[0] = "python3";
-            args[1] = "-I";
-            args[2] = "-B";
-            args[3] = script;
-            args[4] = binary;
-            for (int i = 1; i < argc; i++)
-                args[i + 4] = argv[i];
-            execvp(args[0], args);
-            perror("launch Arda tools with python3");
-            free(args);
-            free(script);
-            free(parent);
-            free(binary);
-            return 1;
+        if (!depth && slash - parent >= 4 && !strcmp(slash - 4, "/bin")) {
+            script = tool_script(parent, "/../libexec/arda/tools/arda_cli.py");
+            if (script)
+                break;
         }
-        free(script);
+        script = tool_script(parent, "/tools/arda_cli.py");
+        if (script)
+            break;
     }
     free(parent);
+    if (!script) {
+        free(binary);
+        die("cannot locate the Arda developer tools; install the complete Arda prefix");
+    }
+    char **args = mem((size_t)(argc + 5) * sizeof *args);
+    args[0] = "python3";
+    args[1] = "-I";
+    args[2] = "-B";
+    args[3] = script;
+    args[4] = binary;
+    for (int i = 1; i < argc; i++)
+        args[i + 4] = argv[i];
+    execvp(args[0], args);
+    perror("launch Arda tools with python3");
+    free(args);
+    free(script);
     free(binary);
-    die("cannot locate tools/arda_cli.py beside the Arda build");
+    return 1;
 }
 
 static void interrupt_handler(int signal_number) {
