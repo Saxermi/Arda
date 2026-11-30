@@ -664,6 +664,8 @@ int truth(VM *v, Val value);
 int64_t range_element(const Obj *range, uint64_t index);
 
 Obj *newobj(VM *v, OType t);
+bool gc_reserve_gray(VM *v, size_t entries);
+void gc_adopt_object(VM *v, Obj *o, OType type, size_t extra);
 Obj *newobj_extra(VM *v, OType t, size_t extra);
 void account(VM *v, Obj *o, size_t old, size_t now);
 void markval(VM *v, Val x);
@@ -728,7 +730,9 @@ Obj *dense_matmul(VM *v, Obj *a, Obj *b);
 void dense_matmul_into(VM *v, int m, int k, int n, const double *x, const double *y, double *z);
 #define ARDA_MAX_ELEMENTS 16000000u
 Obj *buffer_new(VM *v, size_t bytes);
-Obj *buffer_borrow(VM *v, const void *data, size_t bytes, void (*release)(void *), void *context);
+void buffer_init_owned(VM *v, Obj *buffer, void *data, size_t bytes);
+void buffer_init_borrowed(VM *v, Obj *buffer, const void *data, size_t bytes,
+                          void (*release)(void *), void *context);
 void tensor_bump_version(VM *v, Obj *buffer);
 size_t tensor_memory_available(VM *v);
 size_t tensor_pool_trim(VM *v);

@@ -329,6 +329,41 @@ static size_t alignment(DType dtype) {
     }
 }
 
+/* Complete all fallible work before linking any object or accepting callbacks. */
+static int host_tensor_new(ArdaVM *vm, TypedTensor layout, size_t bytes, const void *borrowed,
+                           ArdaRelease release, void *context, ArdaValue **out) {
+    VM *v = &vm->core;
+    if (bytes > tensor_memory_available(v) || v->bytes > SIZE_MAX - 2 * sizeof(Obj) ||
+        (!release && bytes > SIZE_MAX - 2 * sizeof(Obj) - v->bytes))
+        return error(vm, ARDA_LIMIT, "memory_budget", "tensor memory budget exceeded", 0);
+    ArdaValue *handle;
+    int status = new_handle(vm, &handle);
+    if (status)
+        return status;
+    Obj *tensor = calloc(1, sizeof *tensor);
+    Obj *buffer = tensor ? calloc(1, sizeof *buffer) : NULL;
+    void *memory = buffer && !release ? calloc(1, bytes ? bytes : 1) : NULL;
+    if (!buffer || (!release && !memory) || (v->marking && !gc_reserve_gray(v, 2))) {
+        free(memory);
+        free(buffer);
+        free(tensor);
+        free(handle);
+        return error(vm, ARDA_NOMEM, "allocation", "cannot allocate tensor", 0);
+    }
+    gc_adopt_object(v, buffer, O_BUFFER, 0);
+    if (release)
+        buffer_init_borrowed(v, buffer, borrowed, bytes, release, context);
+    else
+        buffer_init_owned(v, buffer, memory, bytes);
+    gc_adopt_object(v, tensor, O_TYPED_TENSOR, 0);
+    layout.buffer = buffer;
+    layout.readonly = release != NULL;
+    tensor->as.tensor = layout;
+    root_handle(vm, handle, objval(tensor));
+    *out = handle;
+    return ARDA_OK;
+}
+
 static int import_tensor(ArdaVM *vm, const ArdaTensor *src, ArdaRelease release, void *context,
                          ArdaValue **out) {
     if (out)
@@ -348,24 +383,12 @@ static int import_tensor(ArdaVM *vm, const ArdaTensor *src, ArdaRelease release,
         return ARDA_ARGUMENT;
     if (release && (uintptr_t)src->data % alignment(dtype))
         return ARDA_ARGUMENT;
-    VM *v = &vm->core;
-    if (src->bytes > tensor_memory_available(v))
-        return error(vm, ARDA_LIMIT, "memory_budget", "tensor memory budget exceeded", 0);
-    status = new_handle(vm, out);
-    if (status)
-        return status;
     static const max_align_t empty = {0};
-    if (release) {
-        const void *data = src->data ? src->data : &empty;
-        layout.buffer = buffer_borrow(v, data, src->bytes, release, context);
-        layout.readonly = true;
-    } else {
-        layout.buffer = buffer_new(v, src->bytes);
-        if (src->bytes)
-            memcpy(layout.buffer->as.buffer.data, src->data, src->bytes);
-    }
-    root_handle(vm, *out, objval(typed_wrap(v, layout)));
-    return ARDA_OK;
+    const void *borrowed = src->data ? src->data : &empty;
+    status = host_tensor_new(vm, layout, src->bytes, borrowed, release, context, out);
+    if (status == ARDA_OK && !release && src->bytes)
+        memcpy((*out)->root.value.o->as.tensor.buffer->as.buffer.data, src->data, src->bytes);
+    return status;
 }
 
 int arda_tensor_copy(ArdaVM *vm, const ArdaTensor *tensor, ArdaValue **out) {
@@ -431,17 +454,18 @@ int arda_tensor_clone(const ArdaValue *value, ArdaValue **out) {
     size_t width = dtype_info[t.dtype].size, bytes = t.n * width;
     if (!typed_materializable(&t) || bytes > tensor_memory_available(v))
         return error(vm, ARDA_LIMIT, "memory_budget", "tensor copy exceeds heap or budget", 0);
-    int status = new_handle(vm, out);
+    TypedTensor packed;
+    if (!typed_layout_checked(t.dtype, t.rank, t.shape, &packed))
+        return ARDA_ARGUMENT;
+    int status = host_tensor_new(vm, packed, bytes, NULL, NULL, NULL, out);
     if (status)
         return status;
-    Obj *copy = typed_new(v, t.dtype, t.rank, t.shape);
-    unsigned char *data = copy->as.tensor.buffer->as.buffer.data;
+    unsigned char *data = (*out)->root.value.o->as.tensor.buffer->as.buffer.data;
     if (t.n && typed_contiguous(&t))
         memcpy(data, typed_element(&t, (ptrdiff_t)t.offset), bytes);
     else
         for (size_t i = 0; i < t.n; i++)
             memcpy(data + i * width, typed_element(&t, typed_offset(&t, i)), width);
-    root_handle(vm, *out, objval(copy));
     return ARDA_OK;
 }
 
@@ -475,17 +499,34 @@ int arda_csr_copy(ArdaVM *vm, const ArdaCSR *csr, ArdaValue **out) {
                 return ARDA_ARGUMENT;
         }
     }
-    status = new_handle(vm, out);
+    ArdaValue *handle;
+    status = new_handle(vm, &handle);
     if (status)
         return status;
-    Obj *obj = sparse_matrix(v, csr->rows, csr->cols, 1);
-    sparse_entries(v, obj, csr->nnz);
-    memcpy(obj->as.sparse.offset, csr->offsets, offsets);
-    if (csr->nnz) {
-        memcpy(obj->as.sparse.col, csr->columns, csr->nnz * sizeof(uint32_t));
-        memcpy(obj->as.sparse.values, csr->values, csr->nnz * sizeof(double));
+    Obj *obj = calloc(1, sizeof *obj);
+    size_t *row_offsets = obj ? malloc(offsets) : NULL;
+    uint32_t *columns = row_offsets && csr->nnz ? malloc(csr->nnz * sizeof *columns) : NULL;
+    double *values = columns ? malloc(csr->nnz * sizeof *values) : NULL;
+    if (!row_offsets || (csr->nnz && !values) || (v->marking && !gc_reserve_gray(v, 1))) {
+        free(values);
+        free(columns);
+        free(row_offsets);
+        free(obj);
+        free(handle);
+        return error(vm, ARDA_NOMEM, "allocation", "cannot allocate CSR matrix", 0);
     }
-    root_handle(vm, *out, objval(obj));
+    memcpy(row_offsets, csr->offsets, offsets);
+    if (csr->nnz) {
+        memcpy(columns, csr->columns, csr->nnz * sizeof *columns);
+        memcpy(values, csr->values, csr->nnz * sizeof *values);
+    }
+    gc_adopt_object(v, obj, O_SPARSE, 0);
+    obj->as.sparse = (Sparse){.rows = csr->rows, .cols = csr->cols, .csr = true,
+                              .nnz = csr->nnz, .offset = row_offsets, .col = columns,
+                              .values = values};
+    account(v, obj, 0, offsets + entries);
+    root_handle(vm, handle, objval(obj));
+    *out = handle;
     return ARDA_OK;
 }
 

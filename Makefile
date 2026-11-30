@@ -78,7 +78,7 @@ BIN := $(BUILD)/arda
 STAMP := $(BUILD)/flags.txt
 GENERATED := src/compute_source.h src/ode_source.h src/opt_source.h src/numerics_source.h src/uncertainty_source.h src/sim_source.h src/nn_source.h src/sciml_source.h src/distnn_source.h src/mlreport_source.h
 FORMAT_FILES := $(filter-out $(GENERATED) src/native_mathml.h,$(wildcard src/*.c src/*.h)) include/arda.h tests/host_embed.c
-.PHONY: fuzz all arda libarda.a libarda.so test test-reference test-host test-python test-mpi sanitize clean FORCE check-generated format format-check
+.PHONY: fuzz all arda libarda.a libarda.so test test-reference test-host test-host-allocation test-python test-mpi sanitize clean FORCE check-generated format format-check
 all: arda libarda.a libarda.so
 arda: $(BIN)
 	ln -sfn $(BIN) $@
@@ -158,6 +158,14 @@ $(BUILD)/test-host-shared: tests/host_embed.c include/arda.h $(BUILD)/libarda.so
 test-host: $(BUILD)/test-host-static $(BUILD)/test-host-shared
 	$(BUILD)/test-host-static
 	$(BUILD)/test-host-shared
+# Optional controlled allocation tests use Linux/glibc and the GNU linker.
+$(BUILD)/test-host-allocation-static: tests/host_allocation.c include/arda.h $(BUILD)/libarda.a
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude $< $(BUILD)/libarda.a $(LDFLAGS) $(LDLIBS) -Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc -o $@
+$(BUILD)/test-host-allocation-shared: tests/host_allocation.c include/arda.h $(BUILD)/libarda.so
+	$(CC) $(CPPFLAGS) $(CFLAGS) -DARDA_SHARED_FAULT_TEST -Iinclude $< -L$(BUILD) -larda -Wl,-rpath,'$$ORIGIN' $(LDFLAGS) $(LDLIBS) -o $@
+test-host-allocation: $(BUILD)/test-host-allocation-static $(BUILD)/test-host-allocation-shared
+	$(BUILD)/test-host-allocation-static
+	$(BUILD)/test-host-allocation-shared
 test-python: $(BUILD)/libarda.so
 	ARDA_LIBRARY="$(abspath $(BUILD)/libarda.so)" PYTHONPATH="$(abspath python)" $(PYTHON) -m unittest discover -s tests -p 'interop_*.py' -v
 ifeq ($(MPI),1)

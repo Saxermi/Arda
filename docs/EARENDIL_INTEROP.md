@@ -38,9 +38,12 @@ the logical data before pinning.
 
 Embedded file access requires the `ARDA_VM_FILE_IO` flag. Instruction and
 managed VM memory limits can be set with `arda_vm_limits`. VM exceptions
-and budget errors are caught at the host entry point. A failure in the
-legacy process-level allocator may still terminate the process. Run a
-host in a separate process when the allocator's failure must be isolated.
+and budget errors are caught at the host entry point. Tensor copy, clone,
+borrow, and CSR copy return `ARDA_NOMEM` on allocation failure, with a
+null output handle and fixed error text. The same VM remains usable and
+ownership stays with the caller after a failed borrow. Configured
+limits return `ARDA_LIMIT`. Other legacy allocation paths, including
+paths inside evaluation and VM setup, may still terminate the process.
 
 ## 0.23.1 Python and foreign functions
 
