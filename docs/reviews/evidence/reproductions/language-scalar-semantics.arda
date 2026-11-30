@@ -1,0 +1,17 @@
+print("word-not-membership", not 3 in [1,2], not (3 in [1,2]))
+print("word-not-equality", not 2 == 3, not (2 == 3))
+try:
+    print(0 < 0.5 < 1)
+catch issue:
+    print("chain", issue["code"], issue["message"])
+print("explicit-comparisons", 0 < 0.5 and 0.5 < 1)
+
+let sample = 1.0000000000000002
+print("float-text-round-trip", sample > 1.0, str(sample), float(str(sample)) == sample)
+print("type-after-num-round-trip", type(float(3)), type(num(str(float(3)))))
+
+let edge = -9223372036854775808
+let unordered = sqrt(-1)
+print("int64-comparison", edge == -9223372036854775808.0, 9007199254740993 > 9007199254740992.0)
+print("nan-comparison", unordered == unordered, unordered != unordered, unordered <= 0, unordered >= 0)
+print("ordered-range-membership", 4.0 in range(8,0,-2), 4.5 in range(8,0,-2))

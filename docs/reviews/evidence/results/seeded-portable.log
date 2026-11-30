@@ -1,0 +1,6 @@
+python3 tests/fuzz_mandos.py --binary "/workspace/work/Arda/build/blas0-lapack0-sanitize0/arda" --seed "20261129" --cases "48"
+lexer: 48 cases passed
+parser: 48 cases passed
+sparse: 48 cases passed
+files: 48 cases passed
+shapes: 48 cases passed

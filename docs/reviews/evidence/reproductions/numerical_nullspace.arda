@@ -1,0 +1,13 @@
+import numc as n
+import tensor as t
+import solver as s
+
+let a = n.array([[1.0, 3.0], [3.0, 9.0]])
+let x = n.array([-0.9486832980505138, 0.31622776601683794])
+let eig = s.verify_eigen(a, 0.0, x, {"tol": 1e-10})
+let svd = s.verify_svd(a, 0.0, x, x, {"tol": 1e-10})
+print(eig["verified"], svd["verified"])
+t.save("nullspace_result.atn", t.array([
+    eig["residual"], svd["residual"], svd["left_residual"], svd["right_residual"],
+    svd["normalization_error"]
+], "float64"))

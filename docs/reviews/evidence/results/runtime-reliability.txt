@@ -1,0 +1,58 @@
+Revision 330e94ce1c850e5c01b0154a21b89b9c42383574
+cc (Debian 14.2.0-19) 14.2.0
+Linux 6.18.57 x86_64
+Arda 0.27.4
+
+Managed budget baseline
+controls 345504
+with interim 870333
+with result 1395161 [65536] 1024
+Exit status 0
+
+Managed budget with cap
+/workspace/work/Arda/docs/reviews/evidence/reproductions/runtime-managed-budget-recovery.arda:11: managed VM memory limit exceeded
+  at analyze (/workspace/work/Arda/docs/reviews/evidence/reproductions/runtime-managed-budget-recovery.arda:11)
+  at <main> (/workspace/work/Arda/docs/reviews/evidence/reproductions/runtime-managed-budget-recovery.arda:13)
+controls 345504
+with interim 870333
+Exit status 1
+
+Managed budget with cap and explicit collection
+controls 345504
+with interim 870333
+after explicit collection 345521
+with result 870349 [65536] 1024
+Exit status 0
+
+Dense LU fallback and budget reuse
+lu singular matrix 32
+retry memory_budget
+after collection 0
+after collection [2, 2]
+Exit status 0
+
+Dense LU fallback and budget reuse under GC stress
+lu singular matrix 0
+retry [2, 2]
+after collection 0
+after collection [2, 2]
+Exit status 0
+
+Public C ABI module retry
+limited import: 7 (instruction_limit: instruction limit exceeded)
+same VM retry: 7 (runtime_error: module 'runtime_measurements' previously failed)
+same VM unrelated evaluation: 0
+fresh VM import: 0
+fresh VM total: 4950
+Exit status 0
+
+Public C ABI copy baseline
+calling arda_tensor_copy
+arda_tensor_copy returned 0
+follow-up eval returned 0
+Exit status 0
+
+Public C ABI copy with one injected allocation failure
+calling arda_tensor_copy
+out of memory
+Exit status 1

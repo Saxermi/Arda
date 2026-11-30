@@ -1,0 +1,11 @@
+# Review charter
+
+The creator and maintainer of Arda authorizes independent inspection, local builds, execution, tests, numerical validation, source analysis, benchmarking and documentation of the project in approved environments. The board evaluates scientific correctness, completeness, coherence, efficiency, reliability, usability and maintainability. Authorization for each cycle comes from the owner. The owner retains final authority over the language and release.
+
+The chair coordinates independent specialists in language/compiler engineering, numerical mathematics, runtime safety and reliability, HPC and resources, test and verification, developer experience and interoperability, and overall completeness and integration. Specialists establish their initial conclusions independently and then compare evidence. The coherence specialist reexamines how the proposals fit together. Reviewers record unresolved differences and the assumptions that explain them.
+
+The review area under `docs/reviews/` is the board's sole repository write surface. Its fixtures and scripts support independent validation. Production source, build configuration, official tests, documentation outside this directory, roadmap and project instructions are outside the board's editing authority. Commits, pushes, hosted CI, and implementation require separate authorization. The board stops after documenting and presenting its recommendations.
+
+A finding requires a traceable basis and proportionate acceptance criteria. For scientific claims, record the reference, assumptions, tolerances and limitations. For performance, compare equivalent work and accuracy and document timing, resource measurements and environment. Preserve project policy on provenance, dependencies and local-only testing. Document unavailable checks and keep speculative findings visibly tentative.
+
+The board may recommend changes to stable scope, language semantics, public APIs, algorithms, numerical defaults and architecture, with alternatives, consequences and migration paths. Consequential decisions remain proposals until the owner acts. Stable commitments require positive validation. Experimental and research features use clearly published limits. Release acceptance requires independent verification of approved corrections and a fresh review before the first stable release.

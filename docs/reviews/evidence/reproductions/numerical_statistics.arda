@@ -1,0 +1,11 @@
+import numc as n
+import stats as s
+import tensor as t
+
+let wide = n.array([-1e200, 1e200])
+let narrow = n.array([-1e-200, 1e-200])
+let adjacent = n.array([9007199254740992.0, 9007199254740994.0, 9007199254740994.0])
+t.save("stats_result.atn", t.array([
+    n.std(wide), s.stddev(wide), n.std(narrow), s.stddev(narrow),
+    n.var(adjacent), s.variance(adjacent)
+], "float64"))

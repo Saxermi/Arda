@@ -1,0 +1,16 @@
+330e94ce1c850e5c01b0154a21b89b9c42383574
+Arda 0.27.4
+cc (Debian 14.2.0-19) 14.2.0
+Linux x86_64
+Python 3.12.14
+de_DE.utf8
+C decimal point '.'
+count 2
+first 1
+decimal 1.5
+text '1.5'
+de_DE.utf8 decimal point ','
+count 1
+first 1.5
+decimal compile_error <python>:1:17: ID (got NUM '5')
+text '1,5'

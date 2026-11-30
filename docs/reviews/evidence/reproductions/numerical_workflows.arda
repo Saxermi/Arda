@@ -1,0 +1,33 @@
+import numc as n
+import tensor as t
+import sparse as sp
+import solver as s
+import ode
+import ad
+
+let a = n.array([[4, -1, 0, 0], [-1, 4, -1, 0], [0, -1, 4, -1], [0, 0, -1, 4]])
+let csr = sp.tridiag(4, -1, 4, -1)
+let b = n.array([7.5, 1, -7.5, 13])
+let dense_direct = n.solve(a, b)
+let sparse_pcg = s.solve("cg", csr, b, {"tol": 1e-12, "preconditioner": "jacobi"})
+let check = s.verify(csr, b, sparse_pcg["solution"], {"tol": 1e-12})
+print("PCG", sparse_pcg["converged"], check["verified"], sparse_pcg["iterations"])
+t.save("dense_solution.atn", dense_direct)
+t.save("sparse_solution.atn", sparse_pcg["solution"])
+
+def rhs(time, state):
+    return -0.7 * state
+let ode_result = ode.rk45(rhs, 0, 2, 3, 0.1, 1e-9, 1e-12, 1000,
+                          {"saveat": [0, 0.1, 0.5, 1.5, 3], "dense_output": true})
+let ode_samples = [ode_result["at"](0.65)]
+for sample in ode_result["states"]:
+    push(ode_samples, sample)
+t.save("ode_solution.atn", t.array(ode_samples, "float64"))
+
+let x = ad.variable(t.array([0.25, 0.5], "float64", [2, 1]))
+let operator = t.array([2, -1, 1, 3], "float64", [2, 2])
+let y = t.matmul(operator, x)
+let loss = t.sum(t.exp(y) + y * y)
+ad.backward(loss)
+t.save("gradient.atn", ad.grad(x))
+t.save("hvp.atn", ad.hvp(loss, x, t.array([1, -2], "float64", [2, 1])))

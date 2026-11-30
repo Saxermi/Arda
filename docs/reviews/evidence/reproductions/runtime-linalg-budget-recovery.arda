@@ -1,0 +1,23 @@
+import numc as nc
+import linalg as la
+import compute as c
+
+let singular = nc.array([[1,2],[2,4]])
+collect()
+let live = c.memory_stats()["tensor_heap_bytes"]
+c.memory_budget(live + 32)
+
+try:
+    la.lu(singular)
+catch problem:
+    print("lu", problem["message"], c.memory_stats()["tensor_heap_bytes"] - live)
+try:
+    let alternate = nc.ones(2, 2)
+    print("retry", nc.shape(alternate))
+catch problem:
+    print("retry", problem["code"])
+
+collect()
+collect()
+print("after collection", c.memory_stats()["tensor_heap_bytes"] - live)
+print("after collection", nc.shape(nc.ones(2, 2)))

@@ -1,0 +1,22 @@
+import numc as n
+import tensor as t
+import sparse as sp
+import linop as l
+import solver as s
+
+let a = n.array([[1.0], [1.0], [1.0]])
+let b = n.array([9007199254740992.0, 1.0, -9007199254740992.0])
+let reordered = n.array([9007199254740992.0, -9007199254740992.0, 1.0])
+let dense_typed = t.array([1.0, 1.0, 1.0], "float64", [3, 1])
+let sparse = sp.to_csr(sp.from_dense(a))
+let values = []
+for op in [a, sparse, dense_typed]:
+    push(values, l.apply_transpose(op, b)[0])
+    push(values, l.apply_transpose(op, reordered)[0])
+    for method in ["lsqr", "lsmr"]:
+        let result = s.solve(method, op, b, {"tol": 1e-10, "maxiter": 10})
+        print(method, result["converged"], result["reason"], result["iterations"])
+        push(values, result["solution"][0])
+        push(values, result["residual"])
+        push(values, result["normal_residual"])
+t.save("least_squares_result.atn", t.array(values, "float64"))

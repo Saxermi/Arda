@@ -1,0 +1,1341 @@
+{
+  "schema_version": 1,
+  "findings": [
+    {
+      "id": "LANG-0001",
+      "title": "Host numeric locale silently changes Arda source semantics",
+      "category": "Language correctness defect",
+      "origin": "Programming Language and Compiler Engineering",
+      "contributors": [
+        "Scientific Developer Experience, Documentation and Interoperability"
+      ],
+      "date_first_identified": "2026-11-30",
+      "first_cycle": "001",
+      "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+      "affected_components": [
+        "Lexer",
+        "embedding",
+        "numeric text"
+      ],
+      "source_locations": [
+        "src/lexer.c:239–256 numeric literal scanner",
+        "src/host.c:152–164 host frontend",
+        "src/native.c numeric conversions"
+      ],
+      "description": "Host numeric locale silently changes Arda source semantics. Host configuration can quietly alter scientific inputs and argument counts.",
+      "expected": "The same source produces identical tokens, values and types regardless of the embedding host numeric locale.",
+      "observed": "Embedded len([1,5]) changes from 2 to 1 in de_DE.utf8, 1.5 rejects as a numeric literal, and scalar text changes separators.",
+      "evidence_classification": "Experimentally reproduced and traced to source.",
+      "evidence": [
+        "cycles/001/LANGUAGE.md"
+      ],
+      "reproduction": "Run the focused checks and fixtures linked in cycles/001/LANGUAGE.md.",
+      "consequences": "Host configuration can quietly alter scientific inputs and argument counts.",
+      "severity": "High",
+      "confidence": "High",
+      "release_blocking": "Yes for language and public C/Python API",
+      "recommendation": "Use locale-independent conversion after lexical boundary detection, and isolate machine-text and presentation contracts.",
+      "alternatives": [
+        "Bounded decimal grammar with a dedicated parser",
+        "Locale-specific conversion object where portable"
+      ],
+      "tradeoffs": "An explicit grammar improves predictability and diagnostics. Platform locale APIs need a portable fallback.",
+      "implementation_complexity": "Medium",
+      "dependencies": [
+        "LANG-0003"
+      ],
+      "architecture": "Keep the existing runtime boundary.",
+      "compatibility": "Additive or corrective within pre-1.0 contracts.",
+      "migration": "No mandatory user migration expected.",
+      "proposed_validation": "Exercise CLI, C API, Python, editor/frontend, serialization and concurrent independent VMs under C and comma-decimal locales.",
+      "acceptance_criteria": "Identical token streams, types, binary Float64 values and machine output with source decimal point/comma rules, leaving process locale intact.",
+      "owner_approval_required": false,
+      "status": "Open",
+      "history": [
+        {
+          "cycle": "001",
+          "date": "2026-11-30",
+          "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+          "event": "First recorded by the board."
+        }
+      ],
+      "implementation_references": [],
+      "independent_verification": []
+    },
+    {
+      "id": "LANG-0002",
+      "title": "Negation and comparison precedence is surprising and under-specified",
+      "category": "Language consistency defect",
+      "origin": "Programming Language and Compiler Engineering",
+      "contributors": [],
+      "date_first_identified": "2026-11-30",
+      "first_cycle": "001",
+      "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+      "affected_components": [
+        "Lexer",
+        "parser",
+        "formatter",
+        "language specification"
+      ],
+      "source_locations": [
+        "src/lexer.c:38–40 keyword aliases",
+        "src/parser.c:226–267 comparison and unary rules"
+      ],
+      "description": "Negation and comparison precedence is surprising and under-specified. Readable filters and assertions can silently select the wrong values.",
+      "expected": "A published precedence and comparison-chain contract produces unambiguous predicates.",
+      "observed": "Word not binds as tightly as !, so not 3 in [1,2] yields false. Chained ordered comparisons parse and fail at runtime on a Boolean/number comparison.",
+      "evidence_classification": "Experimentally reproduced and traced to source.",
+      "evidence": [
+        "cycles/001/LANGUAGE.md"
+      ],
+      "reproduction": "Run the focused checks and fixtures linked in cycles/001/LANGUAGE.md.",
+      "consequences": "Readable filters and assertions can silently select the wrong values.",
+      "severity": "Medium",
+      "confidence": "High",
+      "release_blocking": "Owner decision before language freeze",
+      "recommendation": "Give word not Boolean precedence below comparisons and keep symbolic ! tight. Reject unsupported chains at parse time.",
+      "alternatives": [
+        "Keep one tight negation operator and publish mandatory parentheses for predicate negation",
+        "Implement mathematical chained comparisons with one evaluation per operand"
+      ],
+      "tradeoffs": "Splitting precedence affects unparenthesized expressions. Chaining increases language expressiveness and compiler work.",
+      "implementation_complexity": "Medium",
+      "dependencies": [],
+      "architecture": "Keep the existing runtime boundary.",
+      "compatibility": "Potential breaking precedence change for unparenthesized word negation.",
+      "migration": "Parenthesize affected expressions when preserving the current evaluation order.",
+      "proposed_validation": "Test AST, formatting, membership and equality, short circuit, alias spellings and side-effect counts.",
+      "acceptance_criteria": "Grammar and public tooling share documented truth tables for negation and chains, with a targeted diagnostic for unsupported forms.",
+      "owner_approval_required": true,
+      "status": "Awaiting owner decision",
+      "history": [
+        {
+          "cycle": "001",
+          "date": "2026-11-30",
+          "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+          "event": "First recorded by the board."
+        }
+      ],
+      "implementation_references": [],
+      "independent_verification": []
+    },
+    {
+      "id": "LANG-0003",
+      "title": "Default Float64 text drops round-trip precision and scalar type",
+      "category": "API design concern",
+      "origin": "Programming Language and Compiler Engineering",
+      "contributors": [],
+      "date_first_identified": "2026-11-30",
+      "first_cycle": "001",
+      "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+      "affected_components": [
+        "Scalar formatting",
+        "conversion",
+        "VM"
+      ],
+      "source_locations": [
+        "src/vm.c Float64 printing",
+        "src/native.c numeric conversion"
+      ],
+      "description": "Default Float64 text drops round-trip precision and scalar type. Copied printed results and text APIs can misrepresent numerical results and types.",
+      "expected": "Scientific interchange has an explicit locale-independent text path that round-trips declared Float64 values.",
+      "observed": "The successor of 1 prints as 1 and cannot round-trip via str/num. Value 3.0 may round-trip as Int64.",
+      "evidence_classification": "Experimentally reproduced and traced to source.",
+      "evidence": [
+        "cycles/001/LANGUAGE.md"
+      ],
+      "reproduction": "Run the focused checks and fixtures linked in cycles/001/LANGUAGE.md.",
+      "consequences": "Copied printed results and text APIs can misrepresent numerical results and types.",
+      "severity": "Medium",
+      "confidence": "High",
+      "release_blocking": "Owner decision before text API freeze",
+      "recommendation": "Keep compact display and provide a lossless, typed machine format with a defined exceptional-value contract.",
+      "alternatives": [
+        "Make canonical shortest round-trip Float64 text the default",
+        "Keep human display and specify binary output as the sole lossless interchange"
+      ],
+      "tradeoffs": "Separate presentation and interchange limit existing output changes. A default change reduces accidental loss and increases migration.",
+      "implementation_complexity": "Medium",
+      "dependencies": [
+        "LANG-0001"
+      ],
+      "architecture": "Keep the existing runtime boundary.",
+      "compatibility": "Potential CLI golden/output change if default text changes.",
+      "migration": "Publish a crosswalk for display, parse and interchange APIs.",
+      "proposed_validation": "Round-trip signed zero, neighboring values, subnormal/large finite values, nonfinite values under policy and Int64 limits.",
+      "acceptance_criteria": "Declared machine path round-trips finite Float64 bits, preserves scalar type where promised, and is locale independent.",
+      "owner_approval_required": true,
+      "status": "Awaiting owner decision",
+      "history": [
+        {
+          "cycle": "001",
+          "date": "2026-11-30",
+          "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+          "event": "First recorded by the board."
+        }
+      ],
+      "implementation_references": [],
+      "independent_verification": []
+    },
+    {
+      "id": "NUM-0001",
+      "title": "Dense variance and standard deviation lose accuracy and representable results",
+      "category": "Numerical accuracy or stability defect",
+      "origin": "Numerical Mathematics and Scientific Computing",
+      "contributors": [
+        "Chief Language Coherence, Completeness and Integration Architect"
+      ],
+      "date_first_identified": "2026-11-30",
+      "first_cycle": "001",
+      "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+      "affected_components": [
+        "numc.var",
+        "numc.std",
+        "stats"
+      ],
+      "source_locations": [
+        "src/scientific.c dense statistic implementations",
+        "src/stats.c",
+        "src/moments.h"
+      ],
+      "description": "Dense variance and standard deviation lose accuracy and representable results. Dispersion and downstream normalizations can be silently wrong for finite inputs.",
+      "expected": "Representable spread remains finite and nonzero under large and small scaling. Offset cases agree with the documented population convention.",
+      "observed": "numc.std returns infinity and zero for ±1e200 and ±1e-200. A Float64 offset case gives variance 0.8889973958333334 instead of 8/9. Stats controls agree with reference.",
+      "evidence_classification": "Experimentally reproduced and traced to source.",
+      "evidence": [
+        "cycles/001/NUMERICAL.md"
+      ],
+      "reproduction": "Run the focused checks and fixtures linked in cycles/001/NUMERICAL.md.",
+      "consequences": "Dispersion and downstream normalizations can be silently wrong for finite inputs.",
+      "severity": "High",
+      "confidence": "High",
+      "release_blocking": "Yes for stable descriptive statistics",
+      "recommendation": "Share a range-safe centered/scaled moment kernel and compute standard deviation before any range-limited variance output conversion.",
+      "alternatives": [
+        "Scale-and-shift two-pass method",
+        "Parallel weighted moment merges with defined accumulator semantics"
+      ],
+      "tradeoffs": "A shared implementation reduces drift. Robust handling needs tested behavior where long double has Float64 range.",
+      "implementation_complexity": "Medium",
+      "dependencies": [],
+      "architecture": "Reuse a documented moments kernel across dense, streaming and statistical entry points.",
+      "compatibility": "Additive or corrective within pre-1.0 contracts.",
+      "migration": "No mandatory user migration expected.",
+      "proposed_validation": "Compare analytic and exact rational magnitudes, reductions across chunking, offset cases, sample/population variants and supported platforms.",
+      "acceptance_criteria": "Fixture standard deviations agree to 5e-15 relative tolerance and offset variance to 5e-15 relative tolerance. Publish NaN/Inf and genuine output-range semantics.",
+      "owner_approval_required": false,
+      "status": "Open",
+      "history": [
+        {
+          "cycle": "001",
+          "date": "2026-11-30",
+          "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+          "event": "First recorded by the board."
+        }
+      ],
+      "implementation_references": [],
+      "independent_verification": []
+    },
+    {
+      "id": "NUM-0002",
+      "title": "LSQR and LSMR falsely certify a wrong least-squares solution",
+      "category": "Mathematical correctness defect",
+      "origin": "Numerical Mathematics and Scientific Computing",
+      "contributors": [
+        "Software Quality, Robustness Testing and Verification",
+        "Chief Language Coherence, Completeness and Integration Architect"
+      ],
+      "date_first_identified": "2026-11-30",
+      "first_cycle": "001",
+      "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+      "affected_components": [
+        "Dense and CSR transpose",
+        "LSQR",
+        "LSMR",
+        "solver reports"
+      ],
+      "source_locations": [
+        "src/linop.c dense and sparse transpose callbacks",
+        "src/krylov.c least-squares iterations",
+        "src/solver.c final recomputation"
+      ],
+      "description": "LSQR and LSMR falsely certify a wrong least-squares solution. An important scientific workflow can claim a wrong returned solution is independently certified.",
+      "expected": "For a full-rank condition-1 column of ones, the minimizer is 1/3 and the documented normal residual describes the returned vector.",
+      "observed": "For b=[2^53,1,-2^53], dense and CSR report convergence at x≈0.47140452079103173 with normal residual zero. The exact normalized normal residual is ≈0.4142135623730952. Row reordering changes the transpose result.",
+      "evidence_classification": "Experimentally reproduced and traced to source.",
+      "evidence": [
+        "cycles/001/NUMERICAL.md"
+      ],
+      "reproduction": "Run the focused checks and fixtures linked in cycles/001/NUMERICAL.md.",
+      "consequences": "An important scientific workflow can claim a wrong returned solution is independently certified.",
+      "severity": "Critical",
+      "confidence": "High",
+      "release_blocking": "Yes for stable solver and verification contracts",
+      "recommendation": "Use reliable accumulation and cancellation-aware true-residual recomputation. Return explicit uncertain/nonconverged status if the residual cannot be certified.",
+      "alternatives": [
+        "Compensated or pairwise reductions where error is bounded",
+        "Selective higher-precision/binned accumulator for certification",
+        "Disclose the numerical envelope and refuse certification outside it"
+      ],
+      "tradeoffs": "Dense fast paths and sparse transpose workspace require separate benchmarks. Wider precision by itself may be platform dependent.",
+      "implementation_complexity": "High",
+      "dependencies": [
+        "COH-0001"
+      ],
+      "architecture": "Define accurate operator reductions and a host-independent residual verification contract.",
+      "compatibility": "Additive or corrective within pre-1.0 contracts.",
+      "migration": "No mandatory user migration expected.",
+      "proposed_validation": "Exact arithmetic oracle with row permutations and dense, typed, CSR paths. Verify both residual families and condition-1 reference solution.",
+      "acceptance_criteria": "No representation or ordering falsely converges. A converged result matches 1/3 within 1e-12 and meets independently recomputed stopping criteria. An unresolved case reports nonconvergence.",
+      "owner_approval_required": false,
+      "status": "Open",
+      "history": [
+        {
+          "cycle": "001",
+          "date": "2026-11-30",
+          "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+          "event": "First recorded by the board."
+        }
+      ],
+      "implementation_references": [],
+      "independent_verification": []
+    },
+    {
+      "id": "NUM-0003",
+      "title": "Spectral residual normalization degenerates near zero spectrum",
+      "category": "Scientific methodology concern",
+      "origin": "Numerical Mathematics and Scientific Computing",
+      "contributors": [],
+      "date_first_identified": "2026-11-30",
+      "first_cycle": "001",
+      "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+      "affected_components": [
+        "Eigen/SVD verification",
+        "error metrics"
+      ],
+      "source_locations": [
+        "src/solver_verify.c spectral formulas",
+        "research/implemented/aule-solvers.md verification contract"
+      ],
+      "description": "Spectral residual normalization degenerates near zero spectrum. One diagnostic can be mathematically consistent and misleading for zero-spectrum science.",
+      "expected": "A low-backward-error eigenpair or singular triplet has an interpretable diagnostic near zero spectrum.",
+      "observed": "The documented local-relative metric rejects a rounded null vector for [[1,3],[3,9]] with residual 1 despite operator-norm-scaled residual about 1.76e-17.",
+      "evidence_classification": "Mathematically demonstrated and experimentally reproduced; design recommendation.",
+      "evidence": [
+        "cycles/001/NUMERICAL.md"
+      ],
+      "reproduction": "Run the focused checks and fixtures linked in cycles/001/NUMERICAL.md.",
+      "consequences": "One diagnostic can be mathematically consistent and misleading for zero-spectrum science.",
+      "severity": "Medium",
+      "confidence": "High",
+      "release_blocking": "Owner decision before spectral verification freeze",
+      "recommendation": "Expose a normwise backward-error metric alongside the current metric and define behavior when operator norm cannot be certified.",
+      "alternatives": [
+        "Keep current criterion with explicit nullspace warning",
+        "Replace the default stopping metric with a versioned normwise contract"
+      ],
+      "tradeoffs": "Reliable norm information may be unavailable or expensive for matrix-free operators. Additive structured metrics protect interpretation.",
+      "implementation_complexity": "Medium",
+      "dependencies": [
+        "QA-0001",
+        "COH-0002"
+      ],
+      "architecture": "Keep the existing runtime boundary.",
+      "compatibility": "Additional metric is compatible. Changing the default verification verdict requires migration notes.",
+      "migration": "No mandatory user migration expected.",
+      "proposed_validation": "Use known nullspace, near-zero eigenvalues, singular triplets and the genuine wrong-pair case from QA-0001.",
+      "acceptance_criteria": "Reports distinguish local-relative and normwise denominators and state which threshold governs verification. Unavailable norm stays explicitly unavailable.",
+      "owner_approval_required": true,
+      "status": "Awaiting owner decision",
+      "history": [
+        {
+          "cycle": "001",
+          "date": "2026-11-30",
+          "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+          "event": "First recorded by the board."
+        }
+      ],
+      "implementation_references": [],
+      "independent_verification": []
+    },
+    {
+      "id": "NUM-0004",
+      "title": "Inverse FFT overflows before restoring the output scale",
+      "category": "Numerical accuracy or stability defect",
+      "origin": "Numerical Mathematics and Scientific Computing",
+      "contributors": [],
+      "date_first_identified": "2026-11-30",
+      "first_cycle": "001",
+      "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+      "affected_components": [
+        "calc.ifft",
+        "tensor.ifft",
+        "FFT kernel"
+      ],
+      "source_locations": [
+        "src/calculus.c radix-2 FFT inverse scaling",
+        "src/typed_tensor.c FFT dispatch"
+      ],
+      "description": "Inverse FFT overflows before restoring the output scale. Finite spectral data may yield nonfinite time-domain output without a range warning.",
+      "expected": "For [1e308,1e308], inverse FFT yields finite [1e308,0] under the documented normalization.",
+      "observed": "Unnormalized butterfly overflows and final scaling leaves infinity. Small and subnormal controls work.",
+      "evidence_classification": "Experimentally reproduced and traced to source.",
+      "evidence": [
+        "cycles/001/NUMERICAL.md"
+      ],
+      "reproduction": "Run the focused checks and fixtures linked in cycles/001/NUMERICAL.md.",
+      "consequences": "Finite spectral data may yield nonfinite time-domain output without a range warning.",
+      "severity": "Medium",
+      "confidence": "High",
+      "release_blocking": "Yes if unrestricted stable IFFT remains in scope",
+      "recommendation": "Use staged or adaptive power-of-two scaling with exponent-range verification and retain subnormal accuracy where representable.",
+      "alternatives": [
+        "Bound the documented input envelope and diagnose excursions",
+        "Use a wider or externally validated transform path where available"
+      ],
+      "tradeoffs": "Scaling per stage protects high magnitudes and can erase very small values. Exact normalization and exceptional values need dedicated tests.",
+      "implementation_complexity": "Medium",
+      "dependencies": [],
+      "architecture": "Keep the existing runtime boundary.",
+      "compatibility": "A documented range restriction would narrow an existing API claim.",
+      "migration": "No mandatory user migration expected.",
+      "proposed_validation": "Check binary Float64 outputs against exact size-two and independent larger finite transforms, mixed exponents and subnormals.",
+      "acceptance_criteria": "Representable large/subnormal fixtures satisfy the stated error/range contract for calc and typed paths. Out-of-envelope results receive a documented diagnostic.",
+      "owner_approval_required": true,
+      "status": "Awaiting owner decision",
+      "history": [
+        {
+          "cycle": "001",
+          "date": "2026-11-30",
+          "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+          "event": "First recorded by the board."
+        }
+      ],
+      "implementation_references": [],
+      "independent_verification": []
+    },
+    {
+      "id": "QA-0001",
+      "title": "Eigenpair verification falsely passes after harmless vector rescaling",
+      "category": "Mathematical correctness defect",
+      "origin": "Software Quality, Robustness Testing and Verification",
+      "contributors": [
+        "Numerical Mathematics and Scientific Computing",
+        "Chief Language Coherence, Completeness and Integration Architect",
+        "Chair"
+      ],
+      "date_first_identified": "2026-11-30",
+      "first_cycle": "001",
+      "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+      "affected_components": [
+        "solver.verify_eigen",
+        "operator apply",
+        "MathDoc"
+      ],
+      "source_locations": [
+        "src/solver_verify.c:201–240 solver_eigen_residual and eigen_check",
+        "src/mathdoc_report.c:174–186 verify_residual"
+      ],
+      "description": "Eigenpair verification falsely passes after harmless vector rescaling. Verified scientific reports can carry a false eigenpair certificate.",
+      "expected": "For A=[1e-200], λ=2e-200 and any nonzero scalar vector, normalized residual is exactly 1/3 and must fail tolerance 1e-10.",
+      "observed": "x=[1] gives 1/3 and fails. x=[1e-200] gives zero and passes on dense, diagonal and CSR. MathDoc accepts the result after adding the explicit tolerance field.",
+      "evidence_classification": "Experimentally reproduced and traced to source.",
+      "evidence": [
+        "cycles/001/VERIFICATION.md"
+      ],
+      "reproduction": "Run the focused checks and fixtures linked in cycles/001/VERIFICATION.md.",
+      "consequences": "Verified scientific reports can carry a false eigenpair certificate.",
+      "severity": "High",
+      "confidence": "High",
+      "release_blocking": "Yes for stable scientific verification and reporting",
+      "recommendation": "Use scale-safe normalization before apply, preserve original reported vector scale, and avoid narrowing residual products before stable norm evaluation.",
+      "alternatives": [
+        "Safely rescale the vector with exact powers of two",
+        "Return explicit indeterminate status on unreliable residual evaluation"
+      ],
+      "tradeoffs": "Normalizer must handle real and complex vectors and platform precision. Result-based export should preserve provenance of the supplied criterion.",
+      "implementation_complexity": "Medium",
+      "dependencies": [
+        "COH-0002"
+      ],
+      "architecture": "Keep the existing runtime boundary.",
+      "compatibility": "Additive or corrective within pre-1.0 contracts.",
+      "migration": "No mandatory user migration expected.",
+      "proposed_validation": "Rerun the exact rational oracle and real/complex cases across supported representations, exponent extremes and reports.",
+      "acceptance_criteria": "Wrong pair fails at every tested nonzero scale with residual 1/3 within 1e-12. Correct pair passes. Verified export rejects the bad pair and preserves an existing output file.",
+      "owner_approval_required": false,
+      "status": "Open",
+      "history": [
+        {
+          "cycle": "001",
+          "date": "2026-11-30",
+          "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+          "event": "First recorded by the board."
+        }
+      ],
+      "implementation_references": [],
+      "independent_verification": []
+    },
+    {
+      "id": "SAFE-0001",
+      "title": "Managed heap cap rejects a live working set that fits",
+      "category": "Resource-efficiency defect",
+      "origin": "Runtime Safety, Memory Management and Reliability",
+      "contributors": [
+        "High-Performance Computing and Resource Optimization"
+      ],
+      "date_first_identified": "2026-11-30",
+      "first_cycle": "001",
+      "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+      "affected_components": [
+        "VM budget",
+        "incremental GC"
+      ],
+      "source_locations": [
+        "src/vm.c:1311 check_managed_bytes",
+        "src/gc.c gcfull and incremental marking"
+      ],
+      "description": "Managed heap cap rejects a live working set that fits. Budgeted scientific jobs can terminate despite fitting at safe points.",
+      "expected": "An allocation with a fitting live graph succeeds within the documented managed-budget contract or has a documented bound and recovery policy.",
+      "observed": "The second of two sequential vector allocations terminates at 1,150,000 managed bytes although its live stage uses about 870,000. Explicit collection makes the same capped workload succeed.",
+      "evidence_classification": "Experimentally reproduced and traced to source.",
+      "evidence": [
+        "cycles/001/RUNTIME_SAFETY.md"
+      ],
+      "reproduction": "Run the focused checks and fixtures linked in cycles/001/RUNTIME_SAFETY.md.",
+      "consequences": "Budgeted scientific jobs can terminate despite fitting at safe points.",
+      "severity": "High",
+      "confidence": "High",
+      "release_blocking": "Yes for stable managed memory budgets",
+      "recommendation": "At the final failure check, reclaim based on current reachability or report a precisely documented accounting distinction and a safe retry route.",
+      "alternatives": [
+        "Complete the in-flight cycle and start a fresh collection at terminal pressure",
+        "Provide a documented reserve/hysteresis with current and retained bytes"
+      ],
+      "tradeoffs": "A fresh pass at terminal pressure may add latency. Hysteresis can reduce churn but changes the effective budget contract.",
+      "implementation_complexity": "Medium",
+      "dependencies": [
+        "SAFE-0004"
+      ],
+      "architecture": "Keep the existing runtime boundary.",
+      "compatibility": "Additive or corrective within pre-1.0 contracts.",
+      "migration": "No mandatory user migration expected.",
+      "proposed_validation": "Run the two-stage fixture and genuinely over-limit controls with normal/stress GC and sanitizer builds.",
+      "acceptance_criteria": "Fitting stages complete without user collection and real over-limit cases stop predictably. Preserve accurate counters and managed-versus-RSS documentation.",
+      "owner_approval_required": false,
+      "status": "Open",
+      "history": [
+        {
+          "cycle": "001",
+          "date": "2026-11-30",
+          "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+          "event": "First recorded by the board."
+        }
+      ],
+      "implementation_references": [],
+      "independent_verification": []
+    },
+    {
+      "id": "SAFE-0002",
+      "title": "Transient module startup limit leaves the same VM permanently unable to import it",
+      "category": "Reliability defect",
+      "origin": "Runtime Safety, Memory Management and Reliability",
+      "contributors": [],
+      "date_first_identified": "2026-11-30",
+      "first_cycle": "001",
+      "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+      "affected_components": [
+        "VM",
+        "module cache",
+        "C/Python sessions"
+      ],
+      "source_locations": [
+        "src/vm.c module initialization and failed cache state",
+        "src/host.c persistent evaluation"
+      ],
+      "description": "Transient module startup limit leaves the same VM permanently unable to import it. Long-running clients require a VM restart to recover from a transient budget event and may lose unrelated state.",
+      "expected": "Resource-aborted initialization has a documented, safe recovery procedure, including effects of partial execution.",
+      "observed": "The same VM can evaluate unrelated code after raising an instruction cap yet the import remains previously failed. Fresh VM imports successfully and yields 4950.",
+      "evidence_classification": "Experimentally reproduced and traced to source.",
+      "evidence": [
+        "cycles/001/RUNTIME_SAFETY.md"
+      ],
+      "reproduction": "Run the focused checks and fixtures linked in cycles/001/RUNTIME_SAFETY.md.",
+      "consequences": "Long-running clients require a VM restart to recover from a transient budget event and may lose unrelated state.",
+      "severity": "High",
+      "confidence": "High",
+      "release_blocking": "Owner decision before persistent embedding stabilization",
+      "recommendation": "Classify permanent vs resource-aborted module initialization and design an explicit retry or invalidation operation.",
+      "alternatives": [
+        "Require an explicit new VM and document the lifecycle",
+        "Automatically retry only for side-effect-free initialization with enforceable guarantees"
+      ],
+      "tradeoffs": "Explicit retry preserves control over repeated side effects. Automatic retry risks duplicate I/O or partially published state.",
+      "implementation_complexity": "Medium",
+      "dependencies": [
+        "SAFE-0001",
+        "DX-0001"
+      ],
+      "architecture": "Keep the existing runtime boundary.",
+      "compatibility": "New retry behavior needs startup and module-cache migration notes.",
+      "migration": "No mandatory user migration expected.",
+      "proposed_validation": "Inject a benign instruction-limit stop in initialization, raise cap, verify explicit action and repeatable cleanup with side-effect sentinel.",
+      "acceptance_criteria": "A supported recovery restores the module and maintains documented cache, side-effect and unrelated VM state guarantees.",
+      "owner_approval_required": true,
+      "status": "Awaiting owner decision",
+      "history": [
+        {
+          "cycle": "001",
+          "date": "2026-11-30",
+          "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+          "event": "First recorded by the board."
+        }
+      ],
+      "implementation_references": [],
+      "independent_verification": []
+    },
+    {
+      "id": "SAFE-0003",
+      "title": "Recoverable allocation failure terminates a native embedding process",
+      "category": "Runtime reliability defect",
+      "origin": "Runtime Safety, Memory Management and Reliability",
+      "contributors": [
+        "Scientific Developer Experience, Documentation and Interoperability"
+      ],
+      "date_first_identified": "2026-11-30",
+      "first_cycle": "001",
+      "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+      "affected_components": [
+        "C ABI",
+        "dense and sparse host ownership",
+        "allocation failure handling"
+      ],
+      "source_locations": [
+        "include/arda.h public status API",
+        "src/host.c dense and CSR entry points",
+        "src/util.c allocation handling",
+        "src/sparse.c sparse buffers"
+      ],
+      "description": "Recoverable allocation failure terminates a native embedding process. One numerical allocation failure can terminate a long-lived host and discard unrelated work.",
+      "expected": "The documented C copy API returns an appropriate status under a recoverable allocation failure and leaves ownership consistent.",
+      "observed": "Controlled dense-copy allocation failure exits the embedding process with status 1 instead of returning ARDA_NOMEM. A related CSR boundary concern was identified in source review.",
+      "evidence_classification": "Experimentally reproduced for dense C copy. Related CSR concern established through source analysis.",
+      "evidence": [
+        "cycles/001/RUNTIME_SAFETY.md"
+      ],
+      "reproduction": "Run the focused checks and fixtures linked in cycles/001/RUNTIME_SAFETY.md.",
+      "consequences": "One numerical allocation failure can terminate a long-lived host and discard unrelated work.",
+      "severity": "High",
+      "confidence": "High",
+      "release_blocking": "Yes for public in-process C ABI",
+      "recommendation": "Route fallible public allocation operations through a scoped status and cleanup boundary. Audit allocation and ownership paths together.",
+      "alternatives": [
+        "Use a fallible host allocator with staged publication",
+        "Publish a narrower ABI with explicitly supported, verified fallible entry points"
+      ],
+      "tradeoffs": "A uniform failure model is more maintainable but spans multiple native operations. A narrower API requires owner approval and affects current adapters.",
+      "implementation_complexity": "High",
+      "dependencies": [
+        "DX-0001"
+      ],
+      "architecture": "Keep the existing runtime boundary.",
+      "compatibility": "Additive or corrective within pre-1.0 contracts.",
+      "migration": "No mandatory user migration expected.",
+      "proposed_validation": "Controlled allocator failure tests at each representative ownership stage, with preexisting output, counters and a same-VM subsequent success.",
+      "acceptance_criteria": "Supported calls return specified status and leave no partially published handles, leaked accounted bytes or process termination.",
+      "owner_approval_required": false,
+      "status": "Open",
+      "history": [
+        {
+          "cycle": "001",
+          "date": "2026-11-30",
+          "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+          "event": "First recorded by the board."
+        }
+      ],
+      "implementation_references": [],
+      "independent_verification": []
+    },
+    {
+      "id": "SAFE-0004",
+      "title": "Failed LU retains private workspace until collection",
+      "category": "Memory management defect",
+      "origin": "Runtime Safety, Memory Management and Reliability",
+      "contributors": [],
+      "date_first_identified": "2026-11-30",
+      "first_cycle": "001",
+      "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+      "affected_components": [
+        "Dense LU",
+        "tensor budget",
+        "GC cleanup"
+      ],
+      "source_locations": [
+        "src/linalg.c LU packed copy and singular failure",
+        "src/buffer.c budget-accounted release"
+      ],
+      "description": "Failed LU retains private workspace until collection. Correct algorithms can fail to recover or switch methods under tight budgets.",
+      "expected": "Exception recovery releases unpublished factorization work promptly under the documented tensor budget.",
+      "observed": "A singular LU retains 32 bytes, causes an immediate fallback allocation to fail, and releases the bytes after an explicit collection. Stress GC masks the problem.",
+      "evidence_classification": "Experimentally reproduced and traced to source.",
+      "evidence": [
+        "cycles/001/RUNTIME_SAFETY.md"
+      ],
+      "reproduction": "Run the focused checks and fixtures linked in cycles/001/RUNTIME_SAFETY.md.",
+      "consequences": "Correct algorithms can fail to recover or switch methods under tight budgets.",
+      "severity": "Medium",
+      "confidence": "High",
+      "release_blocking": "No independently, fix with budget and ownership work",
+      "recommendation": "Release private temporary workspace directly on validation/factorization failure.",
+      "alternatives": [
+        "Scope-bound cleanup within shared native workspace ownership",
+        "Document explicitly retained objects and provide a deliberate pressure collection"
+      ],
+      "tradeoffs": "Local cleanup is small. Shared cleanup adds consistency and requires careful enter/leave ownership testing.",
+      "implementation_complexity": "Low–Medium",
+      "dependencies": [
+        "SAFE-0001",
+        "COH-0001"
+      ],
+      "architecture": "Keep the existing runtime boundary.",
+      "compatibility": "Additive or corrective within pre-1.0 contracts.",
+      "migration": "No mandatory user migration expected.",
+      "proposed_validation": "Run singular LU and fallback under normal and stress GC with matched tracked bytes before and after error.",
+      "acceptance_criteria": "Fallback fits immediately after catching the failure and no private workspace remains charged.",
+      "owner_approval_required": false,
+      "status": "Open",
+      "history": [
+        {
+          "cycle": "001",
+          "date": "2026-11-30",
+          "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+          "event": "First recorded by the board."
+        }
+      ],
+      "implementation_references": [],
+      "independent_verification": []
+    },
+    {
+      "id": "HPC-0001",
+      "title": "Eager CBLAS provenance reports one worker when the provider uses more",
+      "category": "Scientific methodology concern",
+      "origin": "High-Performance Computing and Resource Optimization",
+      "contributors": [
+        "Chief Language Coherence, Completeness and Integration Architect"
+      ],
+      "date_first_identified": "2026-11-30",
+      "first_cycle": "001",
+      "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+      "affected_components": [
+        "CBLAS",
+        "compute.cpu",
+        "compute plans"
+      ],
+      "source_locations": [
+        "src/compute.c eager compute.cpu report",
+        "src/compute_plan.c planned report",
+        "src/dense_gemm.c CBLAS dispatch"
+      ],
+      "description": "Eager CBLAS provenance reports one worker when the provider uses more. Scientific comparisons can be described as single-threaded despite provider-owned parallel work.",
+      "expected": "Provenance distinguishes requested and observed threads and carries unknown where observation is unavailable.",
+      "observed": "Eager last_packed_matmul_threads is 1 with OpenBLAS requested at 2 and observed worker CPU time. The planned path correctly reports unknown.",
+      "evidence_classification": "Experimentally reproduced and traced to source.",
+      "evidence": [
+        "cycles/001/HPC.md"
+      ],
+      "reproduction": "Run the focused checks and fixtures linked in cycles/001/HPC.md.",
+      "consequences": "Scientific comparisons can be described as single-threaded despite provider-owned parallel work.",
+      "severity": "Medium",
+      "confidence": "High",
+      "release_blocking": "Before freezing the eager provenance field",
+      "recommendation": "Use one field schema for provider target, observed team and unavailable status across eager, planned and profiling APIs.",
+      "alternatives": [
+        "Return only configured thread count, explicitly labeled",
+        "Use provider APIs or instrumentation for supported observations"
+      ],
+      "tradeoffs": "Unknown is portable and exact. Observation requires provider support and a precise meaning for worker count.",
+      "implementation_complexity": "Low–Medium",
+      "dependencies": [
+        "DX-0004"
+      ],
+      "architecture": "Keep the existing runtime boundary.",
+      "compatibility": "Consumers relying on integer-only output need a migration entry.",
+      "migration": "No mandatory user migration expected.",
+      "proposed_validation": "Use portable, OpenMP and deliberately parallel OpenBLAS providers. Record linkage, settings, process threads and outputs.",
+      "acceptance_criteria": "Field reports the actual value when observable and unknown otherwise, with configured counts kept distinct.",
+      "owner_approval_required": true,
+      "status": "Awaiting owner decision",
+      "history": [
+        {
+          "cycle": "001",
+          "date": "2026-11-30",
+          "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+          "event": "First recorded by the board."
+        }
+      ],
+      "implementation_references": [],
+      "independent_verification": []
+    },
+    {
+      "id": "HPC-0002",
+      "title": "File CSR row ordering amplifies bounded vector I/O",
+      "category": "Performance defect",
+      "origin": "High-Performance Computing and Resource Optimization",
+      "contributors": [
+        "Chief Language Coherence, Completeness and Integration Architect"
+      ],
+      "date_first_identified": "2026-11-30",
+      "first_cycle": "001",
+      "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+      "affected_components": [
+        "File CSR",
+        "file SpMV",
+        "cache locality"
+      ],
+      "source_locations": [
+        "src/file_compute.c file CSR compute",
+        "src/tensor_storage.c buffered file access"
+      ],
+      "description": "File CSR row ordering amplifies bounded vector I/O. Dataset layout can make practical Beyond-RAM work very expensive without an explanatory plan.",
+      "expected": "A bounded file operator has documented I/O cost as well as a correct result and memory cap.",
+      "observed": "Equivalent grouped and alternating 8192-row cases produce exact answers, yet vector read payload increases from 64 KiB to 256 MiB while meeting memory caps.",
+      "evidence_classification": "Experimentally reproduced and traced to source.",
+      "evidence": [
+        "cycles/001/HPC.md"
+      ],
+      "reproduction": "Run the focused checks and fixtures linked in cycles/001/HPC.md.",
+      "consequences": "Dataset layout can make practical Beyond-RAM work very expensive without an explanatory plan.",
+      "severity": "Medium",
+      "confidence": "High",
+      "release_blocking": "No under a documented bounded correctness-first scope",
+      "recommendation": "Expose estimated and observed I/O. Evaluate coalesced index/value reads and a budgeted block cache.",
+      "alternatives": [
+        "User-controlled reordering under a documented numerical contract",
+        "Keep current plan with a quantified access-pattern limitation"
+      ],
+      "tradeoffs": "Cache space competes with the output and scratch. Preprocessing can add files or reorder evaluation.",
+      "implementation_complexity": "Medium–High",
+      "dependencies": [
+        "COH-0001"
+      ],
+      "architecture": "Keep the existing runtime boundary.",
+      "compatibility": "Additive or corrective within pre-1.0 contracts.",
+      "migration": "No mandatory user migration expected.",
+      "proposed_validation": "Run grouped/alternating and representative workloads with independent exact result and categories for requested bytes, actual device I/O, RSS, and workspace.",
+      "acceptance_criteria": "Maintain output and memory contract. Explain the measured amplification or bound it where an improved plan is advertised.",
+      "owner_approval_required": false,
+      "status": "Open",
+      "history": [
+        {
+          "cycle": "001",
+          "date": "2026-11-30",
+          "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+          "event": "First recorded by the board."
+        }
+      ],
+      "implementation_references": [],
+      "independent_verification": []
+    },
+    {
+      "id": "HPC-0003",
+      "title": "Generic distributed CSR requires boxing packed typed inputs",
+      "category": "Missing subsystem integration",
+      "origin": "High-Performance Computing and Resource Optimization",
+      "contributors": [
+        "Chief Language Coherence, Completeness and Integration Architect"
+      ],
+      "date_first_identified": "2026-11-30",
+      "first_cycle": "001",
+      "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+      "affected_components": [
+        "MPI",
+        "dist.csr",
+        "typed tensor interoperability"
+      ],
+      "source_locations": [
+        "src/dist.c distributed CSR constructor and validation"
+      ],
+      "description": "Generic distributed CSR requires boxing packed typed inputs. Generic scientific CSR partitions can require per-element VM objects and extra memory.",
+      "expected": "The stable distributed CSR ingress path efficiently accepts documented rank-local storage without implicit densification or unchecked indices.",
+      "observed": "Two ranks reject typed arrays for the generic constructor. Equivalent lists produce the expected results.",
+      "evidence_classification": "Experimentally reproduced and traced to source.",
+      "evidence": [
+        "cycles/001/HPC.md"
+      ],
+      "reproduction": "Run the focused checks and fixtures linked in cycles/001/HPC.md.",
+      "consequences": "Generic scientific CSR partitions can require per-element VM objects and extra memory.",
+      "severity": "Medium",
+      "confidence": "High",
+      "release_blocking": "Conditional on stable generic bulk CSR ingestion",
+      "recommendation": "Accept validated typed rank-local buffers with documented copy/ownership and collective preflight.",
+      "alternatives": [
+        "Keep lists as an explicitly small ingress path and provide a separate typed constructor",
+        "Qualify specialized Poisson plus a specified generic file ingress only"
+      ],
+      "tradeoffs": "Bulk buffers reduce boxing. Collective staging and globally sized indices require a deliberate contract.",
+      "implementation_complexity": "Medium",
+      "dependencies": [
+        "COH-0001",
+        "COH-0002"
+      ],
+      "architecture": "Keep the existing runtime boundary.",
+      "compatibility": "Additive or corrective within pre-1.0 contracts.",
+      "migration": "No mandatory user migration expected.",
+      "proposed_validation": "Test two and more ranks, canonical duplicates and index widths, invalid rank-local lengths and budget behavior.",
+      "acceptance_criteria": "List and packed inputs agree, or the published scope explicitly limits basic distributed ingress without weakening generic scientific acceptance silently.",
+      "owner_approval_required": true,
+      "status": "Awaiting owner decision",
+      "history": [
+        {
+          "cycle": "001",
+          "date": "2026-11-30",
+          "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+          "event": "First recorded by the board."
+        }
+      ],
+      "implementation_references": [],
+      "independent_verification": []
+    },
+    {
+      "id": "HPC-0004",
+      "title": "Interruptible pointwise IR silently reduces the requested thread count",
+      "category": "Usability defect",
+      "origin": "High-Performance Computing and Resource Optimization",
+      "contributors": [],
+      "date_first_identified": "2026-11-30",
+      "first_cycle": "001",
+      "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+      "affected_components": [
+        "Numeric IR",
+        "OpenMP",
+        "CLI cancellation"
+      ],
+      "source_locations": [
+        "src/numeric_ir.c interruptible execution restrictions",
+        "src/main.c --interruptible"
+      ],
+      "description": "Interruptible pointwise IR silently reduces the requested thread count. The observed slowdown is difficult to interpret from the technical plan.",
+      "expected": "A plan explains why its observed worker count differs from the request.",
+      "observed": "A two-worker requested run uses one worker when armed for cancellation, with identical results and the actual team reported correctly.",
+      "evidence_classification": "Experimentally reproduced and traced to source.",
+      "evidence": [
+        "cycles/001/HPC.md"
+      ],
+      "reproduction": "Run the focused checks and fixtures linked in cycles/001/HPC.md.",
+      "consequences": "The observed slowdown is difficult to interpret from the technical plan.",
+      "severity": "Low",
+      "confidence": "High",
+      "release_blocking": "No",
+      "recommendation": "Document and label serial execution used for bounded cancellation polling.",
+      "alternatives": [
+        "Later support cooperative cancellation in parallel kernels"
+      ],
+      "tradeoffs": "Serial operation simplifies cancellation and reduces throughput. Parallel cancellation needs precise cleanup and polling guarantees.",
+      "implementation_complexity": "Low",
+      "dependencies": [
+        "HPC-0001"
+      ],
+      "architecture": "Keep the existing runtime boundary.",
+      "compatibility": "Additive or corrective within pre-1.0 contracts.",
+      "migration": "No mandatory user migration expected.",
+      "proposed_validation": "Compare plans, exact results and explicit controls under both CLI modes.",
+      "acceptance_criteria": "Explain the restriction in user-facing plans and preserve the existing supported interruption policy.",
+      "owner_approval_required": false,
+      "status": "Open",
+      "history": [
+        {
+          "cycle": "001",
+          "date": "2026-11-30",
+          "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+          "event": "First recorded by the board."
+        }
+      ],
+      "implementation_references": [],
+      "independent_verification": []
+    },
+    {
+      "id": "DX-0001",
+      "title": "Executable-only install omits advertised CLI tools and stable ABI distribution",
+      "category": "Usability defect",
+      "origin": "Scientific Developer Experience, Documentation and Interoperability",
+      "contributors": [
+        "Chief Language Coherence, Completeness and Integration Architect"
+      ],
+      "date_first_identified": "2026-11-30",
+      "first_cycle": "001",
+      "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+      "affected_components": [
+        "CLI",
+        "packaging",
+        "public C and Python APIs"
+      ],
+      "source_locations": [
+        "README.md Quick start",
+        "src/main.c tooling lookup",
+        "Makefile build outputs",
+        "include/arda.h public API"
+      ],
+      "description": "Executable-only install omits advertised CLI tools and stable ABI distribution. Scientists cannot reproduce developer documentation from the advertised installed layout.",
+      "expected": "A clean supported release archive installs the promised runtime, tools and public C interface outside a source tree.",
+      "observed": "The documented single binary copy runs scripts and check but test/profile/build fail looking for tools/arda_cli.py. Existing static C and Python adapters pass within the checkout.",
+      "evidence_classification": "Experimentally reproduced and traced to source.",
+      "evidence": [
+        "cycles/001/DEVELOPER_EXPERIENCE.md"
+      ],
+      "reproduction": "Run the focused checks and fixtures linked in cycles/001/DEVELOPER_EXPERIENCE.md.",
+      "consequences": "Scientists cannot reproduce developer documentation from the advertised installed layout.",
+      "severity": "High",
+      "confidence": "High",
+      "release_blocking": "Yes for 1.0 packaged tools and public ABI",
+      "recommendation": "Ship a relocatable version-matched distribution with CLI tools and public headers/libraries. Define a narrower standalone runtime artifact if useful.",
+      "alternatives": [
+        "Separate versioned core and tool distributions with explicit coverage",
+        "Compile selected essential tools into the native binary"
+      ],
+      "tradeoffs": "A complete prefix adds install maintenance. Separate artifacts preserve lightweight runtime delivery but need explicit boundaries and versions.",
+      "implementation_complexity": "Medium–High",
+      "dependencies": [
+        "SAFE-0003",
+        "LANG-0001"
+      ],
+      "architecture": "Keep the existing runtime boundary.",
+      "compatibility": "Additive or corrective within pre-1.0 contracts.",
+      "migration": "No mandatory user migration expected.",
+      "proposed_validation": "Clean archive, nonprivileged prefix, move prefix, foreign working directory, documented CLI workflows, C/Python linking and compatibility smoke checks.",
+      "acceptance_criteria": "All commands and adapters advertised for the chosen release artifact work from an independent installed prefix and platform matrix.",
+      "owner_approval_required": false,
+      "status": "Open",
+      "history": [
+        {
+          "cycle": "001",
+          "date": "2026-11-30",
+          "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+          "event": "First recorded by the board."
+        }
+      ],
+      "implementation_references": [],
+      "independent_verification": []
+    },
+    {
+      "id": "DX-0002",
+      "title": "Editor resolves bare standard imports differently from runtime",
+      "category": "Documentation and tooling correctness defect",
+      "origin": "Scientific Developer Experience, Documentation and Interoperability",
+      "contributors": [
+        "Chief Language Coherence, Completeness and Integration Architect"
+      ],
+      "date_first_identified": "2026-11-30",
+      "first_cycle": "001",
+      "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+      "affected_components": [
+        "LSP",
+        "import resolution",
+        "MathDoc hover"
+      ],
+      "source_locations": [
+        "tools/arda_lsp.py editor resolution and hover",
+        "src/vm.c runtime standard module resolution"
+      ],
+      "description": "Editor resolves bare standard imports differently from runtime. A scientist can inspect the wrong formula while running a correct calculation.",
+      "expected": "Definition and hover identify the same module and mathematical source as runtime import resolution.",
+      "observed": "A local tensor.arda with mean=99 is shown in LSP hover for bare import tensor, while the runtime binds standard mean and returns 2.",
+      "evidence_classification": "Experimentally reproduced and traced to source.",
+      "evidence": [
+        "cycles/001/DEVELOPER_EXPERIENCE.md"
+      ],
+      "reproduction": "Run the focused checks and fixtures linked in cycles/001/DEVELOPER_EXPERIENCE.md.",
+      "consequences": "A scientist can inspect the wrong formula while running a correct calculation.",
+      "severity": "Medium",
+      "confidence": "High",
+      "release_blocking": "Conditional on stable scientific editor provenance",
+      "recommendation": "Share import resolution metadata with the frontend and surface unresolved bindings explicitly.",
+      "alternatives": [
+        "Display only syntactic information for ambiguous imports until shared resolution is available"
+      ],
+      "tradeoffs": "Shared resolution avoids tool drift. Static lookup cannot execute dynamic imports or require evaluation side effects.",
+      "implementation_complexity": "Medium",
+      "dependencies": [
+        "DX-0001",
+        "COH-0002"
+      ],
+      "architecture": "Keep the existing runtime boundary.",
+      "compatibility": "Additive or corrective within pre-1.0 contracts.",
+      "migration": "No mandatory user migration expected.",
+      "proposed_validation": "Test builtin, local, quoted, locked package, aliased and ambiguous names with live LSP and runtime.",
+      "acceptance_criteria": "Go-to-definition and static hover agree with runtime for resolvable names around collisions, with honest unknown for dynamic cases.",
+      "owner_approval_required": false,
+      "status": "Open",
+      "history": [
+        {
+          "cycle": "001",
+          "date": "2026-11-30",
+          "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+          "event": "First recorded by the board."
+        }
+      ],
+      "implementation_references": [],
+      "independent_verification": []
+    },
+    {
+      "id": "DX-0003",
+      "title": "Scientific file paths inherit the caller directory during project runs",
+      "category": "Usability defect",
+      "origin": "Scientific Developer Experience, Documentation and Interoperability",
+      "contributors": [],
+      "date_first_identified": "2026-11-30",
+      "first_cycle": "001",
+      "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+      "affected_components": [
+        "Project CLI",
+        "filesystem path resolution",
+        "reproduction"
+      ],
+      "source_locations": [
+        "tools/arda_cli.py CLI and project dispatch",
+        "tools/arda_project.py project context",
+        "src/main.c standalone run"
+      ],
+      "description": "Scientific file paths inherit the caller directory during project runs. Reproduction by absolute script path can fail or refer to a different relative input.",
+      "expected": "Public project instructions specify a repeatable base for relative data inputs and generated artifacts.",
+      "observed": "The documented workflow succeeds from the project directory and cannot locate the bundled fixture when its source is invoked explicitly from outside.",
+      "evidence_classification": "Experimentally reproduced and traced to source.",
+      "evidence": [
+        "cycles/001/DEVELOPER_EXPERIENCE.md"
+      ],
+      "reproduction": "Run the focused checks and fixtures linked in cycles/001/DEVELOPER_EXPERIENCE.md.",
+      "consequences": "Reproduction by absolute script path can fail or refer to a different relative input.",
+      "severity": "Medium",
+      "confidence": "High",
+      "release_blocking": "No after explicit contract, owner decision if defaults change",
+      "recommendation": "Keep explicit caller-directory behavior for ordinary script execution, document project context and expose an explicit project root or workdir where needed.",
+      "alternatives": [
+        "Switch project commands to manifest-relative by default",
+        "Provide a public path resolution helper for workflows"
+      ],
+      "tradeoffs": "Changing process workdir can redirect outputs and break callers, particularly embedding. Explicit options require tutorial clarity.",
+      "implementation_complexity": "Medium",
+      "dependencies": [
+        "DX-0004"
+      ],
+      "architecture": "Keep the existing runtime boundary.",
+      "compatibility": "Changing implicit path rules is breaking for some scripts.",
+      "migration": "Pass an explicit working directory or migrate workflows to a declared path helper.",
+      "proposed_validation": "Run the same restored bundle from outside and inside the tree with documented options, then compare inputs, hashes and outputs.",
+      "acceptance_criteria": "Path roots are documented and verified with relocation, shell invocations and both direct and project modes.",
+      "owner_approval_required": true,
+      "status": "Awaiting owner decision",
+      "history": [
+        {
+          "cycle": "001",
+          "date": "2026-11-30",
+          "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+          "event": "First recorded by the board."
+        }
+      ],
+      "implementation_references": [],
+      "independent_verification": []
+    },
+    {
+      "id": "DX-0004",
+      "title": "Input verification receipts do not establish run identity or cross-machine replay",
+      "category": "Incomplete existing functionality",
+      "origin": "Scientific Developer Experience, Documentation and Interoperability",
+      "contributors": [
+        "Chief Language Coherence, Completeness and Integration Architect",
+        "High-Performance Computing and Resource Optimization"
+      ],
+      "date_first_identified": "2026-11-30",
+      "first_cycle": "001",
+      "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+      "affected_components": [
+        "Input manifests",
+        "compute provenance",
+        "replay"
+      ],
+      "source_locations": [
+        "src/compute.c manifest export",
+        "tools/arda_cli.py reproduction command",
+        "src/experiment.c persistence"
+      ],
+      "description": "Input verification receipts do not establish run identity or cross-machine replay. A green receipt can be misread as evidence of numerical replay without a separate run record.",
+      "expected": "A published reproducibility record has sufficient run identity and numeric conditions to independently replay a declared workflow.",
+      "observed": "Distinct portable and MPI builds produce the same input receipt. This satisfies its input-only behavior and does not identify build or backend provenance.",
+      "evidence_classification": "Experimentally reproduced and traced to source.",
+      "evidence": [
+        "cycles/001/DEVELOPER_EXPERIENCE.md"
+      ],
+      "reproduction": "Run the focused checks and fixtures linked in cycles/001/DEVELOPER_EXPERIENCE.md.",
+      "consequences": "A green receipt can be misread as evidence of numerical replay without a separate run record.",
+      "severity": "High",
+      "confidence": "High",
+      "release_blocking": "Yes for stable reproducibility claims",
+      "recommendation": "Retain input receipts and add a versioned run record for release/build identity, algorithm, backend, relevant parallel settings, inputs, verification and tolerances.",
+      "alternatives": [
+        "Define a separate run artifact that references the existing input receipt",
+        "Extend the manifest with an explicitly optional, versioned run section"
+      ],
+      "tradeoffs": "Distinct artifacts keep semantics clear. A combined format simplifies transfer but needs controlled versioning and compatibility.",
+      "implementation_complexity": "Medium–High",
+      "dependencies": [
+        "DX-0001",
+        "DX-0003",
+        "HPC-0001",
+        "COH-0002"
+      ],
+      "architecture": "Keep the existing runtime boundary.",
+      "compatibility": "Retain old input-only receipts and version any added run data.",
+      "migration": "No mandatory user migration expected.",
+      "proposed_validation": "Replay on two qualified machines, compare equivalent and deliberately different configurations, and validate both the receipt and scientific output.",
+      "acceptance_criteria": "Input-only validation remains supported. Stable workflows produce traceable run identity and independently qualify replay within documented tolerance.",
+      "owner_approval_required": true,
+      "status": "Awaiting owner decision",
+      "history": [
+        {
+          "cycle": "001",
+          "date": "2026-11-30",
+          "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+          "event": "First recorded by the board."
+        }
+      ],
+      "implementation_references": [],
+      "independent_verification": []
+    },
+    {
+      "id": "COH-0001",
+      "title": "Equivalent Float64 representations do not compose under tight budgets",
+      "category": "Missing subsystem integration",
+      "origin": "Chief Language Coherence, Completeness and Integration Architect",
+      "contributors": [
+        "Numerical Mathematics and Scientific Computing",
+        "High-Performance Computing and Resource Optimization",
+        "Runtime Safety, Memory Management and Reliability"
+      ],
+      "date_first_identified": "2026-11-30",
+      "first_cycle": "001",
+      "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+      "affected_components": [
+        "Typed tensors",
+        "NumC",
+        "sparse",
+        "linop",
+        "linalg",
+        "ACE"
+      ],
+      "source_locations": [
+        "src/sparse_algebra.c direct sparse matvec",
+        "src/linop.c public apply and solver paths",
+        "src/linalg.c legacy input handling",
+        "src/compute_plan.c apply planning"
+      ],
+      "description": "Equivalent Float64 representations do not compose under tight budgets. Scientifically equivalent data becomes non-composable when stored as file-backed or typed arrays, and the user incurs hidden costs from conversion patterns.",
+      "expected": "Read-only operations accept the documented supported Float64 view capabilities and report genuinely unsupported combinations accurately.",
+      "observed": "Heap typed and mapped equivalents work in selected plans and solver paths, while direct APIs reject them or require a packing conversion that exhausts a budget where planned apply succeeds.",
+      "evidence_classification": "Experimentally reproduced and traced to source.",
+      "evidence": [
+        "cycles/001/COHERENCE.md"
+      ],
+      "reproduction": "Run the focused checks and fixtures linked in cycles/001/COHERENCE.md.",
+      "consequences": "Scientifically equivalent data becomes non-composable when stored as file-backed or typed arrays, and the user incurs hidden costs from conversion patterns.",
+      "severity": "High",
+      "confidence": "High",
+      "release_blocking": "Yes for intended typed Float64 and operator composition",
+      "recommendation": "Adopt a shared Float64 input capability contract over existing layout primitives. Explicitly budget any real operation-specific packing and preserve sparse storage.",
+      "alternatives": [
+        "Provide explicit bounded adapters for unsupported layouts",
+        "Expose a preferred uniform operator frontend with migration for legacy entry points"
+      ],
+      "tradeoffs": "Shared semantics reduce duplicate dispatch. Universal layout support would overpromise where fragmentation or random I/O is intrinsically expensive.",
+      "implementation_complexity": "High",
+      "dependencies": [
+        "SAFE-0004",
+        "HPC-0002",
+        "HPC-0003"
+      ],
+      "architecture": "Share capability validation without imposing identical storage or output types.",
+      "compatibility": "Additive or corrective within pre-1.0 contracts.",
+      "migration": "No mandatory user migration expected.",
+      "proposed_validation": "Compare legacy, heap typed, strided, mapped and tracked cases. Test expected output, type, unsupported codes, operators and exact budget bounds.",
+      "acceptance_criteria": "Core promised operations agree on exact small fixtures and avoid undocumented allocations. Unsupported layouts have explicit, accurate diagnostics.",
+      "owner_approval_required": true,
+      "status": "Awaiting owner decision",
+      "history": [
+        {
+          "cycle": "001",
+          "date": "2026-11-30",
+          "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+          "event": "First recorded by the board."
+        }
+      ],
+      "implementation_references": [],
+      "independent_verification": []
+    },
+    {
+      "id": "COH-0002",
+      "title": "Native and distributed verification results lack a common MathDoc receipt",
+      "category": "Missing subsystem integration",
+      "origin": "Chief Language Coherence, Completeness and Integration Architect",
+      "contributors": [
+        "Software Quality, Robustness Testing and Verification",
+        "Numerical Mathematics and Scientific Computing",
+        "High-Performance Computing and Resource Optimization",
+        "Scientific Developer Experience, Documentation and Interoperability"
+      ],
+      "date_first_identified": "2026-11-30",
+      "first_cycle": "001",
+      "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+      "affected_components": [
+        "dist.pcg",
+        "solver verification",
+        "MathDoc",
+        "run provenance"
+      ],
+      "source_locations": [
+        "src/dist.c distributed residual report",
+        "src/solver_verify.c native result fields",
+        "src/mathdoc_report.c:174–186 verified export"
+      ],
+      "description": "Native and distributed verification results lack a common MathDoc receipt. Users must translate stopping criteria themselves and can mislabel a recurrence estimate as independent verification.",
+      "expected": "Verification output has clearly defined units, normalization and threshold and can be exported with its actual scope and provenance.",
+      "observed": "Direct native verifier output lacks a tolerance field. Distributed PCG output fails MathDoc export for nonzero and zero RHS. A manually recomputed global norm and absolute threshold permit export.",
+      "evidence_classification": "Experimentally reproduced and traced to source.",
+      "evidence": [
+        "cycles/001/COHERENCE.md"
+      ],
+      "reproduction": "Run the focused checks and fixtures linked in cycles/001/COHERENCE.md.",
+      "consequences": "Users must translate stopping criteria themselves and can mislabel a recurrence estimate as independent verification.",
+      "severity": "Medium",
+      "confidence": "High",
+      "release_blocking": "Yes for claimed stable verified distributed reporting",
+      "recommendation": "Define an additive measurement receipt with residual kind, value, threshold, scale, checking method and backend provenance. Validate before passing it to MathDoc.",
+      "alternatives": [
+        "Provide an explicit distributed-only exporter or verified adapter",
+        "Keep current map and publish a precise manual adapter with versioned contract"
+      ],
+      "tradeoffs": "An additive receipt simplifies reporting with migration costs for tooling. Independent global verification may require an extra matvec and reduction.",
+      "implementation_complexity": "Medium–High",
+      "dependencies": [
+        "QA-0001",
+        "NUM-0002",
+        "NUM-0003",
+        "DX-0004"
+      ],
+      "architecture": "Keep the existing runtime boundary.",
+      "compatibility": "Additive or corrective within pre-1.0 contracts.",
+      "migration": "No mandatory user migration expected.",
+      "proposed_validation": "Export for zero/nonzero RHS, valid/invalid residuals, local/eigen/distributed backends and mismatch cases, with independent global residual check.",
+      "acceptance_criteria": "Receipt truthfully preserves units and tested condition, distinguishes solver termination from verification, rejects insufficient evidence under the verified gate, and preserves legacy receipt semantics.",
+      "owner_approval_required": true,
+      "status": "Awaiting owner decision",
+      "history": [
+        {
+          "cycle": "001",
+          "date": "2026-11-30",
+          "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
+          "event": "First recorded by the board."
+        }
+      ],
+      "implementation_references": [],
+      "independent_verification": []
+    }
+  ]
+}

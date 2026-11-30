@@ -1,0 +1,54 @@
+import ad
+import compute as c
+import linalg as la
+import linop as l
+import numc as n
+import solver as s
+import sparse as sp
+import tensor as t
+
+let A = t.array([4,-1,-1,3],"float64",[2,2])
+let S = sp.csr(2,2,[0,2,4],[0,1,0,1],[4,-1,-1,3])
+let x = t.array([1,2],"float64")
+let b = t.array([2,5],"float64")
+t.save("coherence-vector.atn",x)
+let mapped = t.mmap("coherence-vector.atn")
+
+print("sparse heap",t.tolist(sp.matvec(S,x)))
+print("solver mapped",s.verify(S,mapped,s.solve("cg",S,mapped)["solution"])["verified"])
+print("planned mapped",t.tolist(c.execute(c.plan("apply",S,mapped))))
+try:
+    sp.matvec(S,mapped)
+catch error:
+    print("sparse mapped",error["code"],error["message"])
+try:
+    l.apply(S,x)
+catch error:
+    print("operator typed",error["code"],error["message"])
+print("operator copied",t.tolist(l.apply(S,t.to_numc(x))))
+print("operator typed coefficients",t.tolist(l.apply(A,t.to_numc(x))))
+print("solver typed",t.tolist(s.solve("cg",A,b)["solution"]))
+try:
+    la.lu(A)
+catch error:
+    print("factor typed",error["code"],error["message"])
+print("factor copied",t.tolist(la.solve(la.lu(t.to_numc(A)),t.to_numc(b))))
+
+let ax = ad.variable(x)
+let y = sp.matvec(S,ax)
+print("sparse VJP",t.tolist(ad.vjp(y,ax,t.array([1,1],"float64"))))
+try:
+    l.apply(S,ax)
+catch error:
+    print("operator tracked",error["code"],error["message"])
+
+collect()
+let live = c.memory_stats()["tensor_heap_bytes"]
+c.memory_budget(live+16)
+let tight = c.plan("apply",S,x)
+print("single output fits",c.explain(tight)["output_bytes"],t.tolist(c.execute(tight)))
+collect()
+try:
+    l.apply(S,t.to_numc(x))
+catch error:
+    print("copy with single-output budget",error["code"],error["message"])

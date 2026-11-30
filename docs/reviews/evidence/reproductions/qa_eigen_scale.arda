@@ -1,0 +1,22 @@
+import numc as n
+import linop as l
+import sparse as sp
+import solver as s
+import mathdoc as m
+
+def eigenproblem(x):
+    return 1e-200*x
+
+let operators = [n.array([[1e-200]]), l.diagonal(n.array([1e-200])),
+                 sp.to_csr(sp.coo(1,1,[0],[0],[1e-200]))]
+for a in operators:
+    let unit = s.verify_eigen(a,2e-200,n.array([1]))
+    let small = s.verify_eigen(a,2e-200,n.array([1e-200]))
+    print(unit["residual"],unit["verified"],small["residual"],small["verified"])
+    small["tolerance"] = 1e-10
+    try:
+        m.export(eigenproblem,"incorrect-eigenpair.json","json",
+                 {"verification":small,"require_verified":true})
+        print("report published")
+    catch problem:
+        print(problem["code"])
