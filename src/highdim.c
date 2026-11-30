@@ -108,15 +108,6 @@ static void dense_apply(const void *context, const double *x, ptrdiff_t xs, doub
     }
 }
 
-/* Neumaier accumulation preserves small terms across large cancellations,
- * including on targets where long double has Float64 precision. */
-void linear_sum_add(LinearSum *state, long double x) {
-    long double total = state->sum + x;
-    state->correction +=
-        fabsl(state->sum) >= fabsl(x) ? (state->sum - total) + x : (x - total) + state->sum;
-    state->sum = total;
-}
-
 static void dense_apply_transpose(const void *context, const double *x, ptrdiff_t xs, double *y,
                                   size_t ys) {
     const Obj *matrix = context;
@@ -128,8 +119,9 @@ static void dense_apply_transpose(const void *context, const double *x, ptrdiff_
         for (size_t i = 0; i < rows; i++) {
             size_t stride = A(matrix).stride[1];
             const double *row = A(matrix).data + i * A(matrix).stride[0] + first * stride;
+            long double weight = x[(ptrdiff_t)i * xs];
             for (size_t j = 0; j < width; j++)
-                linear_sum_add(&sums[j], (long double)row[j * stride] * x[(ptrdiff_t)i * xs]);
+                linear_sum_add(&sums[j], (long double)row[j * stride] * weight);
         }
         for (size_t j = 0; j < width; j++)
             y[(first + j) * ys] = (double)(sums[j].sum + sums[j].correction);

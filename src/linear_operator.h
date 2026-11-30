@@ -1,6 +1,7 @@
 #ifndef ARDA_LINEAR_OPERATOR_H
 #define ARDA_LINEAR_OPERATOR_H
 
+#include <math.h>
 #include <stdbool.h>
 #include <stddef.h>
 
@@ -28,7 +29,14 @@ typedef struct {
     long double sum, correction;
 } LinearSum;
 
-void linear_sum_add(LinearSum *sum, long double x);
+/* Neumaier accumulation preserves small terms across large cancellations,
+ * including on targets where long double has Float64 precision. */
+static inline void linear_sum_add(LinearSum *state, long double x) {
+    long double total = state->sum + x;
+    state->correction +=
+        fabsl(state->sum) >= fabsl(x) ? (state->sum - total) + x : (x - total) + state->sum;
+    state->sum = total;
+}
 
 struct Obj;
 struct VM;
