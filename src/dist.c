@@ -469,21 +469,28 @@ static Val make_matrix(VM *v, MpiView comm, int method, Val *a) {
     return objval(object);
 }
 
-static MPI_Request start_halo(VM *v, MpiView comm, const Matrix *a, const double *x, double *halo) {
-    double *send = halo + a->ghosts;
+typedef struct {
+    MPI_Request request;
+    double empty_send, empty_receive;
+} HaloExchange;
+
+static void start_halo(VM *v, MpiView comm, const Matrix *a, const double *x, double *halo,
+                       HaloExchange *exchange) {
+    /* Even a zero-count buffer must have a distinct address here.
+     * On send-only ranks the packed send region otherwise starts at the
+     * receive address, which some transports treat as an in-place exchange. */
+    double *send = a->sends ? halo + a->ghosts : &exchange->empty_send;
+    double *receive = a->ghosts ? halo : &exchange->empty_receive;
     for (int i = 0; i < a->sends; i++)
         send[i] = x[a->send_index[i]];
-    // The scratch arrays survive until the request completes. Local rows can
-    // be computed in flight when they have no ghost dependencies.
-    MPI_Request request = MPI_REQUEST_NULL;
-    int status = MPI_Ialltoallv(send, a->give, a->give_offset, MPI_DOUBLE, halo, a->want,
-                                a->want_offset, MPI_DOUBLE, comm.comm, &request);
-    if (status != MPI_SUCCESS && request != MPI_REQUEST_NULL) {
+    exchange->request = MPI_REQUEST_NULL;
+    int status = MPI_Ialltoallv(send, a->give, a->give_offset, MPI_DOUBLE, receive, a->want,
+                                a->want_offset, MPI_DOUBLE, comm.comm, &exchange->request);
+    if (status != MPI_SUCCESS && exchange->request != MPI_REQUEST_NULL) {
         MPI_Abort(comm.comm, status);
         _Exit(1);
     }
     mpi_checked(v, status, "MPI halo values");
-    return request;
 }
 
 static void finish_halo(VM *v, MpiView comm, MPI_Request request, double *wait) {
@@ -501,7 +508,8 @@ static void finish_halo(VM *v, MpiView comm, MPI_Request request, double *wait) 
 
 static void multiply(VM *v, MpiView comm, const Matrix *a, const double *x, double *y, double *halo,
                      double *wait) {
-    MPI_Request request = start_halo(v, comm, a, x, halo);
+    HaloExchange exchange = {0};
+    start_halo(v, comm, a, x, halo, &exchange);
     int local = (int)a->domain.length;
     for (int i = 0; i < a->rows.length; i++) {
         long double value = 0;
@@ -516,7 +524,7 @@ static void multiply(VM *v, MpiView comm, const Matrix *a, const double *x, doub
         }
         y[i] = remote ? NAN : (double)value;
     }
-    finish_halo(v, comm, request, wait);
+    finish_halo(v, comm, exchange.request, wait);
     for (int i = 0; i < a->rows.length; i++) {
         if (!isnan(y[i]))
             continue;
@@ -750,7 +758,9 @@ static long double global_row_norm(VM *v, MpiView comm, long double local) {
 
 static ResidualNorm checked_residual(VM *v, MpiView comm, const Matrix *a, const double *x,
                                      const double *b, double *halo) {
-    finish_halo(v, comm, start_halo(v, comm, a, x, halo), NULL);
+    HaloExchange exchange = {0};
+    start_halo(v, comm, a, x, halo, &exchange);
+    finish_halo(v, comm, exchange.request, NULL);
     ResidualNorm error = {0};
     int local = (int)a->domain.length;
     bool invalid = fegetround() != FE_TONEAREST;

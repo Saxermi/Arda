@@ -129,6 +129,50 @@ class AncalagonMPITests(unittest.TestCase):
             [f"{rank} mpi_argument" for rank in range(4) for _ in range(2)]
         ))
 
+    def test_asymmetric_csr_halo_with_empty_ranks_and_mixed_ingress(self):
+        script = """
+        import mpi as m
+        import dist as d
+        import tensor as t
+        let comm = m.init()
+        let rank = m.rank(comm)
+        let ptr = [0]
+        let cols = []
+        let values = []
+        let local = []
+        let result = []
+        if rank == 0:
+            ptr = [0,2]
+            cols = [0,1]
+            values = [2,-1]
+            local = [3]
+            result = [8]
+        if rank == 1:
+            ptr = [0,1]
+            cols = [1]
+            values = [4]
+            local = [-2]
+            result = [-8]
+        let x = d.vector(comm,2,t.array(local,"float64"))
+        let b = d.vector(comm,2,t.array(result,"float64"))
+        for mode in [0,1,2]:
+            let a = mun
+            if mode == 0 or (mode == 2 and rank == 1):
+                a = d.csr(comm,2,2,ptr,cols,values)
+            else:
+                a = d.csr(comm,2,2,t.array(ptr,"int64"),t.array(cols,"int64"),t.array(values,"float64"))
+            print(mode,rank,t.tolist(d.local(d.spmv(comm,a,x))),
+                  t.tolist(d.local(d.run_spmv(comm,a,x)["x"])),
+                  d.verify(comm,a,b,x)["verified"])
+        """
+        for ranks in (2, 4):
+            with self.subTest(ranks=ranks):
+                self.assertEqual(self.run_world(script, ranks=ranks), sorted(
+                    f"{mode} {rank} {value} {value} nae"
+                    for mode in range(3)
+                    for rank, value in enumerate(("[8]", "[-8]", "[]", "[]")[:ranks])
+                ))
+
     def test_distributed_verification_encloses_cancellation(self):
         fixture = (Path(__file__).resolve().parents[1] /
                    "docs/reviews/evidence/reproductions/coherence-cycle002-distributed.arda")
