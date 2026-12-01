@@ -55,8 +55,9 @@ the consumer embeds a different C ABI or optional dynamic dependency.
 
 Current independent coverage includes relocated static and shared C
 consumers on Debian x86-64, Python embedding and installed tooling.
-A native ARM64 run, the declared Ubuntu release configurations and the
-owner's approval of the final inventory remain qualification items.
+Ubuntu x86-64 qualification and the owner's approval of the final
+inventory remain open. Native ARM64 qualification is deferred and
+nonblocking for 1.0 under DEC-012.
 The owner approved nearest-even source literal decoding and signed
 binary64 inverse FFT output overflow under DEC-010 and DEC-011.
 These implementations await independent re-review.
@@ -74,6 +75,7 @@ These implementations await independent re-review.
 | DEC-009 · MPI | Qualification claims are scoped to tested single-host configurations. Physical multi-node qualification is deferred and nonblocking for 1.0. |
 | DEC-010 · NUM-0004 | Binary64 inverse FFT returns signed IEEE infinity at final output overflow. |
 | DEC-011 · LANG-0004 | Decimal source literals use nearest-even. The host rounding mode and exception state are restored. |
+| DEC-012 · DX-0001 and EXT-05 | Native Linux ARM64 is outside the qualified 1.0 scope. Ubuntu x86-64 and independent replay still require evidence. |
 
 [Owner approvals](DECISION_REGISTER.md#owner-approvals-for-the-remaining-contracts) · [Cycle 002 verdicts](cycles/002/VERDICTS.md)
 

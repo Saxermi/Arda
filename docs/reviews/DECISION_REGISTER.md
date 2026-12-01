@@ -48,11 +48,12 @@ discussion to a later iteration. The `nan` and `return` spellings remain valid.
 
 ## Owner approvals for Cycle 002
 
-The owner approved both policies on 1 December 2026.
+The owner approved these decisions on 1 December 2026.
 
 | Decision | Approved behavior |
 | --- | --- |
 | DEC-010 · NUM-0004 | Keep signed IEEE infinity for overflow at final normalization of a binary64 inverse FFT. Both binary64 APIs apply this policy. |
 | DEC-011 · LANG-0004 | Decode decimal source Float64 literals using nearest-even. Restore the embedding thread's floating-point environment after the conversion. |
+| DEC-012 · DX-0001 and EXT-05 | Defer native Linux ARM64 qualification because no ARM64 test system is available. It is nonblocking for 1.0. Platform claims are limited to qualified configurations. Ubuntu x86-64 installation qualification and the independent replay requirement still apply. |
 
-[Inverse FFT contract](../../research/implemented/transforms-and-kernels.md#radix-2-fft-and-ifft) · [Literal contract](../PALANTIR_RUNTIME.md#float64-source-literals)
+[Inverse FFT contract](../../research/implemented/transforms-and-kernels.md#radix-2-fft-and-ifft) · [Literal contract](../PALANTIR_RUNTIME.md#float64-source-literals) · [External validation](EXTERNAL_VALIDATION.md)

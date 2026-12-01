@@ -484,6 +484,11 @@ Kontext, Gewichtscodierung, RAM-Budget, Energie, I/O und Dekodierdurchsatz erfas
 
 Pflicht: stabile Sprache/Runtime, Dense & Sparse, validierte zentrale lineare Algebra und Solver, portable CPU-Kernels, dokumentiertes Ressourcenmanagement, begrenzte Beyond-RAM-Operationen, Tensor-Autodiff mit Checkpointing, reproduzierbare Builds, öffentliche C-API, Beispiele/Dokumentation und klare Plattform-/Feature-Matrix. Grundlegendes CPU-ML soll demonstriert sein. Zusätzlich verbindlich: statisches getTex(0–3) für dokumentierte native und unterstützte Nutzerfunktionen, getCost/getPlan für unterstützte Operationen, Verifikations-API, begrenzte Traces, reproduzierbare Experimentberichte, für den optionalen MPI-Build auf belegte Ein-Knoten-Konfigurationen begrenzte Aussagen zu verteilten CSR/Vektoren und dem SPD-Solver. Der Standardbuild bleibt ohne MPI/GPU-Abhängigkeit nutzbar. Fortgeschrittenes GPU, vollständiger JIT, 70B-Inference, TT-Solver, vollständiges QLoRA, allgemeines AMG und massiv verteiltes ML bleiben optional/experimentell und sind keine 1.0-Blocker. Der Projektinhaber hat die physische Mehrknoten-Qualifikation mangels Cluster für 1.0 zurückgestellt. Sie blockiert 1.0 nicht. Mehrknotenbetrieb und Clusterskalierung bleiben außerhalb des qualifizierten 1.0-Umfangs. [DEC-009](docs/reviews/DECISION_REGISTER.md#owner-dispositions-after-cycle-001) SemVer ab 1.0: Patch kompatible Korrekturen, Minor kompatible Features, Major inkompatible Änderungen.
 
+Der Projektinhaber hat die native ARM64-Qualifikation mangels eines
+ARM64-Testsystems zurückgestellt. Sie blockiert 1.0 nicht. Die Freigabe
+nennt die tatsächlich qualifizierten Plattformen. Die Abnahme auf der
+vorgesehenen Ubuntu-x86-64-Konfiguration bleibt offen. [DEC-012](docs/reviews/DECISION_REGISTER.md#owner-approvals-for-cycle-002)
+
 ## 5. Verbindliche Benchmark- und Ressourcenprofile
 
 Referenz A: 8 GB RAM, 2–4 physische CPU-Kerne, keine dedizierte GPU, 2 GiB Zielbudget. Referenz B: 16 GB RAM, 4–8 physische CPU-Kerne, 6 GiB Zielbudget. Referenz C: Workstation, 32–128 GB RAM, variable CPU/optionale GPU. Das sind Zielprofile, noch keine gemessenen Referenzgeräte. Konkrete CPUs, RAM-Takt, SSD, OS, Compiler und thermische Bedingungen pro Test festhalten.
