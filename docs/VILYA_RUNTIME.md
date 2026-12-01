@@ -70,6 +70,10 @@ exception handler runs.
 
 `ad.backward(output, seed, options)` takes a map with a nonempty `retain` list of connected tracked nodes. Use `mun` for the seed of a scalar loss. The sweep allocates adjoints when needed and retires temporary adjoints after their last use. One private buffer can be reused for another adjoint of the same size. Published gradients for the listed nodes change only after success. Existing gradients of other nodes keep their previous values.
 
+If retained backward fails, it releases staged adjoints and sweep
+workspace before the exception handler runs. The caller can adjust the
+tensor budget and immediately retry with the same saved inputs and tape.
+
 Set `consume: true` in the options map to release the output's ownership of its tape after a successful backward pass. Arda collects history that no other node owns. The output primal and published gradients remain accessible. Later differentiation through that consumed output raises an error. Leave the flag unset for repeated backward passes over the same graph.
 
 Set `samples: count` for the gradient of a batch **mean**. Each selected node publishes the running sample-weighted mean. For example, gradients from batches of sizes two and six contribute one quarter and three quarters of the result. `ad.zero_grad` clears the stored gradient and its count. Clear an existing unweighted gradient before beginning weighted accumulation.

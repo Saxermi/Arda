@@ -386,6 +386,8 @@ static void roots(VM *v) {
     markobj(v, v->global);
     markobj(v, v->builtins);
     markobj(v, v->sensitivity_entry);
+    /* An error path can collect before unwinding the native buffer scope. */
+    markobj(v, v->native_buffer_checkpoint);
     markval(v, v->thrown);
     markval(v, v->host_result);
     for (HostRoot *root = v->host_roots; root; root = root->next)

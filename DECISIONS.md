@@ -841,3 +841,12 @@ depend on allocation timing. A general VM transaction would broaden the
 ownership and callback rules beyond this product path.
 [Sparse ownership](research/implemented/sparse-matrices.md#sparse-algebra)
 [Operator and solver contracts](research/implemented/aule-solvers.md)
+
+Retained backward uses one native buffer checkpoint for its entire
+unpublished sweep. The CSR contraction preserves that checkpoint when
+it allocates its own scratch. The collector keeps the checkpoint valid
+through forced collection on error. This covers failures after several
+adjoints have been staged and keeps the existing live-buffer admission
+and reuse strategy. Simulating the sweep in a preflight could predict
+budget rejection and would still need cleanup for an error during the
+sweep. [Retained backward contract](docs/VILYA_RUNTIME.md#memory-efficient-backward-and-checkpoints)

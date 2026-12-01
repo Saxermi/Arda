@@ -4,6 +4,7 @@ All notable changes to Arda are recorded here. Planned features are documented i
 
 ## Unreleased
 
+- Release staged retained-backward buffers before reporting a budget or sweep failure.
 - Require a bounded residual for Krylov, mixed refinement, multigrid and distributed PCG convergence.
 - Compensate reverse CSR contractions and release failed sparse product buffers before exception handlers run.
 - Enclose checked residuals for native local and MPI verification, and require bounded numerical evidence in replay.

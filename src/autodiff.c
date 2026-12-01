@@ -825,7 +825,9 @@ static void sparse_edges(const Sweep *s, const TypedTensor *values, const TypedT
         return;
 
     VM *v = s->vm;
-    v->native_buffer_checkpoint = v->objects;
+    bool own_checkpoint = !v->native_buffer_checkpoint;
+    if (own_checkpoint)
+        v->native_buffer_checkpoint = v->objects;
     size_t bytes = pattern->cols * sizeof(LinearSum);
     Obj *workspace = buffer_new(v, bytes);
     LinearSum *columns = (LinearSum *)workspace->as.buffer.data;
@@ -847,13 +849,15 @@ static void sparse_edges(const Sweep *s, const TypedTensor *values, const TypedT
         double value = (double)(columns[col].sum + columns[col].correction);
         if (!isfinite(value)) {
             tensor_buffer_discard(v, workspace);
-            v->native_buffer_checkpoint = NULL;
+            if (own_checkpoint)
+                v->native_buffer_checkpoint = NULL;
             nonfinite_gradient(v);
         }
         target[col] = value;
     }
     tensor_buffer_discard(v, workspace);
-    v->native_buffer_checkpoint = NULL;
+    if (own_checkpoint)
+        v->native_buffer_checkpoint = NULL;
 }
 
 static void add_saved_read(VM *v, ADReadSpec *spec, Val value) {
@@ -1208,6 +1212,8 @@ static Val retained_backward(VM *v, Obj *root, Val seed, Val options_value) {
     for (int i = 0; i < order->as.list.n; i++)
         append(v, storage, nil());
     Val *work = storage->as.list.a;
+    /* The sweep owns all later buffers until the gradients are published. */
+    v->native_buffer_checkpoint = storage;
     Obj *cache = NULL;
     int slot = root->as.ad->slot;
     work[slot] = live_gradient(v, root->as.ad->value, &cache);
@@ -1240,6 +1246,7 @@ static Val retained_backward(VM *v, Obj *root, Val seed, Val options_value) {
         }
     }
     discard_cached(v, &cache);
+    v->native_buffer_checkpoint = NULL;
     for (int i = 0; i < order->as.list.n; i++) {
         Obj *owner = order->as.list.a[i].o;
         TensorAD *node = owner->as.ad;
