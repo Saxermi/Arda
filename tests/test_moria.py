@@ -162,7 +162,9 @@ class MoriaTests(unittest.TestCase):
         esta x = nc.array([1,2,3,4,5])
         esta b = sp.matvec(a,x)
         esta r = s.solve("cg",a,b,{"tol":1e-12,"maxiter":25,"preconditioner":"jacobi"})
-        pedo(r["converged"],r["reason"],r["residual"] == s.verify(a,b,r["solution"])["residual"])
+        esta checked = s.verify(a,b,r["solution"],{"tol":1e-12})
+        pedo(r["converged"],r["reason"],checked["verified"] and
+             abs(r["residual"]-checked["residual"]) < 1e-14)
         pedo(nc.tolist(r["solution"]))
         esta maxed = s.solve("cg",a,b,{"tol":1e-12,"maxiter":1})
         pedo(maxed["converged"],maxed["iterations"],maxed["reason"])

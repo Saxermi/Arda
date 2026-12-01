@@ -86,9 +86,9 @@ Val checkpoint_call(VM *v, int id, int argc, Val *args) {
     if (id == CHECKPOINT_BASE && (argc == 2 || argc == 3))
         return rk45_save(v, args[0], args[1], argc == 3 ? args[2] : nil());
     if (id == CHECKPOINT_BASE + 1 && argc == 1) {
-        v->solver_checkpoint = v->objects;
+        v->native_buffer_checkpoint = v->objects;
         Val record = rk45_load(v, args[0]);
-        v->solver_checkpoint = NULL;
+        v->native_buffer_checkpoint = NULL;
         return record;
     }
     vmerror_kind(v, "arity", "invalid ODE checkpoint API arity");

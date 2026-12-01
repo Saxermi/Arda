@@ -956,7 +956,7 @@ void disassemble(Proto *p, int depth) {
             if (k.type == K_INT)
                 printf("  %" PRId64, k.i);
             else if (k.type == K_NUM)
-                printf("  %.15g", k.n);
+                numeric_fprintf(stdout, "  %.15g", k.n);
             else if (k.type == K_STR)
                 printf("  %s", k.s);
             else

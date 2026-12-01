@@ -317,8 +317,16 @@ int cpu_matmul_run(const VM *v, int kernel, int threads, int m, int k, int n, co
 }
 
 void dense_matmul_into(VM *v, int m, int k, int n, const double *a, const double *b, double *c) {
+    if (!m || !k || !n)
+        return;
     int kernel = cpu_matmul_resolve(v, v->matmul_kernel, m, n);
     int requested = cpu_thread_cap(v, v->native_threads);
     int threads = cpu_matmul_run(v, kernel, requested, m, k, n, a, b, c);
-    v->last_matmul_threads = threads ? threads : 1;
+    v->last_matmul_threads = threads;
+    v->last_matmul_backend = cpu_matmul_kernel_name(kernel);
+#ifdef ARDA_BLAS
+    v->last_matmul_requested_threads = 0;
+#else
+    v->last_matmul_requested_threads = requested;
+#endif
 }

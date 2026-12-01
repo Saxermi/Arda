@@ -16,9 +16,14 @@ TOKEN = ct.CFUNCTYPE(None, ct.c_void_p, ct.c_char_p, ct.c_char_p, ct.c_int, ct.c
 SOURCE_DOC = ct.CFUNCTYPE(None, ct.c_void_p, ct.c_char_p)
 
 
+def runtime_library(binary):
+    directory = Path(binary).resolve().parent
+    return (directory.parent / "lib" if directory.name == "bin" else directory) / "libarda.so"
+
+
 @lru_cache(maxsize=4)
 def native_frontend(binary):
-    path = Path(binary).resolve().with_name("libarda.so")
+    path = runtime_library(binary)
     # A sanitized C build can still run its CLI frontend out of process.
     # Loading its ASan runtime late would abort an uninstrumented Python.
     try:
@@ -161,8 +166,10 @@ def gap(left, right, before_left):
         return b""
     if right in {"(", "["} and left in {"ID", ")", "]", "pedo"}:
         return b""
+    if left == "not":
+        return b" "
     if left in {"-", "!"} and before_left not in OPERANDS:
-        return None  # Keep both unary spellings, including the space in "not x".
+        return None
     if left in OPERATORS or right in OPERATORS or left in {",", ":"}:
         return b" "
     return None

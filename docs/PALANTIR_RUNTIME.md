@@ -2,6 +2,21 @@
 
 *Development codename: Palantír*
 
+## Logical operators and comparisons
+
+From tightest to loosest, expressions bind postfix operations, unary `-` and
+`!`, multiplication/division/remainder, addition/subtraction, a single
+comparison, word `not`, `and`, `or`, then assignment. Ordered comparisons,
+equality and `in` all count as comparisons for this rule. For example,
+`not 3 in [1,2]` evaluates as `not (3 in [1,2])`. To preserve the old
+word-negation order, use `(not 3) in [1,2]`. Symbolic `!` retains its
+tight binding. Parenthesize a negated operand of a comparison.
+
+Write `(a < b) and (b < c)` for a pair of comparisons, with an explicit
+temporary if evaluating `b` once matters. An unparenthesized comparison
+chain is a syntax error. A comparison of parenthesized results, such as
+`(a < b) == (c < d)`, is allowed.
+
 ## 0.22.0 Language contracts
 
 | Feature | Contract |
@@ -28,6 +43,43 @@ consume the generator with a `for` or comprehension first. Formatted strings
 use expression fields without a separate format-specification language.
 [Runnable example](../examples/palantir_runtime.arda) · [Regression tests](../tests/test_palantir_runtime.py)
 
+## Float64 source literals
+
+Decimal Float64 literals are decoded in the C numeric locale using
+round-to-nearest, ties-to-even. The lexer restores the calling thread's
+rounding mode, exception flags and trap configuration after decoding.
+This rule covers literal conversion in the CLI, frontend and embedding
+APIs. Subsequent numerical operations retain their own rounding rules.
+[Owner decision](reviews/DECISION_REGISTER.md#owner-approvals-for-cycle-002)
+
+## Float64 machine text
+
+Use `text.format_float64(value)` to write a Float64 scalar, and
+`text.parse_float64(string)` to read it back. The format round-trips the
+binary64 value including signed zero and subnormals. It uses 17-digit round-trip precision
+and marks whole numbers with a decimal point or exponent. The decimal
+separator is always a point. Human-readable `str` output stays compact.
+
+```arda
+import text as t
+let value = 1.0000000000000002
+let encoded = t.format_float64(value)
+print(encoded)                         # 1.0000000000000002
+print(type(t.parse_float64("1")))      # float
+print(t.format_float64(-0.0))          # -0.0
+```
+
+Finite inputs follow the ASCII grammar
+`[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)?`.
+The special values use exactly `inf`, `-inf` and `nan`. Parsing `nan`
+returns a quiet NaN. NaN signs and payloads are outside this text contract.
+
+Conversion uses nearest rounding and preserves the caller's floating-point
+environment. Malformed text raises `domain`. Decimal overflow to infinity
+and nonzero input that rounds to zero raise `range`. A nonzero subnormal is
+a valid result. Passing a value of the wrong type raises `type`. Use an
+explicit conversion if you intend to format an Int64 as Float64.
+
 ## 0.22.1 VM controls
 
 | Option | Contract |
@@ -35,7 +87,7 @@ use expression fields without a separate format-specification language.
 | `--max-instructions=N` | Stop after N bytecode instructions per evaluation. A single native operation can do substantial work before returning to dispatch. |
 | `--max-stack=N` | Cap operand slots, including locals stored on the operand stack. The default ceiling is 1,000,000 slots. |
 | `--max-frames=N` | Cap active VM frames, including a resumed generator. The default ceiling is 512. |
-| `--max-vm-bytes=N` | Check accounted managed bytes at instruction boundaries. Collect before rejecting live state over the limit. Native scratch storage, frontend memory and process RSS have separate accounting. A single instruction can temporarily exceed the cap. |
+| `--max-vm-bytes=N` | Check accounted managed bytes at instruction boundaries. Finish any active collection. If its earlier marks still leave the heap above the cap, make a fresh root traversal before rejecting live state. Native scratch storage, frontend memory and process RSS have separate accounting. A single instruction can temporarily exceed the cap. |
 | `--interruptible` | Observe SIGINT at the next dispatch boundary. Native work already in progress can delay the stop. |
 | `--no-file-io` | Deny script-level file operations and filesystem imports. Embedded standard-library imports and the host's initial program read remain available. |
 | `--gc-profile` | Report sweep count, total and maximum sweep duration, maximum objects visited in a sweep and peak accounted VM bytes at instruction boundaries. |
@@ -61,6 +113,9 @@ value still produces a bound method. Integer less-than and its consuming
 branch can share one instruction. A suspended generator roots its bytecode
 and locals until it finishes, is closed, or becomes unreachable.
 [Compiler](../src/compiler.c) · [VM](../src/vm.c) · [Collector](../src/gc.c)
+
+An aborted module initializer stays failed in the current VM. Use a new VM
+to retry it. [Embedding and module recovery contract](EARENDIL_INTEROP.md#0230-c-embedding)
 
 ## Profiling and validation
 

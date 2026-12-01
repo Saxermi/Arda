@@ -88,6 +88,20 @@ class FeanorBackendTests(unittest.TestCase):
         print(c.memory_stats()["workspace_reserved_bytes"])
         """, "optimized ir nae nae\ntraced ir 1 2 8192\n1 131072 nae nae\n0", stress=True)
 
+    def test_interruptible_pointwise_ir_preserves_results_and_reports_one_worker(self):
+        self.run_code("""
+        import ir
+        import tensor as t
+        def f(a,b):
+            return (a*b+a*b)+6
+        let a = t.zeros([65539],"float64")+2
+        let b = t.zeros([65539],"float64")+3
+        let plan = ir.compile(f,[a,b],{"threads":2,"workspace_bytes":262144})
+        let result = ir.run(plan)
+        print(ir.inspect(plan)["requested_threads"],result["threads"],
+              t.sum(result["value"])==18*65539)
+        """, "2 1 nae", flags=("--interruptible",))
+
     def test_symbolic_domains_rewrites_and_lifetime(self):
         self.run_code("""
         import sym as s

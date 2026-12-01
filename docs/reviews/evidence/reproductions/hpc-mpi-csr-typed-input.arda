@@ -1,0 +1,16 @@
+import mpi as m
+import dist as d
+import tensor as t
+let comm = m.init()
+let rank = m.rank(comm)
+let offsets = t.array([0,1],"int64")
+let columns = t.array([rank],"int64")
+let values = t.array([2.0],"float64")
+try:
+    d.csr(comm,2,2,offsets,columns,values)
+    print(rank,"typed accepted")
+catch e:
+    print(rank,e["code"])
+let a = d.csr(comm,2,2,[0,1],[rank],[2.0])
+let x = d.vector(comm,2,t.array([rank+1.0],"float64"))
+print(rank,t.tolist(d.local(d.spmv(comm,a,x))))

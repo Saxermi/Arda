@@ -1,0 +1,6 @@
+nonzero convergence nae 0 0 1.4142135623731e-10
+nonzero native report export verification verified export requires numeric residual and tolerance
+nonzero adapted report bytes 1369
+zero convergence nae mun 0 1e-12
+zero native report export verification verified export requires numeric residual and tolerance
+zero adapted report bytes 1369

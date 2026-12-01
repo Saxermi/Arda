@@ -1,0 +1,26 @@
+Candidate 2dedb67c3a01290f8b368f8b0b62d8f35063a555
+Tree a3708417d6731b54e7967bfd33542b9102a83818
+Review baseline 8b93b21cf9b365d4d8bccff67fc79af10035fd4a
+Tree 13659d8b721b22f4a684f39584a76650d7a4b3fb
+Linux 6.18.57 x86_64 GNU/Linux
+PRETTY_NAME="Debian GNU/Linux 13 (trixie)"
+Architecture:                            x86_64
+Model name:                              AMD EPYC 9V74 80-Core Processor
+cc (Debian 14.2.0-19) 14.2.0
+glibc 2.41
+200000 100000
+8589934592
+cc
+-D_XOPEN_SOURCE=700
+-std=c11 -O2 -g -Wall -Wextra -Wpedantic -pthread -fPIC
+
+-lm -pthread
+cc
+-D_XOPEN_SOURCE=700
+-std=c11 -O2 -g -Wall -Wextra -Wpedantic -pthread -fPIC
+
+-lm -pthread
+d9442b8c3ee6cef3ba37aed02fe8adb4502df21b014a84f24f934fc495c7b05f  /workspace/work/cycle002-baseline.RpJM4d/build/blas0-lapack0-sanitize0/arda
+c013937123673ec95465d318c9389351ad9fbdc4ab938fa8bf47de137277362c  build/blas0-lapack0-sanitize0/arda
+2.3.5 1.17.0 0.12.1
+mpirun (Open MPI) 5.0.7

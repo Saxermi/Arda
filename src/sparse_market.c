@@ -75,7 +75,7 @@ static double market_real(VM *v, const char *token) {
         vmerror(v, "invalid Matrix Market real value");
     char *end;
     errno = 0;
-    double value = strtod(token, &end);
+    double value = numeric_strtod(token, &end);
     if (end == token || *end || !isfinite(value) || (errno == ERANGE && value == 0.0))
         vmerror(v, "invalid or out-of-range Matrix Market real value");
     return value;
@@ -146,8 +146,8 @@ static int market_write(FILE *f, const Sparse *s, int symmetric) {
         for (size_t j = s->offset[row]; j < s->offset[row + 1]; j++) {
             if (symmetric && s->col[j] > row)
                 break;
-            if (fprintf(f, "%zu %" PRIu32 " %.17g\n", row + 1, s->col[j] + (uint32_t)1,
-                        s->values[j]) < 0)
+            if (numeric_fprintf(f, "%zu %" PRIu32 " %.17g\n", row + 1, s->col[j] + (uint32_t)1,
+                                s->values[j]) < 0)
                 return 0;
         }
     }

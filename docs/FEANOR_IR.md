@@ -212,6 +212,17 @@ new test calls an explicit MPI barrier after an IR region and validates
 the reduced result. The physical-owner checks are scheduled for the
 pre-1.0 hardware acceptance. [MPI tests](../tests/mpi_local.py) · [Hardware matrix](../ROADMAP.md#physische-laptop-tests-vor-10)
 
+Pointwise IR runs serially under `arda --interruptible` so the VM can
+poll for cancellation between bounded blocks. This policy applies from the
+start of the run. For example, a two-worker request still appears as
+`requested_threads=2` in `ir.inspect`, together with
+`thread_policy="serial_interruptible"`. `ir.run` reports the same reason
+and the observed one-worker team. A trace reports `serial_trace` and one
+worker. Ordinary pointwise runs report `pointwise` and may use the
+requested OpenMP team subject to kernel and workspace limits. Contractions
+report `compute_plan` and use the underlying plan's policy. An external
+CBLAS team's unobservable size is reported as `mun`.
+
 ### Cold and warm native execution
 
 Same CPU, sizes and timing protocol as the 0.24.1 measurements above.

@@ -244,17 +244,40 @@ static Node *unary(Parser *p) {
     return postfix(p);
 }
 
-static Node *binary(Parser *p, int level) {
-    if (!level)
+typedef enum {
+    PREC_UNARY,
+    PREC_MUL,
+    PREC_ADD,
+    PREC_COMPARE,
+    PREC_NOT,
+    PREC_AND,
+    PREC_OR
+} Precedence;
+
+static bool comparison(TokenType t) {
+    return t == T_LT || t == T_LE || t == T_GT || t == T_GE || t == T_IN || t == T_EQEQ ||
+           t == T_NE;
+}
+
+static Node *binary(Parser *p, Precedence level) {
+    if (level == PREC_UNARY)
         return unary(p);
+    if (level == PREC_NOT && match(p, T_NOT)) {
+        Node *n = node(N_UNARY, prev(p)->line);
+        n->op = T_BANG;
+        if (++p->depth > 256)
+            err(p, "expression too deep");
+        n->a = binary(p, PREC_NOT);
+        p->depth--;
+        return n;
+    }
     Node *left = binary(p, level - 1);
     while (1) {
         TokenType t = peek(p)->t;
-        int ok = (level == 1 && (t == T_STAR || t == T_SLASH || t == T_PERCENT)) ||
-                 (level == 2 && (t == T_PLUS || t == T_MINUS)) ||
-                 (level == 3 && (t == T_LT || t == T_LE || t == T_GT || t == T_GE || t == T_IN)) ||
-                 (level == 4 && (t == T_EQEQ || t == T_NE)) || (level == 5 && t == T_AND) ||
-                 (level == 6 && t == T_OR);
+        bool ok = (level == PREC_MUL && (t == T_STAR || t == T_SLASH || t == T_PERCENT)) ||
+                  (level == PREC_ADD && (t == T_PLUS || t == T_MINUS)) ||
+                  (level == PREC_COMPARE && comparison(t)) || (level == PREC_AND && t == T_AND) ||
+                  (level == PREC_OR && t == T_OR);
         if (!ok)
             break;
         p->i++;
@@ -263,6 +286,8 @@ static Node *binary(Parser *p, int level) {
         n->a = left;
         n->b = binary(p, level - 1);
         left = n;
+        if (level == PREC_COMPARE && comparison(peek(p)->t))
+            err(p, "comparison chains require explicit parentheses or 'and'");
     }
     return left;
 }
@@ -270,7 +295,7 @@ static Node *binary(Parser *p, int level) {
 static Node *expr(Parser *p) {
     if (++p->depth > 256)
         err(p, "expression too deep");
-    Node *n = binary(p, 6);
+    Node *n = binary(p, PREC_OR);
     if (match(p, T_EQ)) {
         if (n->t != N_VAR && n->t != N_INDEX && n->t != N_ATTR)
             err(p, "invalid assignment target");

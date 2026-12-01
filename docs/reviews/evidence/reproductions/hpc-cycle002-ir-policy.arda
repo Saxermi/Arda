@@ -1,0 +1,20 @@
+import ir
+import tensor as t
+import compute as c
+
+def f(a,b):
+    return (a*b+a*b)+(1.5*4.0)
+let a = t.zeros([65539],"float64")+2.0
+let b = t.zeros([65539],"float64")+3.0
+let expected = t.zeros([65539],"float64")+18.0
+
+def report(label,p,r):
+    let error = r["value"]-expected
+    print(label,ir.inspect(p)["thread_policy"],r["thread_policy"],r["requested_threads"],
+          r["threads"],r["workspace_bytes"],t.sum(error*error)==0)
+let p = ir.compile(f,[a,b],{"threads":2,"workspace_bytes":262144})
+let bounded = ir.compile(f,[a,b],{"threads":2,"workspace_bytes":131072})
+report("full",p,ir.run(p))
+report("budget",bounded,ir.run(bounded))
+report("trace",p,ir.run(p,2))
+print("active workspace",c.memory_stats()["workspace_reserved_bytes"])

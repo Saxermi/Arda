@@ -1,5 +1,6 @@
 """Local multi-rank checks for collective agreement, halo exchange and distributed PCG."""
 
+from pathlib import Path
 import unittest
 
 import mpi_local
@@ -73,6 +74,155 @@ class AncalagonMPITests(unittest.TestCase):
             "sum 0 12 nae", "sum 1 12 nae", "sum 2 12 nae", "sum 3 12 nae",
             *[f"tensor {rank} [3, 2, 2] 12" for rank in range(4)],
         ]))
+
+    def test_packed_csr_ingress_copies_and_validates_collectively(self):
+        actual = self.run_world("""
+        import mpi as m
+        import dist as d
+        import tensor as t
+        let comm = m.init()
+        let rank = m.rank(comm)
+        let p = d.partition(comm,3)
+        let x = d.vector(comm,3,t.zeros([p["local_rows"]],"float64") + rank + 1)
+        let ptr = [0,1]
+        let column = [(rank+1)%3]
+        let values = [rank+2]
+        if rank == 3:
+            ptr = [0]
+            column = []
+            values = []
+        let list_matrix = d.csr(comm,3,3,ptr,column,values)
+        let offsets = t.array(ptr,"int64")
+        let indices = t.array(column,"int64")
+        let coefficients = t.array(values,"float64")
+        let a = d.csr(comm,3,3,offsets,indices,coefficients)
+        if rank < 3:
+            t.put(coefficients,[0],99)
+        let mixed_offsets = offsets
+        let mixed_indices = indices
+        let mixed_values = t.array(values,"float64")
+        if rank == 0:
+            mixed_offsets = ptr
+            mixed_indices = column
+            mixed_values = values
+        let mixed = d.csr(comm,3,3,mixed_offsets,mixed_indices,mixed_values)
+        print(rank,t.tolist(d.local(d.spmv(comm,a,x))),
+              t.tolist(d.local(d.spmv(comm,list_matrix,x))),
+              t.tolist(d.local(d.spmv(comm,mixed,x))))
+        if rank == 1:
+            indices = t.array([3],"int64")
+        try:
+            d.csr(comm,3,3,offsets,indices,coefficients)
+        catch e:
+            print(rank,e["code"])
+        let bad = t.array(column,"int64")
+        if rank == 1:
+            bad = t.array(column,"int32")
+        try:
+            d.csr(comm,3,3,offsets,bad,coefficients)
+        catch e:
+            print(rank,e["code"])
+        """)
+        self.assertEqual(actual, sorted(
+            [f"{rank} {value} {value} {value}" for rank, value in enumerate(
+                ("[4]", "[9]", "[4]", "[]"))] +
+            [f"{rank} mpi_argument" for rank in range(4) for _ in range(2)]
+        ))
+
+    def test_asymmetric_csr_halo_with_empty_ranks_and_mixed_ingress(self):
+        script = """
+        import mpi as m
+        import dist as d
+        import tensor as t
+        let comm = m.init()
+        let rank = m.rank(comm)
+        let ptr = [0]
+        let cols = []
+        let values = []
+        let local = []
+        let result = []
+        if rank == 0:
+            ptr = [0,2]
+            cols = [0,1]
+            values = [2,-1]
+            local = [3]
+            result = [8]
+        if rank == 1:
+            ptr = [0,1]
+            cols = [1]
+            values = [4]
+            local = [-2]
+            result = [-8]
+        let x = d.vector(comm,2,t.array(local,"float64"))
+        let b = d.vector(comm,2,t.array(result,"float64"))
+        for mode in [0,1,2]:
+            let a = mun
+            if mode == 0 or (mode == 2 and rank == 1):
+                a = d.csr(comm,2,2,ptr,cols,values)
+            else:
+                a = d.csr(comm,2,2,t.array(ptr,"int64"),t.array(cols,"int64"),t.array(values,"float64"))
+            print(mode,rank,t.tolist(d.local(d.spmv(comm,a,x))),
+                  t.tolist(d.local(d.run_spmv(comm,a,x)["x"])),
+                  d.verify(comm,a,b,x)["verified"])
+        """
+        for ranks in (2, 4):
+            with self.subTest(ranks=ranks):
+                self.assertEqual(self.run_world(script, ranks=ranks), sorted(
+                    f"{mode} {rank} {value} {value} nae"
+                    for mode in range(3)
+                    for rank, value in enumerate(("[8]", "[-8]", "[]", "[]")[:ranks])
+                ))
+
+    def test_distributed_verification_encloses_cancellation(self):
+        fixture = (Path(__file__).resolve().parents[1] /
+                   "docs/reviews/evidence/reproductions/coherence-cycle002-distributed.arda")
+        lines = self.run_world(fixture.read_text(encoding="utf-8"), ranks=2)
+        self.assertIn("nonzero published", lines)
+        self.assertIn("zero published", lines)
+        self.assertIn("cancellation absolute_l2 1 0.5 law", lines)
+        self.assertIn("cancellation export verification", lines)
+
+    def test_collective_verification_recomputes_and_exports_its_criterion(self):
+        actual = self.run_world("""
+        import mpi as m
+        import dist as d
+        import tensor as t
+        import mathdoc as md
+        let comm = m.init()
+        let rank = m.rank(comm)
+        let values = [2,-1]
+        if rank == 1:
+            values = [-1,2]
+        let a = d.csr(comm,2,2,[0,2],[0,1],values)
+        let x = d.vector(comm,2,t.array([1],"float64"))
+        let zero = d.vector(comm,2,t.array([0],"float64"))
+        let r = d.verify(comm,a,x,x)
+        let wrong = d.verify(comm,a,x,zero,{"atol":0.25})
+        print(rank,r["criterion"],r["units"],r["residual"],r["ranks"],r["verified"])
+        print(rank,wrong["criterion"],abs(wrong["residual"]-sqrt(2))<1e-14,wrong["verified"])
+        def problem(y):
+            return y
+        if rank == 0:
+            md.export(problem,"relative.json","json",{"verification":r,"require_verified":true})
+        try:
+            d.verify(comm,a,zero,zero)
+        catch err:
+            print(rank,err["code"])
+        let r = d.verify(comm,a,zero,zero,{"atol":0})
+        print(rank,r["criterion"],r["units"],r["residual"],r["verified"])
+        if rank == 0:
+            md.export(problem,"absolute.json","json",{"verification":r,"require_verified":true})
+        try:
+            d.verify(comm,a,x,x,{"rtol":rank*0.001})
+        catch err:
+            print(rank,err["code"])
+        """, ranks=2)
+        self.assertEqual(actual, sorted(
+            f"{rank} {line}" for rank in range(2) for line in [
+                "relative_l2 1 0 2 nae", "absolute_l2 nae law", "verification",
+                "absolute_l2 rhs 0 nae", "mpi_mismatch",
+            ]
+        ))
 
     def test_collective_mismatch_and_late_halo_budget_cleanup(self):
         self.assertEqual(self.run_world("""

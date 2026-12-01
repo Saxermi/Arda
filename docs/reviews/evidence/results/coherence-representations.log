@@ -1,0 +1,14 @@
+sparse heap [2, 5]
+solver mapped nae
+planned mapped [2, 5]
+sparse mapped dtype autodiff requires dense Float64 tensors backed by the heap or an activation offload
+operator typed runtime_error linear operator product expects a vector or matrix
+operator copied [2, 5]
+operator typed coefficients [2, 5]
+solver typed [1, 2]
+factor typed runtime_error factorization expects a numeric array
+factor copied [1, 2]
+sparse VJP [3, 2]
+operator tracked runtime_error linear operator product expects a vector or matrix
+single output fits 16 [2, 5]
+copy with single-output budget memory_budget tensor memory budget exceeded

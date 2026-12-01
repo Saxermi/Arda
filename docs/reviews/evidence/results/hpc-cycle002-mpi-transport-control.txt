@@ -1,0 +1,11 @@
+Distinct buffers on both ranks
+0 alias=0 send=0 receive=1
+1 alias=0 send=1 receive=0
+1 product=-8
+0 product=8
+exit=0
+Rank 1 shares send buffer with zero-count receive
+0 alias=0 send=0 receive=1
+1 alias=1 send=1 receive=0
+1 product=-8
+exit=124

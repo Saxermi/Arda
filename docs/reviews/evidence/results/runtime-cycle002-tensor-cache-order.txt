@@ -1,0 +1,15 @@
+Baseline 8b93b21 production-equivalent archive
+before 0 524288 524288
+C copy payload plus idle workspace on allocation 524288 bytes
+after 524288 0 524288
+before 0 524288 524288
+Arda NumC payload plus idle workspace on allocation 524288 bytes
+after 524288 0 524288
+
+Candidate 2dedb67 archive
+before 0 524288 524288
+C copy payload plus idle workspace on allocation 1048576 bytes
+after 524288 0 524288
+before 0 524288 524288
+Arda NumC payload plus idle workspace on allocation 1048576 bytes
+after 524288 0 524288

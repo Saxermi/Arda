@@ -125,7 +125,14 @@ subgroup operations are explicit. [MPI 4.1 collective ordering](https://www.mpi-
 - `dist.csr(comm,rows,cols,row_offsets,global_columns,values)` builds a
   matrix from each rank's own rows. Row offsets are local and each row has
   strictly increasing global column indices. This includes rectangular
-  matrices. `dist.info` reports the ownership range and the matrix's local
+  matrices. Each rank supplies either three lists or three packed,
+  rank-one host tensors. The typed forms are Int64 for offsets and columns
+  and Float64 for values. Ranks may choose their representation independently.
+  Construction validates offsets, index order and range, and finite values
+  collectively. It copies into owned native CSR and halo storage and keeps
+  no references to its caller's input arrays. Packed ingress avoids the
+  boxed lists. It uses the same native bytes and collective preflight as
+  list ingress. `dist.info` reports the ownership range and the matrix's local
   NNZ, unique ghost values and values sent per exchange.
 
 Matrix creation sorts and deduplicates requested remote columns.
@@ -156,6 +163,19 @@ contains `x`, status, iteration count and reason. Nonpositive curvature,
 local factor failure and nonfinite values coordinate the same outcome
 on all ranks. An apparent convergence from the recurrence is checked
 against the actual residual before success.
+
+`dist.verify(comm,a,b,x[,options])` recomputes the global Float64 residual
+of an existing candidate using the prepared CSR halo and global L2
+reductions. Both vectors must use the communicator's ordinary block-row
+partition, with lengths matching the range and domain respectively.
+All ranks agree on the matrix plan and tolerances before computing.
+The verifier uses `rtol` (default `1e-10`) or `atol` when the absolute
+threshold is larger. Explicit `atol` is required when the RHS is zero.
+Temporary tensor storage per rank is eight bytes per halo send and receive
+entry. The verifier encloses each row residual before global reduction and
+tests the resulting upper bound against the threshold. The immutable
+receipt can be passed to MathDoc by a single writer. It carries the
+criterion, threshold, precision and rank count for this measurement.
 
 Per iteration, the local work is proportional to local nonzeros plus
 local rows times the block width. Halo exchange and scalar reductions

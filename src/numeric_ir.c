@@ -466,6 +466,14 @@ static Val execute(VM *v, const Program *p, const char **engine, int *team, size
     return graph_execute_ir(v, p->lower, p->threads, p->limit, team, workspace);
 }
 
+static const char *thread_policy(const VM *v, const Program *p) {
+    if (p->contraction)
+        return "compute_plan";
+    if (v->interrupted)
+        return "serial_interruptible";
+    return "pointwise";
+}
+
 static Val run(VM *v, const Program *p, Val trace) {
     const char *engine = "ir";
     int team = 1;
@@ -487,7 +495,10 @@ static Val run(VM *v, const Program *p, Val trace) {
     const char *mode = trace.t != V_NIL ? "traced" : p->optimized ? "optimized" : "baseline";
     field(v, report, "mode", objval(string(v, mode)));
     field(v, report, "engine", objval(string(v, engine)));
-    field(v, report, "threads", integer(team));
+    field(v, report, "threads", team ? integer(team) : nil());
+    field(v, report, "requested_threads", p->contraction ? nil() : integer(p->threads));
+    field(v, report, "thread_policy",
+          objval(string(v, trace.t != V_NIL ? "serial_trace" : thread_policy(v, p))));
     field(v, report, "workspace_bytes", integer((int64_t)workspace));
     field(v, report, "value", value);
     field(v, report, "trace", details);
@@ -503,6 +514,7 @@ static Val inspect(VM *v, const Program *p) {
     field(v, map, "optimized", boolean(p->optimized));
     field(v, map, "requested_engine", objval(string(v, p->jit ? "jit" : "ir")));
     field(v, map, "requested_threads", integer(p->threads));
+    field(v, map, "thread_policy", objval(string(v, thread_policy(v, p))));
     field(v, map, "packed_codegen", boolean(p->codegen));
     field(v, map, "source_operations", integer(p->input_operations));
     field(v, map, "live_operations", integer(p->live_operations));

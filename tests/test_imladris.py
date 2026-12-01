@@ -1,4 +1,5 @@
 import fcntl
+import hashlib
 import io
 import os
 import json
@@ -146,6 +147,111 @@ catch problem:
         self.assertEqual(self.arda("run", "verify.arda", "--gc-stress").stdout,
                          b"1\ninput_mismatch\nmanifest_format\ndisk_budget\nversion_mismatch\n")
 
+    def test_versioned_replay_rechecks_inputs_identity_and_numerical_criterion(self):
+        self.file("value.txt", "2\n")
+        self.file("relocated/value.txt", "2\n")
+        self.file("other.txt", "3\n")
+        setup = """import compute as c
+import experiment as e
+import solver as s
+import tensor as t
+import numc as n
+let a = t.zeros([8,8],"float64")+2
+let out = t.matmul(a,a)
+let matrix = n.array([[2]])
+let rhs = n.array([64])
+let x = n.array([t.at(out,[0,0])])
+let checked = s.verify(matrix,rhs,x,{"tol":1e-12})["verification"]
+let backend = {"algorithm":"matmul","block":8}
+let settings = {"execution":"eager_matmul","backend_options":backend}
+"""
+        self.file("record.arda", setup + """
+let paths = {"data":{"path":"value.txt","max_bytes":16}}
+let manifest = c.manifest(paths)
+let record = e.replay_record(manifest,checked,settings)
+manifest["inputs"]["data"]["sha256"] = "changed"
+backend["algorithm"] = "changed"
+e.save("run.exp",record)
+print(record["kind"],record["schema"],record["runtime"]["precision"])
+print(record["executable_sha256"])
+print(record["verification"]["residual"],record["runtime"]["ranks"])
+""")
+        output = self.arda("run", "record.arda", "--gc-stress").stdout.decode().splitlines()
+        self.assertEqual(output[0], "arda.replay 1 float64")
+        digest = hashlib.sha256(BIN.read_bytes()).hexdigest()
+        if sys.platform == "linux" and Path("/proc/self/exe").exists():
+            self.assertEqual(output[1], digest)
+        else:
+            self.assertEqual(output[1], "mun")
+        self.assertEqual(output[2], "0 1")
+        self.file("check-replay.arda", setup + """
+let paths = {"data":{"path":"relocated/value.txt","max_bytes":16}}
+let baseline = e.load("run.exp")
+let r = e.check_replay(baseline,paths,checked,settings)
+print(r["inputs_checked"],r["same_build_configuration"],r["same_run_configuration"],
+      r["same_criterion"],r["numerically_verified"],r["same_executable"])
+print(r["same_observed_workers"] == nil,r["record"]["runtime"]["backend"]=="cblas")
+backend["block"] = 4
+let r = e.check_replay(baseline,paths,checked,settings)
+print(r["same_run_configuration"],r["numerically_verified"])
+let wrong = s.verify(matrix,rhs,n.array([0]),{"tol":1e-12})["verification"]
+let changed_tol = s.verify(matrix,rhs,x,{"tol":1e-10})["verification"]
+for receipt in [wrong,changed_tol]:
+    let r = e.check_replay(baseline,paths,receipt,settings)
+    print(r["same_criterion"],r["numerically_verified"])
+paths["data"]["path"] = "other.txt"
+try:
+    e.check_replay(baseline,paths,checked,settings)
+catch err:
+    print(err["code"])
+try:
+    e.replay_record(baseline["input_manifest"],baseline["verification"],settings)
+catch err:
+    print(err["code"])
+""")
+        result = self.arda("run", "check-replay.arda", "--gc-stress").stdout.decode().splitlines()
+        identity = "nae" if output[1] == digest else "mun"
+        self.assertEqual(result[0], f"1 nae nae nae nae {identity}")
+        self.assertIn(result[1], ("law law", "nae nae"))
+        self.assertEqual(result[2:], ["law nae", "nae law", "law law", "input_mismatch",
+                                      "verification"])
+
+    def test_cancellation_cannot_pass_native_verified_export_or_replay(self):
+        self.file("witness.arda", """import compute as c
+import experiment as e
+import mathdoc as m
+import numc as n
+import solver as s
+import tensor as t
+import sparse as sp
+def zero(x):
+    return 0
+let large = 1267650600228229401496703205376.0
+let a = n.array([[large,2,-large,0]])
+let typed = t.array([large,2,-large,0],"float64",[1,4])
+let csr = sp.to_csr(sp.from_dense(a))
+let reverse = t.view(typed,[1,4],[4,-1],3)
+let zero_rhs = n.array([0])
+let options = {"atol":1e-10}
+let good = s.verify(a,zero_rhs,n.zeros(4),options)["verification"]
+m.export(zero,"report.json","json",{"verification":good,"require_verified":true})
+let inputs = {"witness":{"path":"witness.arda","max_bytes":8192}}
+let reference = e.replay_record(c.manifest(inputs),good)
+for op in [a,typed,csr,reverse]:
+    let bad = s.verify(op,zero_rhs,n.ones(4),options)["verification"]
+    let replay = e.check_replay(reference,inputs,bad)
+    print(bad["residual"],bad["verified"],replay["same_criterion"],replay["numerically_verified"])
+    try:
+        m.export(zero,"report.json","json",{"verification":bad,"require_verified":true})
+    catch problem:
+        print(problem["code"])
+print(e.check_replay(reference,inputs,good)["numerically_verified"])
+""")
+        output = self.arda("run", "witness.arda", "--gc-stress").stdout.decode().splitlines()
+        self.assertEqual(output, ["2 law nae law", "verification"] * 4 + ["nae"])
+        report = json.loads((self.root / "report.json").read_bytes())
+        self.assertEqual(report["observed"]["verification"]["residual"], 0)
+
     def test_static_mathematical_documentation_and_dialect_modes(self):
         path = self.file("math.arda", """# units: x in m and result in m^2
 caro area(x: Float64) -> Float64:
@@ -255,6 +361,45 @@ catch problem:
         self.file("vendor/base/arda.toml", '[package]\nname="base"\nversion="0.1.0"\n')
         return self.file("vendor/base/main.arda", "def double(x):\n    return 2*x\n")
 
+    def test_locked_package_hover_uses_verified_source_bytes(self):
+        self.project()
+        self.arda("lock")
+        main = self.root / "main.arda"
+        package = self.root / "vendor/scale/main.arda"
+        uri = package.as_uri()
+        changed = "def apply(x):\n    return 77\n"
+
+        def inspect(extra=b""):
+            packets = (message("initialize", {"rootUri": self.root.as_uri()}, 1) + extra +
+                       message("textDocument/definition", {
+                           "textDocument": {"uri": main.as_uri()},
+                           "position": {"line": 1, "character": 9}}, 2) +
+                       message("textDocument/hover", {"textDocument": {"uri": main.as_uri()},
+                                                      "position": {"line": 1, "character": 9}}, 3) +
+                       message("shutdown", identifier=4) + message("exit"))
+            replies = self.arda("lsp", text=packets.decode()).stdout
+            return {item["id"]: item["result"] for item in messages(replies) if "id" in item}
+
+        original = inspect()
+        self.assertEqual(original[2]["uri"], uri)
+        self.assertIsNotNone(original[3])
+        draft = inspect(message("textDocument/didOpen", {"textDocument": {
+            "uri": uri, "text": changed, "languageId": "arda", "version": 1}}))
+        self.assertIsNone(draft[2])
+        self.assertIsNone(draft[3])
+        self.assertEqual(self.arda("run").stdout, b"7\n")
+
+        package.write_text(changed, encoding="utf-8")
+        drift = inspect()
+        self.assertIsNone(drift[2])
+        self.assertIsNone(drift[3])
+        self.arda("run", status=1)
+        self.arda("lock")
+        approved = inspect()
+        self.assertEqual(approved[2]["uri"], uri)
+        self.assertIn("77", approved[3]["contents"]["value"])
+        self.assertEqual(self.arda("run").stdout, b"77\n")
+
     def test_project_lock_reproducibility_and_portable_bundle(self):
         package = self.project()
         self.assertIn(b"missing arda.lock", self.arda("run", ".", status=1).stderr)
@@ -279,6 +424,30 @@ catch problem:
         self.assertIn(b"differs from the local package sources", result.stderr)
         self.arda("lock")
         self.assertEqual(self.arda("run").stdout, b"unverified source ran\n10\n")
+
+    def test_explicit_project_workdir_with_a_relocated_bundle(self):
+        self.file("project/arda.toml", '[project]\nentry="main.arda"\n')
+        self.file("project/main.arda", 'import "helper.arda" as h\n'
+                  'import sparse as sp\nprint(h.offset + sp.get(sp.read_mm("input.mtx"),0,0))\n')
+        self.file("project/helper.arda", "let offset=2\n")
+        fixture = self.file("project/input.mtx",
+                            "%%MatrixMarket matrix coordinate real general\n1 1 1\n1 1 1.5\n")
+        project = self.root / "project"
+        expected = self.arda("run", cwd=project).stdout
+        self.assertEqual(expected, b"3.5\n")
+        self.arda("build", str(project), "--output", "bundle.tar")
+        relocated = self.root / "relocated"
+        with tarfile.open(self.root / "bundle.tar") as archive:
+            archive.extractall(relocated, filter="data")
+        self.assertFalse((relocated / "input.mtx").exists())
+        (relocated / "input.mtx").write_bytes(fixture.read_bytes())
+        self.assertEqual(self.arda(str(relocated / "main.arda"), status=1).stdout, b"")
+        self.assertEqual(self.arda("run", str(relocated), "--workdir", str(relocated)).stdout,
+                         expected)
+        self.assertEqual(self.arda("run", str(relocated / "main.arda"),
+                                   f"--workdir={relocated}").stdout, expected)
+        self.assertIn(b"working directory must be an existing directory",
+                      self.arda("run", str(relocated), "--workdir", "absent", status=2).stderr)
 
     def test_package_cache_reuses_repairs_and_cleans(self):
         self.project()
@@ -338,6 +507,36 @@ catch problem:
         for expected in (b"value = 7", b"scratch = 7", b"value = 3",
                          b"unknown binding 'scratch'", b"reused = 4"):
             self.assertIn(expected, result.stderr)
+
+    def test_lsp_standard_imports_win_over_local_collisions(self):
+        local = self.file("tensor.arda", "def sum(x):\n    return 99\n")
+        self.file("compute.arda", "def map_file(x):\n    return 99\n")
+        source = ('import tensor as built\nimport "std:tensor" as explicit\n'
+                  'import "./tensor.arda" as local\nimport compute as embedded\n'
+                  'print(built.sum(built.array([1,2],"float64")))\n'
+                  'print(explicit.sum(explicit.array([1,2],"float64")))\n'
+                  'print(local.sum(0))\n'
+                  'let f = embedded.map_file\n')
+        path = self.file("editor.arda", source)
+        self.assertEqual(self.arda(str(path)).stdout, b"3\n3\n99\n")
+        document = {"uri": path.as_uri()}
+        wire = [message("initialize", {"rootUri": self.root.as_uri()}, 1),
+                message("textDocument/didOpen",
+                        {"textDocument": {**document, "text": source, "version": 1}})]
+        for identifier, line, character in ((2, 4, 12), (3, 5, 16), (4, 6, 13), (5, 7, 20)):
+            wire.append(message("textDocument/definition",
+                                {"textDocument": document,
+                                 "position": {"line": line, "character": character}}, identifier))
+        wire.append(message("textDocument/hover",
+                            {"textDocument": document, "position": {"line": 4, "character": 12}}, 6))
+        wire.extend((message("shutdown", identifier=7), message("exit")))
+        result = self.arda("lsp", text=b"".join(wire).decode())
+        replies = {item["id"]: item["result"] for item in messages(result.stdout) if "id" in item}
+        self.assertIsNone(replies[2])
+        self.assertIsNone(replies[3])
+        self.assertEqual(replies[4]["uri"], local.as_uri())
+        self.assertTrue(replies[5]["uri"].endswith("/lib/compute.arda"))
+        self.assertIsNone(replies[6])
 
     def test_lsp_diagnostics_completion_highlighting_and_definitions(self):
         module = self.file("units.arda", 'def scale(x):\n    return 3*x\n'

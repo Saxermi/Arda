@@ -475,7 +475,7 @@ static void mathml_expr(Writer *w, const MathIR *ir, int index, int depth) {
         if (n->kind == MI_INT)
             snprintf(number, sizeof number, "%" PRId64, n->integer);
         else
-            snprintf(number, sizeof number, "%.*g", DBL_DECIMAL_DIG, n->real);
+            numeric_snprintf(number, sizeof number, "%.*g", DBL_DECIMAL_DIG, n->real);
         put(w, "<mn>");
         xml_value(w, number);
         put(w, "</mn>");
@@ -620,8 +620,8 @@ static void render_number(Writer *w, const MathNode *n) {
     } else {
         // Use only as many significant digits as the stored double needs.
         for (int digits = 1; digits <= DBL_DECIMAL_DIG; digits++) {
-            snprintf(text, sizeof text, "%.*g", digits, n->real);
-            double parsed = strtod(text, NULL);
+            numeric_snprintf(text, sizeof text, "%.*g", digits, n->real);
+            double parsed = numeric_strtod(text, NULL);
             if (parsed == n->real && !!signbit(parsed) == !!signbit(n->real))
                 break;
         }

@@ -93,18 +93,24 @@ void tensor_bump_version(VM *v, Obj *buffer) {
 static void check_capacity(VM *v, size_t bytes) {
     if (bytes > PTRDIFF_MAX)
         vmerror(v, "tensor buffer exceeds addressable size");
-    size_t available = tensor_memory_available(v);
-    if (bytes > available)
+    if (bytes > tensor_memory_available(v))
         vmerror_kind(v, "memory_budget", "tensor memory budget exceeded");
-    TensorMemory *m = &v->tensor_memory;
-    if (m->cached > available - bytes)
+}
+
+/* Admission already covers the live heap and active workspace. Release
+ * an idle workspace before the admitted payload can become live. */
+void tensor_heap_prepare(VM *v, size_t admitted_bytes) {
+    if (v->tensor_memory.cached > tensor_memory_available(v) - admitted_bytes)
         tensor_pool_trim(v);
 }
 
-Obj *buffer_new(VM *v, size_t bytes) {
-    check_capacity(v, bytes);
-    Obj *buffer = newobj(v, O_BUFFER);
-    void *data = mem(bytes);
+static void charge_heap(VM *v, size_t bytes) {
+    TensorMemory *m = &v->tensor_memory;
+    m->heap += bytes;
+    update_peak(m);
+}
+
+void buffer_init_owned(VM *v, Obj *buffer, void *data, size_t bytes) {
     buffer->as.buffer = (Buffer){.data = data,
                                  .allocation = data,
                                  .bytes = bytes,
@@ -112,21 +118,39 @@ Obj *buffer_new(VM *v, size_t bytes) {
                                  .alignment = _Alignof(max_align_t),
                                  .release = free_buffer};
     account(v, buffer, 0, bytes);
-    v->tensor_memory.heap += bytes;
-    update_peak(&v->tensor_memory);
-    return buffer;
+    charge_heap(v, bytes);
 }
 
-Obj *buffer_borrow(VM *v, const void *data, size_t bytes, void (*release)(void *), void *context) {
-    check_capacity(v, bytes);
-    Obj *buffer = newobj(v, O_BUFFER);
+void buffer_init_borrowed(VM *v, Obj *buffer, const void *data, size_t bytes,
+                          void (*release)(void *), void *context) {
     buffer->as.buffer = (Buffer){.data = (unsigned char *)data,
                                  .bytes = bytes,
                                  .alignment = 1,
                                  .readonly = true,
                                  .release_external = release,
                                  .external_context = context};
-    v->tensor_memory.heap += bytes;
-    update_peak(&v->tensor_memory);
+    charge_heap(v, bytes);
+}
+
+Obj *buffer_new(VM *v, size_t bytes) {
+    check_capacity(v, bytes);
+    Obj *buffer = newobj(v, O_BUFFER);
+    tensor_heap_prepare(v, bytes);
+    buffer_init_owned(v, buffer, mem(bytes), bytes);
     return buffer;
+}
+
+/* These calls are synchronous and do not invoke user code. No native
+ * buffer created after the checkpoint can escape an exception. */
+void discard_unpublished_buffers(VM *v, Obj *checkpoint) {
+    for (Obj *o = v->objects; o != checkpoint; o = o->next)
+        if (o->type == O_BUFFER && o->as.buffer.release && !o->as.buffer.mapped)
+            tensor_buffer_discard(v, o);
+}
+
+void native_buffer_unwind(VM *v) {
+    if (v->native_buffer_checkpoint) {
+        discard_unpublished_buffers(v, v->native_buffer_checkpoint);
+        v->native_buffer_checkpoint = NULL;
+    }
 }

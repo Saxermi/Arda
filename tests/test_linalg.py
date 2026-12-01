@@ -72,6 +72,38 @@ class LinalgTests(unittest.TestCase):
             with self.subTest(expression=expr):
                 self.run_code("tol numc as nc\ntol linalg as la\n" + expr, error=error, stress=True)
 
+    def test_failed_factorization_releases_private_buffers_immediately(self):
+        for stress in (False, True):
+            self.run_code("""
+            import numc as n
+            import linalg as la
+            import compute as c
+            let singular = n.array([[1,2],[2,4]])
+            let huge = n.array([[1e308,-1e308],[1e308,1e308]])
+            let good = n.array([[2,0],[0,4]])
+            let b = n.array([2,4])
+            let live = c.memory_stats()["tensor_heap_bytes"]
+            c.memory_budget(live+32)
+            try:
+                la.lu(singular)
+            catch error:
+                print(error["message"], c.memory_stats()["tensor_heap_bytes"]==live)
+            try:
+                la.lu(huge)
+            catch error:
+                print(error["message"], c.memory_stats()["tensor_heap_bytes"]==live)
+            try:
+                la.inv(good)
+            catch error:
+                print(error["code"], c.memory_stats()["tensor_heap_bytes"]==live)
+            try:
+                n.solve(singular,b)
+            catch error:
+                print(error["message"], c.memory_stats()["tensor_heap_bytes"]==live)
+            print(n.shape(n.ones(2,2)),n.at(singular,[1,1])==4)
+            """, "singular matrix nae\nnonfinite LU factorization nae\nmemory_budget nae\n"
+                 "singular matrix nae\n[2, 2] nae", stress=stress)
+
     def test_matrix_utilities(self):
         self.run_code("""
         tol numc as nc

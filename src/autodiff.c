@@ -1421,14 +1421,6 @@ Val ad_sparse_matvec(VM *v, Obj *pattern, Val values, Val input) {
     return result;
 }
 
-Obj *extra_module(VM *v, const char *name) {
-    if (!strcmp(name, "ad"))
-        return named_native_module(v, "ad", names, sizeof names / sizeof *names, AD_BASE);
-    if (!strcmp(name, "calc")) {
-        int count;
-        const char **calculus_names(int *n);
-        const char **calculus = calculus_names(&count);
-        return named_native_module(v, "calc", calculus, (size_t)count, CALC_BASE);
-    }
-    return NULL;
+Obj *ad_module(VM *v) {
+    return named_native_module(v, "ad", names, sizeof names / sizeof *names, AD_BASE);
 }

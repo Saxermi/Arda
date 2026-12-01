@@ -106,7 +106,7 @@ static bool ritz_vectors(LinearOperator op, int m, int basis_limit, const double
         long double norm = linear_norm(n, x, 1);
         for (size_t i = 0; i < n; i++)
             A(vectors).data[i * wanted + k] = x[i] = (double)(x[i] / norm);
-        long double residual = solver_eigen_residual(op, value, 0, x, NULL, 1, ax, NULL);
+        long double residual = solver_eigen_residual(op, value, 0, x, NULL, ax, NULL);
         good &= isfinite(residual) && residual <= tol;
         A(values).data[k] = value;
         A(residuals).data[k] = (double)residual;
@@ -132,7 +132,7 @@ Val solver_lanczos(VM *v, Val input, Val seed, Val wanted, Val settings) {
     size_t elements = ((size_t)k + 2) * n + 2 * (size_t)k * k;
     if (elements > SIZE_MAX / sizeof(double))
         vmerror_kind(v, "memory_budget", "Lanczos workspace is not addressable");
-    size_t bytes = elements * sizeof(double), op_bytes = linop_workspace(v, object);
+    size_t bytes = elements * sizeof(double), op_bytes = linop_workspace(v, object, false);
     size_t output = (n + 2) * (size_t)wanted.i * sizeof(double);
     Obj *buffer = solver_workspace(v, bytes, op_bytes, output, &opts);
     double *q = (double *)buffer->as.buffer.data, *w = q + (size_t)k * n, *x = w + n;
@@ -144,7 +144,7 @@ Val solver_lanczos(VM *v, Val input, Val seed, Val wanted, Val settings) {
     for (size_t i = 0; i < n; i++)
         q[i] = (double)(q[i] / norm);
     LinopContext ctx;
-    LinearOperator op = linop_open(v, object, &ctx);
+    LinearOperator op = linop_open(v, object, &ctx, false);
     solver_check_symmetric(v, object, &ctx, &opts, false);
     bool breakdown = false;
     int steps = build_basis(op, q, w, t, k, &breakdown);

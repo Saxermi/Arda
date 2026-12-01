@@ -45,7 +45,12 @@ typedef struct {
     Preconditioner preconditioner;
     const double *b;
     double *x, *residual, *normal;
-    long double rhs_norm, normal_rhs_norm;
+    long double rhs_norm, normal_rhs_norm, normal_rhs_lower, normal_rhs_upper;
+    long double least_alpha;
+    long double checked_residual, checked_normal;
+    const LinopContext *least_context;
+    void *least_columns;
+    bool normal_rhs_zero;
     Obj *trace;
     int iterations;
     SolverStop stop;
@@ -54,6 +59,7 @@ typedef struct {
 
 extern const char *const preconditioner_names[];
 SolverOptions solver_options(VM *v, Val map);
+SolverOptions solver_options_with_extra(VM *v, Val options, int seen);
 bool solver_has_options(Val map, const char *key);
 Obj *solver_operator(VM *v, Val value);
 void solver_read_vector(VM *v, Val value, size_t length, double *out);
@@ -62,10 +68,10 @@ void solver_check_symmetric(VM *v, Obj *input, const LinopContext *context,
 Obj *solver_workspace(VM *v, size_t work, size_t operator_workspace, size_t output,
                       const SolverOptions *options);
 void solver_workspace_done(VM *v, Obj *buffer);
-void solver_discard_since(VM *v, Obj *checkpoint);
 void solver_trace(SolverProblem *p, long double estimate);
 long double solver_residual(SolverProblem *p);
-long double solver_normal_residual(SolverProblem *p);
+size_t least_squares_workspace(const Obj *matrix, size_t cols);
+bool solver_least_check(SolverProblem *p, bool initial, long double *residual, long double *normal);
 Val solver_report(SolverProblem *p, Obj *x, const char *method, size_t bytes);
 Val solver_result(SolverProblem *p, Obj *x, const char *method, size_t bytes, long double residual,
                   long double normal);
@@ -78,7 +84,7 @@ size_t krylov_elements(SolverMethod method, size_t m, size_t n, int restart, boo
 long double krylov_orthogonalize(size_t n, const double *basis, int columns, double *vector,
                                  double *coefficients);
 long double solver_eigen_residual(LinearOperator op, double re, double im, const double *x,
-                                  const double *y, long double norm, double *ax, double *ay);
+                                  const double *y, double *ax, double *ay);
 void krylov_run(SolverProblem *p, SolverMethod method, double *work);
 Val solver_solve_minres(VM *v, Val input, Val rhs, Val settings);
 Val solver_solve_cg(VM *v, Val input, Val rhs, Val settings);

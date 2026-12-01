@@ -10,7 +10,11 @@
 #include "analysis.h"
 #include "autodiff.h"
 #include "simulation_checkpoint.h"
+#include <fenv.h>
+#include <float.h>
 #include <time.h>
+
+enum { TEXT_FORMAT_FLOAT64 = BUILTIN_CLOSE_ITERATOR + 1, TEXT_PARSE_FLOAT64 };
 static const char *names[] = {
     "len",      "push",       "pop",     "str",   "num",        "sqrt",          "heap",
     "clock_gc", "heap_bytes", "collect", "range", "read_text",  "write_text",    "keys",
@@ -18,15 +22,24 @@ static const char *names[] = {
     "ceil",     "monotonic",  "split",   "join",  "startswith", "endswith",      "isinstance",
     "list",     "iter",       "next",    "set",   "signature",  "close_iterator"};
 
+static const char *const float64_text_names[] = {"format_float64", "parse_float64"};
+_Static_assert(TEXT_FORMAT_FLOAT64 == sizeof names / sizeof *names, "text builtin IDs");
+
 const char *native_builtin_name(int id) {
-    return id >= 0 && (size_t)id < sizeof names / sizeof *names ? names[id] : NULL;
+    if (id >= TEXT_FORMAT_FLOAT64 && id <= TEXT_PARSE_FLOAT64)
+        return float64_text_names[id - TEXT_FORMAT_FLOAT64];
+    return id >= 0 && id < TEXT_FORMAT_FLOAT64 ? names[id] : NULL;
 }
+
+static Val native_function(VM *v, int id) {
+    Obj *o = newobj(v, O_NATIVE);
+    o->as.native.id = id;
+    return objval(o);
+}
+
 void install_builtins(VM *v) {
-    for (size_t i = 0; i < sizeof names / sizeof *names; i++) {
-        Obj *o = newobj(v, O_NATIVE);
-        o->as.native.id = (int)i;
-        tableset(v, v->builtins, &v->builtins->as.env.tab, names[i], objval(o));
-    }
+    for (int i = 0; i < TEXT_FORMAT_FLOAT64; i++)
+        tableset(v, v->builtins, &v->builtins->as.env.tab, names[i], native_function(v, i));
 }
 
 static const char *typename(Val v) {
@@ -111,7 +124,7 @@ char *value_string(Val v) {
     case V_MISSING:
         return copystr("<missing>");
     case V_NUM:
-        snprintf(b, sizeof b, "%.15g", v.n);
+        numeric_snprintf(b, sizeof b, "%.15g", v.n);
         return copystr(b);
     case V_OBJ:
         if (isobj(v, O_AD))
@@ -129,7 +142,7 @@ char *value_string(Val v) {
         } else if (isobj(v, O_FACTOR)) {
             snprintf(b, sizeof b, "<linear algebra factor>");
         } else if (isobj(v, O_COMPLEX)) {
-            snprintf(b, sizeof b, "(%.15g%+.15gi)", v.o->as.cplx.re, v.o->as.cplx.im);
+            numeric_snprintf(b, sizeof b, "(%.15g%+.15gi)", v.o->as.cplx.re, v.o->as.cplx.im);
         } else if (isobj(v, O_LINOP)) {
             snprintf(b, sizeof b, "<linear operator shape=%dx%d>", v.o->as.linop.rows,
                      v.o->as.linop.cols);
@@ -224,7 +237,7 @@ int indexnum(VM *v, Val x, int n) {
 
 static void arity(VM *v, int id, int argc, int n) {
     if (argc != n)
-        vmerror(v, "%s expects %d arguments, got %d", names[id], n, argc);
+        vmerror(v, "%s expects %d arguments, got %d", native_builtin_name(id), n, argc);
 }
 
 static int64_t range_integer(VM *v, Val value) {
@@ -252,6 +265,95 @@ static Val mpi_or_dist(VM *v, int id, int argc, Val *args, bool distributed) {
         v->mpi_profile->seconds += (double)(after.tv_sec - before.tv_sec) +
                                    1e-9 * (double)(after.tv_nsec - before.tv_nsec);
     return value;
+}
+
+/* Use nearest rounding for the explicit text contract while preserving
+ * the embedding thread's rounding mode, exception flags and traps. */
+static void restore_float64_text_environment(VM *v, const fenv_t *saved) {
+    if (fesetenv(saved))
+        vmerror_kind(v, "numeric_environment", "cannot restore the floating-point environment");
+}
+
+static void begin_float64_text_conversion(VM *v, fenv_t *saved) {
+    if (feholdexcept(saved))
+        vmerror_kind(v, "numeric_environment", "cannot save the floating-point environment");
+    if (fesetround(FE_TONEAREST)) {
+        restore_float64_text_environment(v, saved);
+        vmerror_kind(v, "numeric_environment", "cannot set nearest rounding");
+    }
+}
+
+static Val format_float64(VM *v, Val value) {
+    if (value.t != V_NUM)
+        vmerror_kind(v, "type", "format_float64 expects a Float64 scalar");
+    char text[64];
+    fenv_t saved;
+    begin_float64_text_conversion(v, &saved);
+    const char *special = NULL;
+    if (isnan(value.n))
+        special = "nan";
+    else if (isinf(value.n))
+        special = signbit(value.n) ? "-inf" : "inf";
+    int length =
+        special ? 0 : numeric_snprintf(text, sizeof text - 2, "%.*g", DBL_DECIMAL_DIG, value.n);
+    restore_float64_text_environment(v, &saved);
+    if (special)
+        return objval(string(v, special));
+    if (length <= 0 || (size_t)length >= sizeof text - 2)
+        vmerror_kind(v, "numeric_environment", "cannot format Float64");
+    if (!strpbrk(text, ".e"))
+        memcpy(text + length, ".0", sizeof ".0");
+    return objval(string(v, text));
+}
+
+static bool decimal_float64(const char *text, bool *nonzero) {
+    static const char digits[] = "0123456789";
+    if (*text == '+' || *text == '-')
+        text++;
+    size_t whole = strspn(text, digits);
+    *nonzero = strspn(text, "0") < whole;
+    text += whole;
+    size_t fraction = 0;
+    if (*text == '.') {
+        text++;
+        fraction = strspn(text, digits);
+        *nonzero |= strspn(text, "0") < fraction;
+        text += fraction;
+    }
+    if (!whole && !fraction)
+        return false;
+    if (*text == 'e' || *text == 'E') {
+        text++;
+        if (*text == '+' || *text == '-')
+            text++;
+        size_t exponent = strspn(text, digits);
+        if (!exponent)
+            return false;
+        text += exponent;
+    }
+    return *text == '\0';
+}
+
+static Val parse_float64(VM *v, Val value) {
+    if (!isobj(value, O_STRING))
+        vmerror_kind(v, "type", "parse_float64 expects a string");
+    const char *text = value.o->as.str.s;
+    if (!strcmp(text, "inf"))
+        return number(INFINITY);
+    if (!strcmp(text, "-inf"))
+        return number(-INFINITY);
+    if (!strcmp(text, "nan"))
+        return number(NAN);
+    bool nonzero;
+    if (!decimal_float64(text, &nonzero))
+        vmerror_kind(v, "domain", "invalid Float64 text");
+    char *end;
+    double result;
+    if (!numeric_nearest_strtod(text, &end, &result) || end == text || *end)
+        vmerror_kind(v, "numeric_environment", "cannot parse Float64");
+    if (!isfinite(result) || (nonzero && result == 0))
+        vmerror_kind(v, "range", "Float64 text is out of range");
+    return number(result);
 }
 
 Val native_call(VM *v, int id, int argc, Val *a) {
@@ -373,7 +475,7 @@ Val native_call(VM *v, int id, int argc, Val *a) {
                 vmerror(v, "integer overflow");
             return integer((int64_t)i);
         }
-        double d = strtod(s, &end);
+        double d = numeric_strtod(s, &end);
         if (end == s || *end)
             vmerror(v, "invalid number");
         return number(d);
@@ -488,7 +590,7 @@ Val native_call(VM *v, int id, int argc, Val *a) {
         if (isobj(a[0], O_STRING)) {
             const char *s = asstr(v, a[0]);
             char *e;
-            double d = strtod(s, &e);
+            double d = numeric_strtod(s, &e);
             if (e == s || *e)
                 vmerror(v, "invalid float");
             return number(d);
@@ -578,6 +680,12 @@ Val native_call(VM *v, int id, int argc, Val *a) {
         size_t n = strlen(s), m = strlen(p);
         return boolean(m <= n && !memcmp(id == 25 ? s : s + n - m, p, m));
     }
+    case TEXT_FORMAT_FLOAT64:
+        arity(v, id, argc, 1);
+        return format_float64(v, a[0]);
+    case TEXT_PARSE_FLOAT64:
+        arity(v, id, argc, 1);
+        return parse_float64(v, a[0]);
     case 27: {
         arity(v, id, argc, 2);
         if (!isobj(a[1], O_CLASS))
@@ -677,101 +785,84 @@ Obj *named_native_module(VM *v, const char *name, const char *const *names, size
     module->as.mod.state = 1;
     module->as.mod.env = environment(v, NULL);
     for (size_t i = 0; i < count; i++) {
-        Obj *function = newobj(v, O_NATIVE);
-        function->as.native.id = base + (int)i;
         tableset(v, module->as.mod.env, &module->as.mod.env->as.env.tab, names[i],
-                 objval(function));
+                 native_function(v, base + (int)i));
     }
     tableset(v, NULL, &v->modules, key, objval(module));
     return module;
 }
 
+static const int math_ids[] = {5, 17, 18, 19, 20, 21, -1}, time_ids[] = {22, -1},
+                 text_ids[] = {23, 24, 25, 26, TEXT_FORMAT_FLOAT64, TEXT_PARSE_FLOAT64, -1},
+                 io_ids[] = {11, 12, -1}, collections_ids[] = {0, 1, 2, 10, 13, -1};
+
+typedef struct {
+    const char *name;
+    Obj *(*load)(VM *);
+    const int *builtin_ids;
+} NativeModule;
+
+static const NativeModule native_modules[] = {
+    {"llm", llm_module, NULL},
+    {"_nn", nn_module, NULL},
+    {"device", device_module, NULL},
+    {"dist", dist_module, NULL},
+    {"sym", sym_module, NULL},
+    {"ir", ir_module, NULL},
+    {"mpi", mpi_module, NULL},
+    {"model", model_module, NULL},
+    {"contract", contract_module, NULL},
+    {"lazy", lazy_module, NULL},
+    {"experiment", experiment_module, NULL},
+    {"plot", plot_module, NULL},
+    {"_checkpoint", checkpoint_module, NULL},
+    {"fem", fem_module, NULL},
+    {"pde", pde_module, NULL},
+    {"solver", solver_module, NULL},
+    {"quant", quant_module, NULL},
+    {"_uncertainty", uncertainty_module, NULL},
+    {"_optimizer", optimizer_module, NULL},
+    {"units", units_module, NULL},
+    {"lowrank", lowrank_module, NULL},
+    {"_compute", compute_module, NULL},
+    {"tensor", typed_tensor_module, NULL},
+    {"special", special_module, NULL},
+    {"mathdoc", mathdoc_module, NULL},
+    {"complex", complex_module, NULL},
+    {"linop", linop_module, NULL},
+    {"random", random_module, NULL},
+    {"stats", stats_module, NULL},
+    {"linalg", linalg_module, NULL},
+    {"sparse", sparse_module, NULL},
+    {"high", high_module, NULL},
+    {"numc", scientific_module, NULL},
+    {"ad", ad_module, NULL},
+    {"calc", calculus_module, NULL},
+    {"math", NULL, math_ids},
+    {"time", NULL, time_ids},
+    {"text", NULL, text_ids},
+    {"io", NULL, io_ids},
+    {"collections", NULL, collections_ids},
+};
+
+static const NativeModule *find_native_module(const char *name) {
+    for (size_t i = 0; i < sizeof native_modules / sizeof *native_modules; i++)
+        if (!strcmp(name, native_modules[i].name))
+            return &native_modules[i];
+    return NULL;
+}
+
+bool native_module_exists(const char *name) {
+    return find_native_module(name) != NULL;
+}
+
 Obj *native_module(VM *v, const char *name) {
-    if (!strcmp(name, "llm"))
-        return llm_module(v);
-    if (!strcmp(name, "_nn"))
-        return nn_module(v);
-    if (!strcmp(name, "device"))
-        return device_module(v);
-    if (!strcmp(name, "dist"))
-        return dist_module(v);
-    if (!strcmp(name, "sym"))
-        return sym_module(v);
-    if (!strcmp(name, "ir"))
-        return ir_module(v);
-    if (!strcmp(name, "mpi"))
-        return mpi_module(v);
-    if (!strcmp(name, "model"))
-        return model_module(v);
-    if (!strcmp(name, "contract"))
-        return contract_module(v);
-    if (!strcmp(name, "lazy"))
-        return lazy_module(v);
-    if (!strcmp(name, "experiment"))
-        return experiment_module(v);
-    if (!strcmp(name, "plot"))
-        return plot_module(v);
-    if (!strcmp(name, "_checkpoint"))
-        return checkpoint_module(v);
-    if (!strcmp(name, "fem"))
-        return fem_module(v);
-    if (!strcmp(name, "pde"))
-        return pde_module(v);
-    if (!strcmp(name, "solver"))
-        return solver_module(v);
-    if (!strcmp(name, "quant"))
-        return quant_module(v);
-    if (!strcmp(name, "_uncertainty"))
-        return uncertainty_module(v);
-    if (!strcmp(name, "_optimizer"))
-        return optimizer_module(v);
-    if (!strcmp(name, "units"))
-        return units_module(v);
-    if (!strcmp(name, "lowrank"))
-        return lowrank_module(v);
-    if (!strcmp(name, "_compute"))
-        return compute_module(v);
-    if (!strcmp(name, "tensor"))
-        return typed_tensor_module(v);
-    if (!strcmp(name, "special"))
-        return special_module(v);
-    if (!strcmp(name, "mathdoc"))
-        return mathdoc_module(v);
-    if (!strcmp(name, "complex"))
-        return complex_module(v);
-    if (!strcmp(name, "linop"))
-        return linop_module(v);
-    if (!strcmp(name, "random"))
-        return random_module(v);
-    if (!strcmp(name, "stats"))
-        return stats_module(v);
-    if (!strcmp(name, "linalg"))
-        return linalg_module(v);
-    if (!strcmp(name, "sparse"))
-        return sparse_module(v);
-    if (!strcmp(name, "high"))
-        return high_module(v);
-    if (!strcmp(name, "numc"))
-        return scientific_module(v);
-    Obj *extra = extra_module(v, name);
-    if (extra)
-        return extra;
-    const int *ids = NULL;
-    static const int math_ids[] = {5, 17, 18, 19, 20, 21, -1}, time_ids[] = {22, -1},
-                     text_ids[] = {23, 24, 25, 26, -1}, io_ids[] = {11, 12, -1},
-                     collections_ids[] = {0, 1, 2, 10, 13, -1};
-    if (!strcmp(name, "math"))
-        ids = math_ids;
-    else if (!strcmp(name, "time"))
-        ids = time_ids;
-    else if (!strcmp(name, "text"))
-        ids = text_ids;
-    else if (!strcmp(name, "io"))
-        ids = io_ids;
-    else if (!strcmp(name, "collections"))
-        ids = collections_ids;
-    else
+    const NativeModule *module = find_native_module(name);
+    if (!module)
         return NULL;
+    if (module->load)
+        return module->load(v);
+    const int *ids = module->builtin_ids;
     char key[64];
     snprintf(key, sizeof key, "<native:%s>", name);
     Entry *cached = tablefind(&v->modules, key);
@@ -783,8 +874,10 @@ Obj *native_module(VM *v, const char *name) {
     o->as.mod.state = 1;
     o->as.mod.env = environment(v, NULL);
     for (; *ids >= 0; ids++) {
-        Entry *e = tablefind(&v->builtins->as.env.tab, names[*ids]);
-        tableset(v, o->as.mod.env, &o->as.mod.env->as.env.tab, names[*ids], e->val);
+        const char *member = native_builtin_name(*ids);
+        Val function = *ids < TEXT_FORMAT_FLOAT64 ? tablefind(&v->builtins->as.env.tab, member)->val
+                                                  : native_function(v, *ids);
+        tableset(v, o->as.mod.env, &o->as.mod.env->as.env.tab, member, function);
     }
     if (!strcmp(name, "math"))
         tableset(v, o->as.mod.env, &o->as.mod.env->as.env.tab, "pi",

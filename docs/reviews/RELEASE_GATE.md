@@ -1,0 +1,43 @@
+# Arda 1.0 release gate
+
+**Cycle 002 independent re-review · merge-ready at `bb42a11`.** All four previous merge blockers passed. **1.0 release qualification remains open.** Record the exact release archive and revision, final API and ABI approval, and post-merge physical evidence before release. [Independent re-review](cycles/002/INDEPENDENT_REREVIEW.md) · [Roadmap](../../ROADMAP.md#arda-10--stable-scientific-computing-language) · [Draft stable API inventory](STABLE_API_0.29.md) · [Owner decisions](DECISION_REGISTER.md)
+
+| Gate | Measurable acceptance and evidence | Current status and limits |
+| --- | --- | --- |
+| Stable language and expressiveness | Publish grammar, aliases, compatibility, scopes, comparison, evaluation and exception rules. Execute focused conformance cases on CLI and C/Python. Baseline and candidate pass agreed tests on supported locales and retain valid Int64/Float64 values. | Locale, grammar, Float64 text, nearest-even literal decoding with restored host state, and locked-package editor provenance passed scoped independent checks. Final inventory approval remains open. LANG-0001–4, DX-0002 |
+| Numerical correctness and stability | Independent analytic/binary references for stable dense/sparse/structured algorithms, conditioning, residual and backward error, convergence, exceptional values, statistics, IFFT range and AD. Pass every blocking corrective fixture with published tolerance and credible refusal outside supported conditions. | Independent scalar startup, 72 permutation checks, six inconclusive controls, spectral and native receipt probes, and approved inverse FFT overflow controls passed. Physical workload qualification remains open. NUM-0001–5, QA-0001/2 |
+| Runtime reliability and ownership | Pass regression and sanitizer/GC matrix, normal and stress pressure, recoverable native failures with statuses and ownership checks, module recovery policy, sustained repeated workloads and correct cleanup. | The independent allocator observed both original paths within cap with matching reported peaks under normal and stress GC. Portable static/shared and sanitized static fault injection passed. The sanitized shared fault harness aborts on startup on both revisions. Sustained runs remain open. SAFE-0001–5, EXT-09 |
+| Stable scientific completeness and integration | Publish a release API inventory with supported representation and algorithm combinations. Show budget-bounded typed and sparse/operator workflows, AD checkpoint/replay and required file types. Execute all intended end-to-end tasks using public APIs. | Selected typed and mapped operator paths and packed distributed ingress passed. Final API declarations and cross-feature contracts remain open. COH-0001/2, HPC-0003 |
+| Trustworthy MathDoc and verified reports | Document static query levels, native/user operation support, assumptions, costs/plans and bounded trace behavior. Revalidate no execution during static inspection, correct metric-valued local and distributed receipts, zero RHS and bad spectral refusal. | Independent local and single-host MPI bad receipts were rejected and valid controls published with provenance. Replay rejected the wrong cancellation candidate. Exact release qualification remains open. QA-0001/2, COH-0002, DX-0002/4 |
+| Resource contract and Beyond-RAM | Document separate VM, tensor, mapped and process limits. Pass exact workload results with applicable peak resources, deliberate pressure recovery, true 20 GB/80 GB/100 GB fixtures and applicable reproducible thresholds. | Independent tensor cap, managed/live cap and bounded file CSR checks passed. Physical resource and full-size qualification remain open. SAFE-0001/4/5, HPC-0002, EXT-01–03 |
+| Performance and evidence across backends | Match accuracy and workload selection across portable and qualified optimized CPU modes. Capture real actual-or-unknown worker count, frequency, resource use, topology and variance. Investigate any unexplained stable median regression above the roadmap 10% target. Apply documented AMDE overhead targets with A/A noise control. | The scoped LSQR fixture meets the 10% target at matched tolerance. Historical baseline 11.73 ms and candidate 10.91 ms for eight solves. Native and opaque worker reporting checks passed. Sustained physical and dedicated-hardware qualification remain open. HPC-0001/4/6/7, EXT-01/07 |
+| Optional MPI and distributed SPD | Qualify only named single-host configurations. Check supported ingress and the reported metric and threshold for zero and nonzero RHS. | All 27 Open MPI 5.0.7 single-host tests passed. The original two-rank halo and distributed cancellation receipt acceptance cases passed independently. Physical multi-node qualification is owner-deferred and nonblocking. HPC-0003/5, COH-0002, QA-0002, EXT-04 |
+| Installation, ABI and portability | Build and test candidate from verified clean archive in each advertised platform configuration. Rebuild with controlled inputs. Relocate full installed prefix, use CLI without repo and compile/link/run a published C consumer. Publish ABI, file-format and SemVer policy. | Clean Debian 13 and Ubuntu 24.04.5 x86-64 archive builds and relocated CLI, C and Python consumers passed independently. Two source paths per platform produced byte-identical artifacts. Debian notebook passed. The Ubuntu notebook was skipped for absent optional dependencies. Final ABI and exact release-artifact sign-off remain open. Native ARM64 is deferred under DEC-012. DX-0001/5, EXT-05 |
+| Scientific reproducibility and usability | Archive two replay runs with input provenance, exact artifact/build IDs, backend and numerical thresholds. Compare equivalent outputs across qualifying platforms. Independent scientists finish scoped tutorials and pilots from public artifact, including CPU ML. | Independent Debian–Ubuntu transferred replay passed both directions on one host. Cross-machine replay and independent pilots remain open for 1.0. The laptop campaign follows owner merge. DX-0004, EXT-05/06 [Physical replay](EXTERNAL_VALIDATION.md#cross-machine-replay-in-the-physical-acceptance-campaign) |
+| Experimental and research tiers | Label optional device, LLVM, beyond agreed model scope and research methods in the inventory. Publish configurations, limitations and any explicitly qualified reference case. | Retain the approved roadmap tiers. Final inventory and platform claims await owner approval. EXT-08 |
+| Independent release decision | Close or record approved and justified dispositions for every gate blocker. Fresh independent reviewer assesses corrective evidence, compatibility, omissions and external results. Record advisory release call with owner decision. | Independent review cleared `bb42a11` for owner merge. Run the physical acceptance campaign afterward and independently verify the final release record. EXT-10 |
+
+## Single-host MPI evidence
+
+On implementation revision `69c3dce`, Debian 13 x86-64 with Open MPI 5.0.7 passed
+all 23 tests in `make MPI=1 test-mpi`, with jobs using 1, 2, and 4 ranks on
+one host. Coverage includes collectives, messages and request lifetime, CSR and halo
+exchange, distributed PCG against SciPy, zero RHS and breakdown, collective budgets,
+checkpoint/restart, and weighted CPU training. The manufactured 24 × 24 SPD case
+passed three runs each at 1 and 2 ranks in one shared-memory group, including
+checkpoint/restart. The maximum relative PCG residuals were `9.588412e-12` and
+`9.588417e-12` at `rtol=1e-11`. Maximum relative solution errors were both
+`4.939471e-11` to the shown precision. This is implementation evidence at the
+named revision. The candidate must repeat applicable qualification checks.
+
+On `6651b96` the single-host suite passed all 25 MPI checks, including new
+two-rank numerical receipt cases and four-rank typed CSR ingress. The
+manufactured 24 × 24 SPD case repeated three times each at 1 and 2 ranks.
+The largest relative residuals were `9.588412e-12` and `9.588417e-12` at
+`rtol=1e-11`, with maximum relative solution error below `4.94e-11`
+at either rank count. These measurements used one shared-memory group.
+[Implementation matrix](IMPLEMENTATION_STATUS.md#current-implementation-matrix)
+
+The initial Cycle 002 candidate `2dedb67` passed the 25-case suite and still failed the asymmetric halo and cancellation checks. The follow-up candidate `bb42a11` passed those checks and all 27 single-host tests independently. [Historical review](cycles/002/SUMMARY.md) · [Independent re-review](cycles/002/INDEPENDENT_REREVIEW.md)
+
+Physical multi-node qualification remains deferred and nonblocking under DEC-009. [External procedures](EXTERNAL_VALIDATION.md) · [Decision register](DECISION_REGISTER.md)

@@ -16,6 +16,47 @@ until they return. Builds supplying only the executable use the existing
 CLI frontend as a fallback. This path also supports ASan builds when
 Python cannot load the instrumented shared library.
 
+## Install and relocate a release build
+
+Run `make install PREFIX=/path/to/arda` for an unprivileged installation.
+Use `DESTDIR` to stage the same tree for a package. The prefix holds the
+executable in `bin`, static and shared C libraries in `lib`, the public C
+header in `include`, and version-matched developer tools and the Python
+adapter under `libexec/arda`. Move the entire prefix together. The
+standalone executable can run Arda scripts by itself. Developer commands
+also use Python 3, and the Jupyter kernel requires its optional Python
+packages.
+
+For a C consumer, compile with `-I"$ARDA_PREFIX/include"`. Link the static
+archive explicitly with `-lm -pthread` and any libraries selected by the
+build. To link dynamically, add `-L"$ARDA_PREFIX/lib" -larda` and arrange
+for the loader to find the shared library at its current location.
+Python consumers can set `PYTHONPATH="$ARDA_PREFIX/libexec/arda/python"`
+and `ARDA_LIBRARY="$ARDA_PREFIX/lib/libarda.so"`. The Jupyter kernelspec
+records absolute paths, so register it again after moving the prefix.
+Use `make test-install` to run the portable installation and relocation
+smoke test.
+
+### Reproducible portable build on Linux
+
+Use the same clean Git archive, compiler, binutils, linker, system headers,
+architecture and explicit feature flags in both builds. Set
+`SOURCE_DATE_EPOCH` to the commit timestamp from
+`git show -s --format=%ct REVISION`. In each clean extraction, run
+
+```sh
+LC_ALL=C make -j2 CC=gcc AR=ar REPRODUCIBLE=1 all
+sha256sum build/blas0-lapack0-sanitize0-repro/{arda,libarda.a,libarda.so}
+```
+
+Use GNU binutils with deterministic archives and a GCC or Clang release
+that supports `-ffile-prefix-map`. The option normalizes the source
+directory in compiler output while keeping debug information. Record
+the toolchain versions and compare the hashes. Install from the same
+configuration with `REPRODUCIBLE=1`. Different toolchains, platform
+libraries, backend options or architectures need their own qualification.
+
+
 ## 0.27.0 — CLI and diagnostics
 
 | Command | Behavior |
@@ -73,6 +114,17 @@ import "pkg:temperature" as temperature
 print(temperature.celsius(283.15))
 ```
 
+Relative scientific inputs and outputs use the caller's working directory.
+To choose a reproducible directory explicitly, run
+`arda run --workdir /path/to/restored-project /path/to/restored-project`.
+An explicit source filename is resolved from the caller before execution.
+Quoted module imports continue to resolve from their importing source and
+`pkg:` imports use the verified project snapshot. Project source bundles
+contain Arda sources, manifests and the lock when present. Stage scientific
+data alongside the sources or supply it at a separately chosen working
+directory. The legacy `arda FILE` invocation uses the caller's working
+directory.
+
 `arda lock` records sorted relative paths, exact versions and SHA-256
 digests of the named source bytes in `arda.lock`. Review and version this
 file with the manifests. A locked run verifies the dependency graph and
@@ -106,11 +158,13 @@ application data files can be distributed independently.
 Configure an LSP client to launch `arda lsp` over stdio for
 `*.arda` files. The server handles diagnostics for open buffers, lexical
 completion, semantic token highlighting, go-to-definition for visible
-bindings and local or locked package member declarations, and formatting
-edits. It uses the native token stream and converts positions to the
-protocol's UTF-16 coordinates. Definition queries use lexical scope and
-source bindings. Runtime member resolution and builtin source navigation
-are outside this initial resolver.
+bindings and local, locked package, or matching embedded source declarations.
+It uses the native token stream and converts positions to UTF-16 coordinates.
+Bare standard module names take precedence over adjacent files, matching the
+runtime. Use a quoted `"./name.arda"` path to select a local file explicitly.
+A standard native member without a source declaration has no definition or
+source hover. Embedded source navigation requires a byte-for-byte match
+with the running executable's embedded source.
 [Language Server Protocol 3.17](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/)
 
 ### Debugger
@@ -197,18 +251,29 @@ workspace and remaining budget where applicable.
   native range bindings as assumptions. Use
   `mathdoc.getCost(f, specification)` for parameter-dependent counts.
 - Hover over a function or its call in an LSP client to see the source
-  summary. In Jupyter, start a cell with `%%doc` and place the definitions
+  summary. For imported locked packages, the server resolves definitions
+  and formulas from the source bytes approved by the current lock.
+  A differing open draft or a changed file with a stale lock suspends
+  imported definitions and hover. Drafts remain indexed within their own
+  documents. In Jupyter, start a cell with `%%doc` and place the definitions
   on the following lines. The kernel publishes native MathML and a plain
   text alternative. These three documentation views compile the source and
   leave program state untouched.
-- Set `require_verified: true` on `mathdoc.export` and provide a
-  verification map with a finite, nonnegative `residual` and
-  `tolerance`. An optional solver `verified` flag must pass. A failed
-  check prevents report publication. Obtain the residual from an
-  independent numerical check such as `solver.verify`. The exporter
-  checks the reported numbers against the tolerance. Attach estimates,
-  plans, units and manifests with the `cost`, `plan`, `units` and
-  `reproduction` options.
+- Set `require_verified: true` on `mathdoc.export` and pass the
+  `verification` receipt from a local `solver.verify*` result or the
+  receipt returned by `dist.verify`. The exporter checks the recomputed
+  residual against its recorded criterion and threshold before publishing.
+  It labels a live receipt as `native_receipt`. Existing caller-supplied
+  measurement maps retain the finite residual and tolerance check and are
+  labeled `caller_supplied`. A serialized native receipt remains an audit
+  record. Verified export using that schema requires a live recomputation.
+  Attach estimates, plans, units and manifests with `cost`, `plan`, `units`
+  and `reproduction`.
+- `compute.cpu()` distinguishes the last packed matmul's selected backend,
+  Arda-requested threads and observed workers. When CBLAS controls the
+  team, the two worker fields are `mun`. They are also `mun` before any
+  nonempty packed matmul runs. An empty matmul preserves the latest
+  observation.
 - Supply `compute.manifest` a map from logical names to
   `{"path": ..., "max_bytes": ...}` specifications. Save the result with
   `experiment.save`. Later, `compute.reproduce(manifest, approved_inputs)`
@@ -268,6 +333,46 @@ The command prints an `srun` template with one JSON report per rank.
 Review the binary and source paths and the site's MPI launcher
 configuration before using the script. The template generator does
 its work locally and leaves job submission explicit.
+
+### Versioned scientific replay records
+
+`experiment.replay_record(manifest, verification[, options])` creates an
+`arda.replay` version 1 record. Build the input manifest with
+`compute.manifest` and obtain a live receipt by recomputing the workflow's
+numerical criterion. Include the program and scientific input files in
+the manifest. The replay record copies the input manifest and the declared
+options. Save it separately with `experiment.save`. Input-only receipts
+and their existing `compute.reproduce` contract remain available.
+
+The record includes the Arda release, executable SHA-256 when it can be
+observed, compiler and build features, configured runtime options and the
+checked residual and tolerance. The runtime section normally describes
+the explicit verifier. With `{"execution":"eager_matmul"}` it instead
+records the last packed eager matmul in that VM, so capture the record
+before a subsequent packed operation. The verification section still
+describes the verifier, including its precision and rank count. Declare
+the algorithm and externally configured options in the optional
+`backend_options` map of up to 64 named scalar values. A CBLAS team and
+dynamic library identity are unknown. A Linux CLI can identify its
+running executable via procfs. Embedded hosts and platforms without
+that facility record `mun` for the executable hash.
+
+Run the workflow independently and call
+`experiment.check_replay(reference, approved_inputs, verification[, options])`
+with a fresh native verification receipt. The function rechecks the input
+contents under the caller's approved paths and budgets. It reports
+executable, build, runtime configuration and observed-worker comparisons
+separately from whether the recorded and new residuals both meet the
+same criterion and tolerance, with an explicit residual upper bound.
+Earlier records remain readable and their identity can still be compared.
+A fresh bounded reference is needed for numerical replay of records
+saved before that field was introduced. Unknown executable and team comparisons
+are `mun`. The comparison covers the recorded measurement. The caller
+must run the intended workflow, associate the result with its input
+manifest and select a criterion that can distinguish incorrect outputs.
+A run record does not execute code, authenticate archived observations,
+or qualify another machine.
+
 
 ## Validation
 

@@ -96,6 +96,23 @@ c.memory_budget(nil)
 print(t.tolist(t.mmap("out.atn")))
 """, "domain\n[8, 0, 17]", stress=True)
 
+    def test_spmv_batches_sparse_rows_within_the_original_workspace(self):
+        self.run_code("""
+import tensor as t
+import compute as c
+t.save("ptr.atn",t.array([0,1,1,2,3,5,5,6],"int64"))
+t.save("cols.atn",t.array([0,8,1,2,9,0],"int64"))
+t.save("val.atn",t.array([2,3,-1,2,3,1],"float64"))
+t.save("x.atn",t.array([1,2,3,4,5,6,7,8,9,10],"float64"))
+collect()
+collect()
+c.memory_budget(192)
+c.file_spmv("ptr.atn","cols.atn","val.atn","x.atn","out.atn",8)
+let counters = c.memory_stats()
+c.memory_budget(nil)
+print(t.tolist(t.mmap("out.atn")),counters["workspace_reserved_bytes"])
+""", "[2, 0, 27, -2, 36, 0, 1] 0", stress=True)
+
     def invoke(self, root, source):
         script = root / "case.arda"
         script.write_text(source, encoding="utf-8")

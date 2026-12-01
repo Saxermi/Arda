@@ -45,13 +45,15 @@ def output_text(stream):
 
 
 def start(binary, arguments):
+    from arda_front_tools import runtime_library
+
     cli = ArgumentParser(prog="arda kernel")
     cli.add_argument("-f", "--connection-file")
     cli.add_argument("--install", action="store_true")
     destination = cli.add_mutually_exclusive_group()
     destination.add_argument("--prefix")
     destination.add_argument("--user", action="store_true")
-    cli.add_argument("--library", default=str(Path(binary).with_name("libarda.so")))
+    cli.add_argument("--library", default=str(runtime_library(binary)))
     cli.add_argument("--max-instructions", type=int, default=0)
     cli.add_argument("--max-vm-bytes", type=int, default=0)
     args = cli.parse_args(arguments)

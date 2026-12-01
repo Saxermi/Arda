@@ -101,7 +101,7 @@ Val solver_refine(VM *v, Val input, Val rhs, Val settings) {
     int *pivots = (int *)(scratch + n);
     solver_read_vector(v, rhs, (size_t)n, b);
     LinopContext ctx;
-    LinearOperator op = linop_open(v, a, &ctx);
+    LinearOperator op = linop_open(v, a, &ctx, false);
     long double bn = linear_norm(n, b, 1);
     if (!isfinite(bn))
         vmerror_kind(v, "domain", "right-hand-side norm is not representable");
@@ -157,7 +157,7 @@ Val solver_refine(VM *v, Val input, Val rhs, Val settings) {
             singular_fallback = true;
             fallback_reason = "float64_singular";
         }
-        solver_discard_since(v, checkpoint);
+        discard_unpublished_buffers(v, checkpoint);
         peak_work += fallback_bytes;
     }
     relative = accurate_residual(a, &p);

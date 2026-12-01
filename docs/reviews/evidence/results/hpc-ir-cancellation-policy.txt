@@ -1,0 +1,8 @@
+OPENMP=1, pinned CPUs 0-1, OMP_THREAD_LIMIT=2 OMP_DYNAMIC=FALSE
+nae 2
+optimized ir 2 262144 nae
+traced 1 131072 nae
+Same binary and workload with --interruptible
+nae 2
+optimized ir 1 131072 nae
+traced 1 131072 nae

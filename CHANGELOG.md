@@ -4,6 +4,39 @@ All notable changes to Arda are recorded here. Planned features are documented i
 
 ## Unreleased
 
+- Enclose checked residuals for native local and MPI verification, and require bounded numerical evidence in replay.
+- Normalize the least-squares startup vector before narrowing and use a bounded faster transpose for eligible packed recurrence steps.
+- Evict idle tensor workspace before allocating payload and keep asymmetric MPI halo buffers distinct.
+- Recover the DC mean of wide inverse FFTs where the compensated sum can establish it, and specify signed infinity for final binary64 output overflow.
+- Decode decimal source literals using nearest-even while restoring the embedding thread's floating-point environment.
+- Bind locked package editor information to approved source bytes and add a reproducible portable build option.
+
+- Add explicit Float64 machine text formatting and typed parsing with locale-independent round trips.
+
+- Batch file CSR reads and writes and cache two vector blocks within the existing workspace limit.
+
+- Resolve standard imports before local files in editor definitions and scientific hover.
+
+- Install the relocatable executable, tools, Python adapter and C embedding libraries as one prefix.
+
+- Add an explicit working directory for project runs and debugging.
+
+- Give word `not` Boolean precedence, retain tight `!` and diagnose unparenthesized comparison chains.
+
+- Release unpublished LU and direct linear algebra buffers immediately on failure.
+
+- Return recoverable C ABI allocation errors for tensor import, clone, borrow and CSR copy.
+
+- Keep numeric source tokens, conversions and serialized decimal points independent of the host locale.
+
+- Avoid intermediate overflow in both inverse FFT entry points.
+
+- Share range-safe centered moments across dense, online and real file streaming statistics.
+
+- Keep eigenpair verification and verified export reliable when rescaling the candidate vector.
+
+- Correct explicit Float64 and CSR transpose accumulation and LSQR/LSMR convergence checks under cancellation.
+
 - Record fresh-source Mandos cloud acceptance and independent Julia and PETSc numerical comparisons. [Cloud acceptance](docs/MANDOS_ACCEPTANCE.md)
 
 - Add Mandos performance comparisons, six local pilot rehearsals, independent AMDE checks and opt-in MPI PCG verification with per-rank profiles. [Cloud acceptance](docs/MANDOS_ACCEPTANCE.md)

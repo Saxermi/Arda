@@ -1,0 +1,26 @@
+{
+  "oracle": {
+    "solution": [
+      1.0,
+      2.0,
+      3.0
+    ],
+    "independent_relative_residual": 0.0
+  },
+  "inputs_checked": 2,
+  "reference_executable_sha256": "24a2b8afc85bb6b67cf9734a35b73908d75acf0bd1cc2cf0e50c6d501cb2ad53",
+  "observed_executable_sha256": "9cb1dfbf828fb88d44cf4f1af928f6cad2ab061cf910a1d7487a07c1c24db38e",
+  "same_executable": "law",
+  "same_build_configuration": "law",
+  "same_run_configuration": "nae",
+  "same_criterion": "nae",
+  "same_observed_workers": "nae",
+  "provider_library": "mun",
+  "numerically_verified": "nae",
+  "exact_cancellation_residual": 2,
+  "wrong_solution_rejected": true,
+  "changed_tolerance_rejected": true,
+  "changed_input_rejected": true,
+  "cancellation_rejected": true,
+  "valid_cancellation_control_verified": true
+}

@@ -1,0 +1,1 @@
+python3 tools/embed_mathml.py --check

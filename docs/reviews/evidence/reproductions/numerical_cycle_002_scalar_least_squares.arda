@@ -1,0 +1,15 @@
+import numc as n
+import tensor as t
+import sparse as sp
+import solver as s
+for v in [1e-200, 1.0, 1e200]:
+    let a = n.array([[v]])
+    let typed = t.array([v], "float64", [1, 1])
+    let csr = sp.to_csr(sp.from_dense(a))
+    for op in [a,typed,csr]:
+        for method in ["lsqr", "lsmr"]:
+            try:
+                let r = s.solve(method, op, n.array([v]), {"tol": 1e-10})
+                print(v,method,r["converged"],r["reason"],r["solution"][0],r["residual"],r["normal_residual"])
+            catch e:
+                print(v,method,e["message"])

@@ -386,8 +386,8 @@ static Val run(VM *v, int id, int argc, Val *args) {
 }
 
 Val fem_call(VM *v, int id, int argc, Val *args) {
-    v->solver_checkpoint = v->objects;
+    v->native_buffer_checkpoint = v->objects;
     Val result = run(v, id - FEM_BASE, argc, args);
-    v->solver_checkpoint = NULL;
+    v->native_buffer_checkpoint = NULL;
     return result;
 }

@@ -52,7 +52,7 @@ static double lift_pair(LinearOperator op, const double *basis, int steps, int c
         real_out[i * width] = x[i] = (double)(x[i] / norm);
         imag_out[i * width] = y[i] = (double)(y[i] / norm);
     }
-    return (double)solver_eigen_residual(op, re, im, x, y, 1, ax, ay);
+    return (double)solver_eigen_residual(op, re, im, x, y, ax, ay);
 }
 #endif
 
@@ -85,7 +85,7 @@ Val solver_arnoldi(VM *v, Val input, Val seed, Val wanted, Val settings) {
     size_t work_bytes = work_elements * sizeof(double),
            limit = (work_elements + projected_elements) * sizeof(double);
     size_t projected_bytes = projected_elements * sizeof(double),
-           op_bytes = linop_workspace(v, object);
+           op_bytes = linop_workspace(v, object, false);
     size_t output_bytes = (2 * n + 3) * (size_t)wanted.i * sizeof(double);
     if (limit > opts.workspace_limit || op_bytes > opts.workspace_limit - limit)
         vmerror_kind(v, "memory_budget", "Arnoldi basis and projection exceed workspace_bytes");
@@ -99,7 +99,7 @@ Val solver_arnoldi(VM *v, Val input, Val seed, Val wanted, Val settings) {
     for (size_t i = 0; i < n; i++)
         basis[i] = (double)(basis[i] / norm);
     LinopContext context;
-    LinearOperator op = linop_open(v, object, &context);
+    LinearOperator op = linop_open(v, object, &context, false);
     bool breakdown = false;
     int steps = build_basis(op, basis, work, h, k, &breakdown), got = 0;
     if (!breakdown)
@@ -136,7 +136,7 @@ Val solver_arnoldi(VM *v, Val input, Val seed, Val wanted, Val settings) {
             A(residuals).data[j] = residual;
             good &= isfinite(residual) && residual <= opts.tolerance;
         }
-        solver_discard_since(v, checkpoint);
+        discard_unpublished_buffers(v, checkpoint);
     }
     bool converged = good && got == wanted.i;
     Obj *result = newobj(v, O_MAP);

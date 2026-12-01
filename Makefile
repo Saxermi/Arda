@@ -1,6 +1,8 @@
 CC ?= cc
 AR ?= ar
 PYTHON ?= python3
+PREFIX ?= /usr/local
+DESTDIR ?=
 BLAS ?= 0
 LAPACK ?= 0
 SANITIZE ?= 0
@@ -14,6 +16,7 @@ OPENCL ?= 0
 OPENCL_LDLIBS ?= -lOpenCL
 LLVM ?= 0
 LLVM_CONFIG ?= llvm-config
+REPRODUCIBLE ?= 0
 MPICC ?= mpicc
 MPIEXEC ?= mpirun
 FUZZ_SEED ?= 20261129
@@ -69,7 +72,11 @@ override CFLAGS += -O1 -fsanitize=address,undefined -fno-omit-frame-pointer -fno
 override LDFLAGS += -fsanitize=address,undefined -no-pie
 endif
 
-BUILD := build/blas$(BLAS)-lapack$(LAPACK)-sanitize$(SANITIZE)$(if $(filter 1,$(LTO)),-lto)$(if $(filter 1,$(VECMATH)),-vecmath)$(if $(filter 1,$(OPENMP)),-openmp)$(if $(filter 1,$(HWLOC)),-hwloc)$(if $(filter 1,$(FFI)),-ffi)$(if $(filter 1,$(MPI)),-mpi)$(if $(filter 1,$(LLVM)),-llvm)$(if $(filter 1,$(OPENCL)),-opencl)
+ifeq ($(REPRODUCIBLE),1)
+override CFLAGS += "-ffile-prefix-map=$(CURDIR)=."
+endif
+
+BUILD := build/blas$(BLAS)-lapack$(LAPACK)-sanitize$(SANITIZE)$(if $(filter 1,$(LTO)),-lto)$(if $(filter 1,$(VECMATH)),-vecmath)$(if $(filter 1,$(OPENMP)),-openmp)$(if $(filter 1,$(HWLOC)),-hwloc)$(if $(filter 1,$(FFI)),-ffi)$(if $(filter 1,$(MPI)),-mpi)$(if $(filter 1,$(LLVM)),-llvm)$(if $(filter 1,$(OPENCL)),-opencl)$(if $(filter 1,$(REPRODUCIBLE)),-repro)
 override CFLAGS += -fPIC
 SRC := $(wildcard src/*.c)
 OBJ := $(patsubst src/%.c,$(BUILD)/%.o,$(SRC))
@@ -77,8 +84,8 @@ LIBOBJ := $(filter-out $(BUILD)/main.o,$(OBJ))
 BIN := $(BUILD)/arda
 STAMP := $(BUILD)/flags.txt
 GENERATED := src/compute_source.h src/ode_source.h src/opt_source.h src/numerics_source.h src/uncertainty_source.h src/sim_source.h src/nn_source.h src/sciml_source.h src/distnn_source.h src/mlreport_source.h
-FORMAT_FILES := $(filter-out $(GENERATED) src/native_mathml.h,$(wildcard src/*.c src/*.h)) include/arda.h tests/host_embed.c
-.PHONY: fuzz all arda libarda.a libarda.so test test-reference test-host test-python test-mpi sanitize clean FORCE check-generated format format-check
+FORMAT_FILES := $(filter-out $(GENERATED) src/native_mathml.h,$(wildcard src/*.c src/*.h)) include/arda.h tests/host_embed.c tests/host_allocation.c
+.PHONY: fuzz all install test-install arda libarda.a libarda.so test test-reference test-host test-host-allocation test-python test-mpi sanitize clean FORCE check-generated format format-check
 all: arda libarda.a libarda.so
 arda: $(BIN)
 	ln -sfn $(BIN) $@
@@ -141,6 +148,23 @@ generate-mathml:
 check-mathml:
 	$(PYTHON) tools/embed_mathml.py --check
 
+install: $(BIN) $(BUILD)/libarda.a $(BUILD)/libarda.so
+	install -d "$(DESTDIR)$(PREFIX)/bin" "$(DESTDIR)$(PREFIX)/lib" "$(DESTDIR)$(PREFIX)/include"
+	install -d "$(DESTDIR)$(PREFIX)/libexec/arda/tools" "$(DESTDIR)$(PREFIX)/libexec/arda/python"
+	install -d "$(DESTDIR)$(PREFIX)/libexec/arda/lib" "$(DESTDIR)$(PREFIX)/share/doc/arda"
+	install -m 0755 $(BIN) "$(DESTDIR)$(PREFIX)/bin/arda"
+	install -m 0644 $(BUILD)/libarda.a $(BUILD)/libarda.so "$(DESTDIR)$(PREFIX)/lib/"
+	install -m 0644 include/arda.h "$(DESTDIR)$(PREFIX)/include/"
+	install -m 0644 tools/arda_*.py "$(DESTDIR)$(PREFIX)/libexec/arda/tools/"
+	install -m 0644 python/arda.py "$(DESTDIR)$(PREFIX)/libexec/arda/python/"
+	install -m 0644 lib/*.arda "$(DESTDIR)$(PREFIX)/libexec/arda/lib/"
+	install -m 0644 LICENSE THIRD_PARTY_NOTICES.md "$(DESTDIR)$(PREFIX)/share/doc/arda/"
+
+test-install: $(BIN) $(BUILD)/libarda.a $(BUILD)/libarda.so
+	@staging=$$(mktemp -d); trap 'rm -rf "$$staging"' EXIT; \
+	  $(MAKE) install DESTDIR="$$staging" PREFIX=/arda-prefix && \
+	  CC="$(CC)" LDLIBS="$(LDLIBS)" $(PYTHON) tests/install_release.py "$$staging/arda-prefix"
+
 test: arda
 	ARDA_BIN="$(abspath $(BIN))" $(PYTHON) -m unittest discover -s tests -v
 
@@ -158,6 +182,14 @@ $(BUILD)/test-host-shared: tests/host_embed.c include/arda.h $(BUILD)/libarda.so
 test-host: $(BUILD)/test-host-static $(BUILD)/test-host-shared
 	$(BUILD)/test-host-static
 	$(BUILD)/test-host-shared
+# Optional controlled allocation tests use Linux/glibc and the GNU linker.
+$(BUILD)/test-host-allocation-static: tests/host_allocation.c include/arda.h $(BUILD)/libarda.a
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude $< $(BUILD)/libarda.a $(LDFLAGS) $(LDLIBS) -Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc -o $@
+$(BUILD)/test-host-allocation-shared: tests/host_allocation.c include/arda.h $(BUILD)/libarda.so
+	$(CC) $(CPPFLAGS) $(CFLAGS) -DARDA_SHARED_FAULT_TEST -Iinclude $< -L$(BUILD) -larda -Wl,-rpath,'$$ORIGIN' $(LDFLAGS) $(LDLIBS) -o $@
+test-host-allocation: $(BUILD)/test-host-allocation-static $(BUILD)/test-host-allocation-shared
+	$(BUILD)/test-host-allocation-static
+	$(BUILD)/test-host-allocation-shared
 test-python: $(BUILD)/libarda.so
 	ARDA_LIBRARY="$(abspath $(BUILD)/libarda.so)" PYTHONPATH="$(abspath python)" $(PYTHON) -m unittest discover -s tests -p 'interop_*.py' -v
 ifeq ($(MPI),1)

@@ -22,6 +22,13 @@ Elementwise `+ - * /` broadcast over trailing axes. Arithmetic promotes half for
 
 `tensor.mmap(path)` maps a regular file read-only. Existing mappings keep their original inode when `save` replaces the path. Use only stable inodes with `mmap`. An external in-place truncate can raise SIGBUS. `tensor.read_block(path,start,count)` returns a writable one-dimensional tensor using `pread`. It validates the header, reads only the requested flat element range, and errors on short or interrupted reads. This is the bounded API for files that can be truncated externally. File mapping size is separate from resident memory and the VM heap counter. [POSIX mapping semantics](https://pubs.opengroup.org/onlinepubs/9799919799/functions/mmap.html) · [Implementation](../../src/tensor_storage.c)
 
+Sparse `matvec` reads an untracked rank-one Float64 tensor directly, including
+signed or zero strides and stable read-only mappings. It returns a new packed
+Float64 tensor. A legacy NumC vector still produces a NumC vector. Tracked
+sparse matvec retains its existing VJP contract and AD layout restrictions.
+Both untracked paths use the CSR row kernel and may canonicalize COO storage
+under the sparse budget.
+
 The `ARDATEN1` header is 128 bytes. Byte offsets 8–10 store the dtype code, rank and little-endian marker (1). Dtype codes 1–10 follow the registry order listed above. Unsigned 64-bit fields at offsets 16, 24, and 32 store the payload offset (128), payload byte count, and the first of eight shape dimensions. Unused dimensions and reserved bytes are zero. Payload length must match both the checked shape product and the regular file's remaining size. Complex values store adjacent real and imaginary components. File APIs currently run on little-endian hosts.
 
 ```arda
@@ -54,7 +61,7 @@ Pass a tensor as `compute.memory_stats(x)` for its `logical_bytes`, backing payl
 
 `compute.plan("stream_stats",path[,block_elements])` opens the header and reports `elements`, `block_elements`, `workspace_bytes`, `available_bytes`, `output_bytes`, and `fits`. Streaming returns a scalar report, so `output_bytes` is zero tensor payload. The plan reserves no buffer. `compute.stream_stats(path[,block_elements])` checks the budget again and reserves one block before reading the payload. The default is 65,536 elements, capped at the number of elements in the file. Pass a smaller block to fit a lower budget.
 
-Streaming stats scan the file once in row-major order and return `count`, `mean`, and population `variance` computed with a shifted Welford accumulator. The method uses constant accumulator storage and one reusable input block. Supported inputs are bool, integer, and finite real dtypes. Mean and variance are Float64 outputs. Empty files return zero count and `mun` for both statistics. Nonfinite inputs and unrepresentable results raise errors. [Welford 1962](https://doi.org/10.1080/00401706.1962.10490022)
+Streaming stats scan the file once in row-major order and return `count`, `mean`, and population `variance` computed with a shifted Welford accumulator. For real data, the accumulator expands its power-of-two scale when a larger exponent arrives. The integer path computes centered differences as integer magnitudes before conversion. The method uses constant accumulator storage and one reusable input block. Supported inputs are bool, integer, and finite real dtypes. Mean and variance are Float64 outputs. Empty files return zero count and `mun` for both statistics. Nonfinite inputs and unrepresentable results raise errors. [Welford 1962](https://doi.org/10.1080/00401706.1962.10490022)
 
 `tensor.blocks(path,block_elements)` returns a repeatable iterable over one open file descriptor. Each iteration yields an independently writable flat tensor, with a shorter final block as needed. Use `tensor.close_blocks(source)` to release the descriptor immediately. Garbage collection also closes it. A replacement of the path preserves the descriptor's old inode. In-place truncation causes short reads to fail.
 

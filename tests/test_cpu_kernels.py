@@ -30,6 +30,21 @@ class CpuKernelTests(unittest.TestCase):
         print(ok,c.matmul_kernel()==initial,c.vector_math()==false)
         """, "[33, 67] -8.125 [[0, 0], [0, 0]]\nnae nae nae", stress=True)
 
+    def test_packed_team_is_observed_or_unknown(self):
+        self.run_code("""
+        import tensor as t
+        import compute as c
+        print(c.cpu()["last_packed_matmul_backend"],c.cpu()["last_packed_matmul_threads"])
+        let a = t.zeros([8,8],"float64")+1
+        let result = t.matmul(a,a)
+        let info = c.cpu()
+        let external = c.matmul_kernel()=="cblas"
+        print(t.at(result,[0,0]),
+              (info["last_packed_matmul_backend"]=="cblas")==external,
+              (info["last_packed_matmul_threads"]==nil)==external,
+              (info["last_packed_matmul_requested_threads"]==nil)==external)
+        """, "mun mun\n8 nae nae nae", stress=True)
+
     def test_fused_multiply_add_requires_explicit_selection(self):
         self.run_code("""
         import tensor as t

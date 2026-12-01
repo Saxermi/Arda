@@ -284,7 +284,7 @@ static bool parse_real(const char *field, double *result) {
         return false;
     char *end;
     errno = 0;
-    *result = strtod(field, &end);
+    *result = numeric_strtod(field, &end);
     return end != field && end == field + n && isfinite(*result) &&
            (errno != ERANGE || *result != 0);
 }

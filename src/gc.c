@@ -18,14 +18,30 @@ void account(VM *v, Obj *o, size_t old, size_t now) {
     v->bytes = v->bytes - old + now;
 }
 
+bool gc_reserve_gray(VM *v, size_t entries) {
+    size_t limit = SIZE_MAX / sizeof *v->gray;
+    if (entries > limit - v->ng)
+        return false;
+    size_t needed = v->ng + entries;
+    if (needed <= v->gcap)
+        return true;
+    size_t capacity = v->gcap > limit / 2 ? limit : v->gcap ? 2 * v->gcap : 128;
+    if (capacity < needed)
+        capacity = needed;
+    Obj **gray = realloc(v->gray, capacity * sizeof *gray);
+    if (!gray)
+        return false;
+    v->gray = gray;
+    v->gcap = capacity;
+    return true;
+}
+
 void markobj(VM *v, Obj *o) {
     if (!o || o->mark)
         return;
+    if (!gc_reserve_gray(v, 1))
+        die("out of memory");
     o->mark = 1;
-    if (v->ng == v->gcap) {
-        v->gcap = v->gcap ? 2 * v->gcap : 128;
-        v->gray = resize(v->gray, sizeof(Obj *) * v->gcap);
-    }
     v->gray[v->ng++] = o;
 }
 
@@ -39,9 +55,9 @@ void barrier(VM *v, Obj *owner, Val x) {
         markval(v, x);
 }
 
-Obj *newobj_extra(VM *v, OType t, size_t extra) {
-    Obj *o = mem(sizeof *o + extra);
-    o->type = t;
+/* The caller provides zeroed storage and may reserve gray entries first. */
+void gc_adopt_object(VM *v, Obj *o, OType type, size_t extra) {
+    o->type = type;
     o->next = v->objects;
     v->objects = o;
     o->bytes = sizeof *o + extra;
@@ -49,6 +65,11 @@ Obj *newobj_extra(VM *v, OType t, size_t extra) {
     v->live++;
     if (v->marking)
         markobj(v, o);
+}
+
+Obj *newobj_extra(VM *v, OType t, size_t extra) {
+    Obj *o = mem(sizeof *o + extra);
+    gc_adopt_object(v, o, t, extra);
     return o;
 }
 

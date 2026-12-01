@@ -1,0 +1,35 @@
+import dist as d
+import mpi as m
+import mathdoc as md
+import tensor as t
+
+let comm = m.init()
+let rank = m.rank(comm)
+let rows = d.partition(comm,2)["local_rows"]
+let A = d.poisson(comm,2,1)
+let atol = 1e-12
+let rtol = 1e-10
+
+def check(rhs_local, label):
+    let rhs = d.vector(comm,2,rhs_local)
+    let result = d.pcg(comm,A,rhs,{"block":0,"atol":atol,"rtol":rtol})
+    let Ax = d.spmv(comm,A,result["x"])
+    let r = d.vector(comm,2,rhs_local-d.local(Ax))
+    let measured = d.norm(comm,r)
+    let threshold = rtol*d.norm(comm,rhs)
+    if threshold < atol:
+        threshold = atol
+    if rank == 0:
+        print(label,"convergence",result["converged"],result["relative_residual"],measured,threshold)
+        try:
+            md.export(d.pcg,"direct-"+label+".json","json",
+                      {"verification":result,"require_verified":true})
+        catch e:
+            print(label,"native report export",e["code"],e["message"])
+        let checked = {"metric":"absolute_global_l2","residual":measured,"tolerance":threshold,
+                       "verified":measured <= threshold}
+        print(label,"adapted report bytes",md.export(d.pcg,"adapted-"+label+".json","json",
+                                                    {"verification":checked,"require_verified":true}))
+
+check(t.zeros([rows],"float64")+1,"nonzero")
+check(t.zeros([rows],"float64"),"zero")

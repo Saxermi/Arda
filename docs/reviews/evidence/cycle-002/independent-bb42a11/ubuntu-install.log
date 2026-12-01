@@ -1,0 +1,103 @@
+PRETTY_NAME="Ubuntu 24.04.5 LTS"
+NAME="Ubuntu"
+VERSION_ID="24.04"
+VERSION="24.04.5 LTS (Noble Numbat)"
+VERSION_CODENAME=noble
+ID=ubuntu
+ID_LIKE=debian
+HOME_URL="https://www.ubuntu.com/"
+SUPPORT_URL="https://help.ubuntu.com/"
+BUG_REPORT_URL="https://bugs.launchpad.net/ubuntu/"
+PRIVACY_POLICY_URL="https://www.ubuntu.com/legal/terms-and-policies/privacy-policy"
+UBUNTU_CODENAME=noble
+LOGO=ubuntu-logo
+x86_64
+cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+GNU ld (GNU Binutils for Ubuntu) 2.42
+Python 3.12.3
+65534
+24a2b8afc85bb6b67cf9734a35b73908d75acf0bd1cc2cf0e50c6d501cb2ad53  /tmp/tmp.ixvGrL3lFP/first/arda/build/blas0-lapack0-sanitize0-repro/arda
+ccf606af6e5cc9bcd1785e5e6450ac264255fcb7317a39e75bf9abadd7448fc5  /tmp/tmp.ixvGrL3lFP/first/arda/build/blas0-lapack0-sanitize0-repro/libarda.a
+623accf35e58a95f0f16d1e67786999125ec1126f8990944c367d346ff677eeb  /tmp/tmp.ixvGrL3lFP/first/arda/build/blas0-lapack0-sanitize0-repro/libarda.so
+make: Entering directory '/tmp/tmp.ixvGrL3lFP/first/arda'
+install -d "/tmp/tmp.ixvGrL3lFP/stage/arda-prefix/bin" "/tmp/tmp.ixvGrL3lFP/stage/arda-prefix/lib" "/tmp/tmp.ixvGrL3lFP/stage/arda-prefix/include"
+install -d "/tmp/tmp.ixvGrL3lFP/stage/arda-prefix/libexec/arda/tools" "/tmp/tmp.ixvGrL3lFP/stage/arda-prefix/libexec/arda/python"
+install -d "/tmp/tmp.ixvGrL3lFP/stage/arda-prefix/libexec/arda/lib" "/tmp/tmp.ixvGrL3lFP/stage/arda-prefix/share/doc/arda"
+install -m 0755 build/blas0-lapack0-sanitize0-repro/arda "/tmp/tmp.ixvGrL3lFP/stage/arda-prefix/bin/arda"
+install -m 0644 build/blas0-lapack0-sanitize0-repro/libarda.a build/blas0-lapack0-sanitize0-repro/libarda.so "/tmp/tmp.ixvGrL3lFP/stage/arda-prefix/lib/"
+install -m 0644 include/arda.h "/tmp/tmp.ixvGrL3lFP/stage/arda-prefix/include/"
+install -m 0644 tools/arda_*.py "/tmp/tmp.ixvGrL3lFP/stage/arda-prefix/libexec/arda/tools/"
+install -m 0644 python/arda.py "/tmp/tmp.ixvGrL3lFP/stage/arda-prefix/libexec/arda/python/"
+install -m 0644 lib/*.arda "/tmp/tmp.ixvGrL3lFP/stage/arda-prefix/libexec/arda/lib/"
+install -m 0644 LICENSE THIRD_PARTY_NOTICES.md "/tmp/tmp.ixvGrL3lFP/stage/arda-prefix/share/doc/arda/"
+make: Leaving directory '/tmp/tmp.ixvGrL3lFP/first/arda'
+make: Entering directory '/tmp/tmp.ixvGrL3lFP/first/arda'
+make[1]: Entering directory '/tmp/tmp.ixvGrL3lFP/first/arda'
+install -d "/tmp/tmp.DGki3coKDd/arda-prefix/bin" "/tmp/tmp.DGki3coKDd/arda-prefix/lib" "/tmp/tmp.DGki3coKDd/arda-prefix/include"
+install -d "/tmp/tmp.DGki3coKDd/arda-prefix/libexec/arda/tools" "/tmp/tmp.DGki3coKDd/arda-prefix/libexec/arda/python"
+install -d "/tmp/tmp.DGki3coKDd/arda-prefix/libexec/arda/lib" "/tmp/tmp.DGki3coKDd/arda-prefix/share/doc/arda"
+install -m 0755 build/blas0-lapack0-sanitize0-repro/arda "/tmp/tmp.DGki3coKDd/arda-prefix/bin/arda"
+install -m 0644 build/blas0-lapack0-sanitize0-repro/libarda.a build/blas0-lapack0-sanitize0-repro/libarda.so "/tmp/tmp.DGki3coKDd/arda-prefix/lib/"
+install -m 0644 include/arda.h "/tmp/tmp.DGki3coKDd/arda-prefix/include/"
+install -m 0644 tools/arda_*.py "/tmp/tmp.DGki3coKDd/arda-prefix/libexec/arda/tools/"
+install -m 0644 python/arda.py "/tmp/tmp.DGki3coKDd/arda-prefix/libexec/arda/python/"
+install -m 0644 lib/*.arda "/tmp/tmp.DGki3coKDd/arda-prefix/libexec/arda/lib/"
+install -m 0644 LICENSE THIRD_PARTY_NOTICES.md "/tmp/tmp.DGki3coKDd/arda-prefix/share/doc/arda/"
+make[1]: Leaving directory '/tmp/tmp.ixvGrL3lFP/first/arda'
+relocated Arda 0.27.4 CLI, static/shared C consumers and Python adapter passed
+make: Leaving directory '/tmp/tmp.ixvGrL3lFP/first/arda'
+Complete prefix Arda 0.27.4: installed CLI, scientific project, static/dynamic C and Python passed
+README executable-only instruction: test exit 1 cannot locate the Arda developer tools; install the complete Arda prefix
+Explicit workdir: restored project and separate data resolve; result [1, 2, 3], residual 0; artifacts in chosen directory; default and invalid-path controls passed
+LSP: native collision suppressed, explicit local and installed embedded source located, disk-verified package found
+LSP unsaved locked package: runtime celsius(283.15)=10; hover shows unsaved constant 77 = False
+Replay: legacy manifest verifies 2 inputs; moved run reproduces [1, 2, 3], residual 0;
+  binary SHA-256 independently matches 24a2b8afc85bb6b67cf9734a35b73908d75acf0bd1cc2cf0e50c6d501cb2ad53
+  runtime setting, wrong solution, changed tolerance and changed input controls passed
+Cancellation replay: exact residual 2; reported residual 2; numerically_verified=law
+{
+  "oracle": {
+    "solution": [
+      1.0,
+      2.0,
+      3.0
+    ],
+    "independent_relative_residual": 0.0
+  },
+  "inputs_checked": 2,
+  "reference_executable_sha256": "9cb1dfbf828fb88d44cf4f1af928f6cad2ab061cf910a1d7487a07c1c24db38e",
+  "observed_executable_sha256": "24a2b8afc85bb6b67cf9734a35b73908d75acf0bd1cc2cf0e50c6d501cb2ad53",
+  "same_executable": "law",
+  "same_build_configuration": "law",
+  "same_run_configuration": "nae",
+  "same_criterion": "nae",
+  "same_observed_workers": "nae",
+  "provider_library": "mun",
+  "numerically_verified": "nae",
+  "exact_cancellation_residual": 2,
+  "wrong_solution_rejected": true,
+  "changed_tolerance_rejected": true,
+  "changed_input_rejected": true,
+  "cancellation_rejected": true,
+  "valid_cancellation_control_verified": true
+}
+{
+  "executable_sha256": "24a2b8afc85bb6b67cf9734a35b73908d75acf0bd1cc2cf0e50c6d501cb2ad53",
+  "oracle": {
+    "solution": [
+      1.0,
+      2.0,
+      3.0
+    ],
+    "independent_relative_residual": 0.0
+  },
+  "files": {
+    "heat_matrix.mtx": "a3a3e3a7f33c08c88bed035e4c34581f6657b3302452ddd0a7468ba99402b2a5",
+    "workflow.arda": "1ec38c4b9e3f2623e5eeb0fca80f48a416c3fda19775772c28170abdc27c2b8c",
+    "cancellation.arda": "0936a47b572e923ff2105f7512a34e376e5c9df003ef7e3fac3787daabfc3f87",
+    "record.exp": "6e8e1412696aac9dcbb9458a23658f0b974c78269b120afde5a01156a8beb10e",
+    "inputs.exp": "f0c0f71c125d82e7e964f986e1ac698a1e7f40496461f57dec0108e558ccd6f9",
+    "cancellation.exp": "712b12713aff516a9cf5bd2ab39f5932318482d86c49ca27877b807f9a1fed77"
+  }
+}
+Ubuntu notebook skipped because optional Jupyter Python packages are absent.

@@ -245,7 +245,7 @@ make -j
 ./arda examples/science.arda
 ```
 
-Python 3.10 or newer is required for the regression suite. Python is used by development tools, tests and embedded-library generators; it is not required to run compiled Arda programs through the runtime. The default build requires no external numerical libraries. Optional BLAS/LAPACK:
+Use Python 3.11 or newer for the developer tools, regression suite and embedded-library generators. The standalone runtime can execute an Arda source file without Python. The default build requires no external numerical libraries. Optional BLAS/LAPACK:
 
 ```sh
 sudo apt install libblas-dev liblapack-dev
@@ -253,7 +253,20 @@ make BLAS=1 LAPACK=1
 ./arda examples/highdim.arda
 ```
 
-Switching build configurations does not require `make clean`. The `arda` symlink selects the most recently built configuration. To install the selected executable system-wide: `sudo install -m 755 arda /usr/local/bin/arda`.
+The `arda` symlink selects the most recently built configuration.
+For the complete CLI, editor tools and embedding libraries, install the
+matching prefix. Pass the same build options to `make install` that you
+used to build.
+
+```sh
+make install PREFIX="$HOME/.local"
+"$HOME/.local/bin/arda" test
+```
+
+A standalone binary supports direct script execution and native runtime
+commands such as `check`. Developer commands such as `test`, project
+bundling and `lsp` use the complete prefix.
+[Installation and relocation](docs/IMLADRIS_TOOLS.md#install-and-relocate-a-release-build)
 
 ## A taste of Arda
 
@@ -476,7 +489,10 @@ Both keyword spellings are supported and can be mixed. Each pair maps to the sam
 | `nost` | `class` | Class |
 | `tol` | `import` | Module import |
 
-Blocks use `:` and spaces for indentation; semicolons and indentation tabs are rejected. Strings are UTF-8 and index Unicode code points. Integer arithmetic is checked signed 64-bit; floating-point arithmetic uses double precision. Bare standard-module names resolve through the standard library. Quoted paths resolve from the importing file. Modules are cached per VM. Use ordinary English scientific API names regardless of keyword dialect.
+Blocks use `:` and spaces for indentation; semicolons and indentation tabs are rejected. Strings are UTF-8 and index Unicode code points. Integer arithmetic is checked signed 64-bit; floating-point arithmetic uses double precision. Numeric literals and numeric conversions use a decimal point independently of the host locale. Bare standard-module names resolve through the standard library. Quoted paths resolve from the importing file. Modules are cached per VM. Use ordinary English scientific API names regardless of keyword dialect.
+
+Use `text.format_float64` and `text.parse_float64` for portable Float64
+machine text, including signed zero and subnormals. [Machine text contract](docs/PALANTIR_RUNTIME.md#float64-machine-text)
 
 ## Tools and project layout
 

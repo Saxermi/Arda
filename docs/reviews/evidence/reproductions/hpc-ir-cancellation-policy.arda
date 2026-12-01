@@ -1,0 +1,13 @@
+import ir
+import tensor as t
+import compute as c
+def f(a,b):
+    return (a*b+a*b)+(1.5*4.0)
+let a = t.zeros([65539],"float64")+2.0
+let b = t.zeros([65539],"float64")+3.0
+let p = ir.compile(f,[a,b],{"threads":2,"workspace_bytes":262144})
+let r = ir.run(p)
+let traced = ir.run(p,2)
+print(c.cpu()["native_threads_available"],ir.inspect(p)["requested_threads"])
+print(r["mode"],r["engine"],r["threads"],r["workspace_bytes"],t.sum(r["value"]) == 18*65539)
+print(traced["mode"],traced["threads"],traced["workspace_bytes"],t.sum(traced["value"]) == 18*65539)

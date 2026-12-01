@@ -1,0 +1,22 @@
+Cycle 001 baseline
+sparse mapped dtype
+eager mapped runtime_error
+dense mapped block runtime_error
+dense transpose runtime_error
+CSR transpose runtime_error
+sparse VJP [3, 8]
+tracked linop runtime_error
+typed LU runtime_error
+output-only sparse dtype
+output-only eager runtime_error
+Cycle 002 candidate
+sparse mapped [-8, -1, 16]
+eager mapped [-8, -1, 16]
+dense mapped block [[7, -8], [60, -1], [29, 16]]
+dense transpose [-5, -6.5]
+CSR transpose [-5, -6.5]
+sparse VJP [3, 8]
+tracked linop ad_capability
+typed LU runtime_error
+output-only sparse [-8, -1, 16]
+output-only eager [-8, -1, 16]

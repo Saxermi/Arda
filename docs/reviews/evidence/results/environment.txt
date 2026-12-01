@@ -1,0 +1,54 @@
+Cycle 001 · 2026-11-30
+Commit 330e94ce1c850e5c01b0154a21b89b9c42383574
+Tree bec93402a488de31bc7a7cd54513dfbc71ac2c61
+Arda 0.27.4
+Architecture:                            x86_64
+Model name:                              AMD EPYC 9V74 80-Core Processor
+CPU quota/period and memory limit in bytes
+200000 100000
+8589934592
+PRETTY_NAME="Debian GNU/Linux 13 (trixie)"
+cc (Debian 14.2.0-19) 14.2.0
+glibc 2.41
+Python 3.12.14
+numpy 2.3.5
+scipy 1.17.0
+jax 0.12.1
+jupyter_client 8.10.0
+ipykernel 7.4.0
+psutil 7.2.2
+gguf 0.19.0
+safetensors 0.8.0
+latex2mathml 3.81.1
+clang-format 19.1.7
+mpirun (Open MPI) 5.0.7
+
+Explicit build commands and flags
+build/blas0-lapack0-sanitize0
+cc
+-D_XOPEN_SOURCE=700
+-std=c11 -O2 -g -Wall -Wextra -Wpedantic -pthread -fPIC
+
+-lm -pthread
+aeaed22d32d326714fb14beb05abb06fe2cca863992151178e80aa66a1a0f3ed  build/blas0-lapack0-sanitize0/arda
+build/blas0-lapack0-sanitize1
+cc
+-D_XOPEN_SOURCE=700
+-std=c11 -O2 -g -Wall -Wextra -Wpedantic -pthread -O1 -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -fPIC
+-fsanitize=address,undefined -no-pie
+-lm -pthread
+2af585e6341cab90aaba93f7ff5bc7ba996bee32a1bcfc6fff6fde0631c0429e  build/blas0-lapack0-sanitize1/arda
+build/review-openblas
+cc
+-I/workspace/work/review-deps/sysroot/usr/include/x86_64-linux-gnu/openblas-pthread -I/workspace/work/review-deps/sysroot/usr/include/x86_64-linux-gnu -D_XOPEN_SOURCE=700 -DARDA_BLAS -DARDA_LAPACK -DARDA_VECMATH -DARDA_FFI
+-std=c11 -O2 -g -Wall -Wextra -Wpedantic -pthread -fopenmp -fPIC
+-L/workspace/work/review-deps/sysroot/usr/lib/x86_64-linux-gnu/openblas-pthread -L/workspace/work/review-deps/sysroot/usr/lib/x86_64-linux-gnu -fopenmp
+-lm -pthread -lblas -llapack -lblas -lmvec -lffi
+d89c8bba11f37701115218f1aca1a5a68177d9b2508926b78c092a30b4bdf21f  build/review-openblas/arda
+build/review-mpi
+mpicc
+-I/workspace/work/review-deps/sysroot/usr/include/x86_64-linux-gnu -I/workspace/work/review-deps/sysroot/usr/lib/x86_64-linux-gnu/openmpi/include -I/workspace/work/review-deps/sysroot/usr/lib/x86_64-linux-gnu/openmpi/include/openmpi -D_XOPEN_SOURCE=700 -DARDA_MPI
+-std=c11 -O2 -g -Wall -Wextra -Wpedantic -pthread -fPIC
+-L/workspace/work/review-deps/sysroot/usr/lib/x86_64-linux-gnu -L/workspace/work/review-deps/sysroot/usr/lib/x86_64-linux-gnu/openmpi/lib
+-lm -pthread
+8875983860d2ce8b99718eb9b55d33715a19988692de31122330bccbc00f556b  build/review-mpi/arda

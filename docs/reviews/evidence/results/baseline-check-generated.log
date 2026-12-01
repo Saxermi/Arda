@@ -1,0 +1,11 @@
+python3 tools/embed_mathml.py --check-inputs
+python3 tools/embed_compute.py --check
+python3 tools/embed_sim.py --check
+python3 tools/embed_ode.py --check
+python3 tools/embed_opt.py --check
+python3 tools/embed_numerics.py --check
+python3 tools/embed_uncertainty.py --check
+python3 tools/embed_nn.py --check
+python3 tools/embed_sciml.py --check
+python3 tools/embed_distnn.py --check
+python3 tools/embed_mlreport.py --check

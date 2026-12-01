@@ -1,0 +1,20 @@
+import numc as n
+import tensor as t
+import sparse as sp
+import solver as s
+import mathdoc as m
+
+def zero_rhs(x):
+    return 0
+
+let big = 1267650600228229401496703205376.0
+let a = n.array([[big,2,-big,0]])
+let ops = [a,t.array([big,2,-big,0],"float64",[1,4]),sp.to_csr(sp.from_dense(a))]
+for i in range(3):
+    let check = s.verify(ops[i],n.array([0]),n.ones(4),{"atol":1e-10})
+    print(i,check["residual"],check["verified"],check["verification"]["verified"])
+    try:
+        m.export(zero_rhs,"linear-"+str(i)+".json","json",{"verification":check["verification"],"require_verified":true})
+        print("report published")
+    catch err:
+        print(err["code"])

@@ -1,0 +1,28 @@
+Portable
+initial 1 mun mun mun
+empty-first 1 mun mun mun
+empty-exact [[0, 0], [0, 0]]
+nonempty 1 avx2 1 1
+nonempty-exact nae
+empty-after 1 avx2 1 1
+empty-exact [[0, 0], [0, 0]]
+plan avx2 1 1 1 nae
+Native OpenMP
+initial 1 mun mun mun
+empty-first 1 mun mun mun
+empty-exact [[0, 0], [0, 0]]
+nonempty 2 avx2 2 2
+nonempty-exact nae
+empty-after 2 avx2 2 2
+empty-exact [[0, 0], [0, 0]]
+plan avx2 2 2 2 nae
+affinity-capped 2 avx2 1 1
+Provider-owned OpenBLAS
+initial 1 mun mun mun
+empty-first 1 mun mun mun
+empty-exact [[0, 0], [0, 0]]
+nonempty 1 cblas mun mun
+nonempty-exact nae
+empty-after 1 cblas mun mun
+empty-exact [[0, 0], [0, 0]]
+plan cblas mun mun mun nae

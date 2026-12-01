@@ -91,7 +91,7 @@ long double linear_norm(size_t n, const double *x, size_t stride) {
     return scale * sqrtl(squares);
 }
 
-static void dense_apply(const void *context, const double *x, size_t xs, double *y, size_t ys) {
+static void dense_apply(const void *context, const double *x, ptrdiff_t xs, double *y, size_t ys) {
     const Obj *matrix = context;
     size_t rows = A(matrix).rows, cols = A(matrix).cols;
     for (size_t i = 0; i < rows; i++) {
@@ -102,22 +102,30 @@ static void dense_apply(const void *context, const double *x, size_t xs, double 
         else {
             long double sum = 0;
             for (size_t j = 0; j < cols; j++)
-                sum += (long double)row[j * column_stride] * x[j * xs];
+                sum += (long double)row[j * column_stride] * x[(ptrdiff_t)j * xs];
             y[i * ys] = (double)sum;
         }
     }
 }
 
-static void dense_apply_transpose(const void *context, const double *x, size_t xs, double *y,
+static void dense_apply_transpose(const void *context, const double *x, ptrdiff_t xs, double *y,
                                   size_t ys) {
     const Obj *matrix = context;
     size_t rows = A(matrix).rows, cols = A(matrix).cols;
-    for (size_t j = 0; j < cols; j++)
-        y[j * ys] = 0;
-    for (size_t i = 0; i < rows; i++)
-        for (size_t j = 0; j < cols; j++)
-            y[j * ys] +=
-                A(matrix).data[i * A(matrix).stride[0] + j * A(matrix).stride[1]] * x[i * xs];
+    enum { TILE = 32 };
+    for (size_t first = 0; first < cols; first += TILE) {
+        LinearSum sums[TILE] = {{0}};
+        size_t width = cols - first < TILE ? cols - first : TILE;
+        for (size_t i = 0; i < rows; i++) {
+            size_t stride = A(matrix).stride[1];
+            const double *row = A(matrix).data + i * A(matrix).stride[0] + first * stride;
+            long double weight = x[(ptrdiff_t)i * xs];
+            for (size_t j = 0; j < width; j++)
+                linear_sum_add(&sums[j], (long double)row[j * stride] * weight);
+        }
+        for (size_t j = 0; j < width; j++)
+            y[(first + j) * ys] = (double)(sums[j].sum + sums[j].correction);
+    }
 }
 
 LinearOperator dense_operator(Obj *matrix) {

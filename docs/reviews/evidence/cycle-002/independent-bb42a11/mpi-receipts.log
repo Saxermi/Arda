@@ -1,0 +1,9 @@
+nonzero relative_l2 5.55111512312578e-17 1e-10 nae
+nonzero published
+zero absolute_l2 0 1e-12 nae
+zero published
+zero-no-atol verify verification
+wrong relative_l2 1 1e-10 law
+wrong export verification
+cancellation absolute_l2 1 0.5 law
+cancellation export verification

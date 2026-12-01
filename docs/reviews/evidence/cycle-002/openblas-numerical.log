@@ -1,0 +1,190 @@
+test_csr_with_empty_rows_and_cancellation (reference_ace_v2.AceV2ReferenceTests.test_csr_with_empty_rows_and_cancellation) ... ok
+test_seeded_fusion_tiling_negative_strides_and_reduction (reference_ace_v2.AceV2ReferenceTests.test_seeded_fusion_tiling_negative_strides_and_reduction) ... ok
+test_anisotropic_multigrid_against_explicit_kronecker_stencil (reference_aule.SolverReferenceTests.test_anisotropic_multigrid_against_explicit_kronecker_stencil) ... ok
+test_arnoldi_matches_a_general_complex_spectrum (reference_aule.SolverReferenceTests.test_arnoldi_matches_a_general_complex_spectrum) ... ok
+test_cg_and_minres_against_independent_dense_and_scipy_solutions (reference_aule.SolverReferenceTests.test_cg_and_minres_against_independent_dense_and_scipy_solutions) ... ok
+test_gmres_near_invariant_directions_at_multiple_scales (reference_aule.SolverReferenceTests.test_gmres_near_invariant_directions_at_multiple_scales) ... ok
+test_gmres_preconditioned_scaled_nonnormal_system_at_two_restarts (reference_aule.SolverReferenceTests.test_gmres_preconditioned_scaled_nonnormal_system_at_two_restarts) ... ok
+test_lanczos_eigenpairs_and_mixed_refinement (reference_aule.SolverReferenceTests.test_lanczos_eigenpairs_and_mixed_refinement) ... ok
+test_least_squares_cancellation_against_exact_binary_inputs (reference_aule.SolverReferenceTests.test_least_squares_cancellation_against_exact_binary_inputs) ... ok
+test_rectangular_rank_deficient_least_squares (reference_aule.SolverReferenceTests.test_rectangular_rank_deficient_least_squares) ... ok
+test_restarted_gmres_and_bicgstab_on_a_nonnormal_system (reference_aule.SolverReferenceTests.test_restarted_gmres_and_bicgstab_on_a_nonnormal_system) ... ok
+test_out_of_core_products_match_numpy_and_scipy (reference_beyond_ram.BeyondRamReferences.test_out_of_core_products_match_numpy_and_scipy) ... ok
+test_randomized_right_svd_approximates_a_low_rank_row_space (reference_beyond_ram.BeyondRamReferences.test_randomized_right_svd_approximates_a_low_rank_row_space) ... ok
+test_right_svd_matches_numpy (reference_beyond_ram.BeyondRamReferences.test_right_svd_matches_numpy) ... ok
+test_tall_qr_matches_independent_gram_matrix (reference_beyond_ram.BeyondRamReferences.test_tall_qr_matches_independent_gram_matrix) ... ok
+test_ragged_strided_gemm_signed_gemv_and_fusion (reference_compute.ComputeReferenceTests.test_ragged_strided_gemm_signed_gemv_and_fusion) ... ok
+test_float64_dispatch_against_extended_precision (reference_cpu_kernels.CpuKernelReferenceTests.test_float64_dispatch_against_extended_precision) ... ok
+test_seeded_device_and_hybrid_reference (reference_device.DeviceReferenceTests.test_seeded_device_and_hybrid_reference) ... ok
+test_rank_cutoff_and_condition_number (reference_linalg.LapackReferenceTests.test_rank_cutoff_and_condition_number) ... ok
+test_real_complex_and_defective_general_eigenpairs (reference_linalg.LapackReferenceTests.test_real_complex_and_defective_general_eigenpairs) ... ok
+test_reduced_svd_and_pseudoinverse (reference_linalg.LapackReferenceTests.test_reduced_svd_and_pseudoinverse) ... ok
+test_symmetric_eigenpairs_on_strided_input (reference_linalg.LapackReferenceTests.test_symmetric_eigenpairs_on_strided_input) ... ok
+test_cholesky_reconstruction_and_reused_solve (reference_linalg.LinalgReferenceTests.test_cholesky_reconstruction_and_reused_solve) ... ok
+test_householder_qr_tall_wide_and_scaled (reference_linalg.LinalgReferenceTests.test_householder_qr_tall_wide_and_scaled) ... ok
+test_lu_reconstruction_and_backward_error (reference_linalg.LinalgReferenceTests.test_lu_reconstruction_and_backward_error) ... ok
+test_matrix_utilities_on_strided_ill_conditioned_input (reference_linalg.LinalgReferenceTests.test_matrix_utilities_on_strided_ill_conditioned_input) ... ok
+test_pivoted_band_solves_against_scipy (reference_linalg.LinalgReferenceTests.test_pivoted_band_solves_against_scipy) ... ok
+test_scaled_strictly_dominant_thomas (reference_linalg.LinalgReferenceTests.test_scaled_strictly_dominant_thomas) ... ok
+test_prefill_decode_and_weight_modes_across_a_causal_tile (reference_llm.LlmReferences.test_prefill_decode_and_weight_modes_across_a_causal_tile) ... ok
+test_q6_k_group_scales_against_dequantized_reference (reference_llm.LlmReferences.test_q6_k_group_scales_against_dequantized_reference) ... ok
+test_float32_factor_improves_backward_error_with_refinement (reference_mandos.MandosReferences.test_float32_factor_improves_backward_error_with_refinement) ... ok
+test_lu_binary_backward_error_and_condition_scaled_solution (reference_mandos.MandosReferences.test_lu_binary_backward_error_and_condition_scaled_solution) ... ok
+test_ode_and_heat_orders_from_binary_output (reference_mandos.MandosReferences.test_ode_and_heat_orders_from_binary_output) ... ok
+test_quantization_quality_for_zero_outlier_and_ragged_blocks (reference_mandos.MandosReferences.test_quantization_quality_for_zero_outlier_and_ragged_blocks) ... ok
+test_singular_factor_rejection_and_runtime_recovery (reference_mandos.MandosReferences.test_singular_factor_rejection_and_runtime_recovery) ... ok
+test_sparse_cg_reports_convergence_and_small_binary_residual (reference_mandos.MandosReferences.test_sparse_cg_reports_convergence_and_small_binary_residual) ... ok
+test_tensor_gradient_against_analytic_and_centered_difference (reference_mandos.MandosReferences.test_tensor_gradient_against_analytic_and_centered_difference) ... ok
+test_bessel_and_error_function_against_scipy (reference_mathematical_library.NumericsReferenceTests.test_bessel_and_error_function_against_scipy) ... ok
+test_distribution_tails_and_dispersion_against_references (reference_mathematical_library.NumericsReferenceTests.test_distribution_tails_and_dispersion_against_references) ... ok
+test_gamma_and_beta_against_scipy (reference_mathematical_library.NumericsReferenceTests.test_gamma_and_beta_against_scipy) ... ok
+test_interpolants_against_numpy_and_scipy (reference_mathematical_library.NumericsReferenceTests.test_interpolants_against_numpy_and_scipy) ... ok
+test_quadrature_against_scipy (reference_mathematical_library.NumericsReferenceTests.test_quadrature_against_scipy) ... ok
+test_root_brackets_against_scipy (reference_mathematical_library.NumericsReferenceTests.test_root_brackets_against_scipy) ... ok
+test_cp_signed_weights_and_unequal_latent_ranks (reference_mithril_numerical.MithrilNumericalReferenceTests.test_cp_signed_weights_and_unequal_latent_ranks) ... ok
+test_large_exactly_orthogonal_tensors (reference_mithril_numerical.MithrilNumericalReferenceTests.test_large_exactly_orthogonal_tensors) ... ok
+test_large_logical_shapes_with_small_real_budget (reference_mithril_numerical.MithrilNumericalReferenceTests.test_large_logical_shapes_with_small_real_budget) ... ok
+test_logical_element_product_beyond_int32 (reference_mithril_numerical.MithrilNumericalReferenceTests.test_logical_element_product_beyond_int32) ... ok
+test_norm_and_dot_resolve_signed_cancellation (reference_mithril_numerical.MithrilNumericalReferenceTests.test_norm_and_dot_resolve_signed_cancellation) ... ok
+test_round_preserves_error_bound_under_bond_rescaling (reference_mithril_numerical.MithrilNumericalReferenceTests.test_round_preserves_error_bound_under_bond_rescaling) ... ok
+test_si_affine_temperatures_and_vectorized_matmul (reference_mithril_numerical.MithrilNumericalReferenceTests.test_si_affine_temperatures_and_vectorized_matmul) ... ok
+test_tt_svd_controlled_truncation_on_known_singular_spectrum (reference_mithril_numerical.MithrilNumericalReferenceTests.test_tt_svd_controlled_truncation_on_known_singular_spectrum) ... ok
+test_tt_svd_random_truncations_match_independent_residuals (reference_mithril_numerical.MithrilNumericalReferenceTests.test_tt_svd_random_truncations_match_independent_residuals) ... ok
+test_tt_unequal_bond_ranks_and_all_mode_contractions (reference_mithril_numerical.MithrilNumericalReferenceTests.test_tt_unequal_bond_ranks_and_all_mode_contractions) ... ok
+test_tucker_nonsquare_factors_and_all_mode_contractions (reference_mithril_numerical.MithrilNumericalReferenceTests.test_tucker_nonsquare_factors_and_all_mode_contractions) ... ok
+test_unit_matmul_and_axis_sums_of_strided_arrays (reference_mithril_numerical.MithrilNumericalReferenceTests.test_unit_matmul_and_axis_sums_of_strided_arrays) ... ok
+test_vectorized_units_against_random_numpy_oracles (reference_mithril_numerical.MithrilNumericalReferenceTests.test_vectorized_units_against_random_numpy_oracles) ... ok
+test_zero_tensor_tt_svd_and_round_have_finite_zero_error (reference_mithril_numerical.MithrilNumericalReferenceTests.test_zero_tensor_tt_svd_and_round_have_finite_zero_error) ... ok
+test_gguf_writer_reference (reference_model_files.ModelWriterReferences.test_gguf_writer_reference) ... ok
+test_safetensors_writer_reference (reference_model_files.ModelWriterReferences.test_safetensors_writer_reference) ... ok
+test_adamw_against_numpy_three_steps (reference_nn.NeuralReferences.test_adamw_against_numpy_three_steps) ... ok
+test_convolution_with_strided_view_against_direct_reference (reference_nn.NeuralReferences.test_convolution_with_strided_view_against_direct_reference) ... ok
+test_cross_entropy_value_gradient_and_hessian_vector (reference_nn.NeuralReferences.test_cross_entropy_value_gradient_and_hessian_vector) ... ok
+test_layer_norm_forward_and_gradient (reference_nn.NeuralReferences.test_layer_norm_forward_and_gradient) ... ok
+test_scaled_dot_product_attention_and_vjp (reference_nn.NeuralReferences.test_scaled_dot_product_attention_and_vjp) ... ok
+test_backend_order_on_odd_packed_vectors (reference_numeric_ir.NumericIrReferenceTests.test_backend_order_on_odd_packed_vectors) ... ok
+test_strided_float64_expression_and_contraction (reference_numeric_ir.NumericIrReferenceTests.test_strided_float64_expression_and_contraction) ... ok
+test_cg_and_lstsq (reference_numerics.ReferenceTests.test_cg_and_lstsq) ... ok
+test_elementwise_reductions_and_broadcast (reference_numerics.ReferenceTests.test_elementwise_reductions_and_broadcast) ... ok
+test_fft_and_inverse (reference_numerics.ReferenceTests.test_fft_and_inverse) ... ok
+test_lbfgs (reference_numerics.ReferenceTests.test_lbfgs) ... ok
+test_matmul_views_and_dot (reference_numerics.ReferenceTests.test_matmul_views_and_dot) ... ok
+test_poisson_independent_sparse_operator (reference_numerics.ReferenceTests.test_poisson_independent_sparse_operator) ... ok
+test_rk45_and_quadrature (reference_numerics.ReferenceTests.test_rk45_and_quadrature) ... ok
+test_solve_seeded_and_pivot (reference_numerics.ReferenceTests.test_solve_seeded_and_pivot) ... ok
+test_poisson_distributions_both_sides_of_switch_and_large_mean (reference_probability.ProbabilityReferenceTests.test_poisson_distributions_both_sides_of_switch_and_large_mean) ... ok
+test_scaled_paired_statistics_and_shifted_online_variance (reference_probability.ProbabilityReferenceTests.test_scaled_paired_statistics_and_shifted_online_variance) ... ok
+test_statistics_against_numpy_and_scipy (reference_probability.ProbabilityReferenceTests.test_statistics_against_numpy_and_scipy) ... ok
+test_uniform_normal_and_integer_distributions (reference_probability.ProbabilityReferenceTests.test_uniform_normal_and_integer_distributions) ... ok
+test_all_complete_blocks_and_ragged_tails_for_both_encodings (reference_quant.QuantReferenceTests.test_all_complete_blocks_and_ragged_tails_for_both_encodings) ... ok
+test_fp16_and_bf16_widening_with_a_float32_reference (reference_quant.QuantReferenceTests.test_fp16_and_bf16_widening_with_a_float32_reference) ... ok
+test_adafactor_multiple_steps_against_numpy (reference_sciml.SciMLReferences.test_adafactor_multiple_steps_against_numpy) ... ok
+test_fourier_convolution_against_numpy_fft_and_directional_derivatives (reference_sciml.SciMLReferences.test_fourier_convolution_against_numpy_fft_and_directional_derivatives) ... ok
+test_lora_gradients_frozen_and_checkpointed (reference_sciml.SciMLReferences.test_lora_gradients_frozen_and_checkpointed) ... ok
+test_poisson_trial_against_spatial_and_parameter_differences (reference_sciml.SciMLReferences.test_poisson_trial_against_spatial_and_parameter_differences) ... ok
+test_quantized_adapter_input_vjp_and_jvp_with_partial_blocks (reference_sciml.SciMLReferences.test_quantized_adapter_input_vjp_and_jvp_with_partial_blocks) ... ok
+test_spectral_modes_against_discrete_heat_solver (reference_sciml.SciMLReferences.test_spectral_modes_against_discrete_heat_solver) ... ok
+test_terminal_objective_against_scalar_solution_and_finite_difference (reference_sciml.SciMLReferences.test_terminal_objective_against_scalar_solution_and_finite_difference) ... ok
+test_algebra_against_scipy (reference_sparse.SparseReferenceTests.test_algebra_against_scipy) ... ok
+test_cg_and_pcg_against_scipy (reference_sparse.SparseReferenceTests.test_cg_and_pcg_against_scipy) ... ok
+test_matrix_market_interoperability (reference_sparse.SparseReferenceTests.test_matrix_market_interoperability) ... ok
+test_pcg_scaled_spd (reference_sparse.SparseReferenceTests.test_pcg_scaled_spd) ... ok
+test_random_conversion (reference_sparse.SparseReferenceTests.test_random_conversion) ... ok
+test_complex_branches_against_cmath (reference_structured.StructuredReferenceTests.test_complex_branches_against_cmath) ... ok
+test_objective_only_optimizers_against_scipy (reference_structured.StructuredReferenceTests.test_objective_only_optimizers_against_scipy) ... ok
+test_randomized_svd_accuracy_and_no_dense_operator_materialization (reference_structured.StructuredReferenceTests.test_randomized_svd_accuracy_and_no_dense_operator_materialization) ... ok
+test_rectangular_operators_against_dense_products (reference_structured.StructuredReferenceTests.test_rectangular_operators_against_dense_products) ... ok
+test_npy_unsupported_layout_and_budget_keep_existing_file (reference_tensor_files.TensorFileReferences.test_npy_unsupported_layout_and_budget_keep_existing_file) ... ok
+test_npy_versions_and_binary_values_match_numpy (reference_tensor_files.TensorFileReferences.test_npy_versions_and_binary_values_match_numpy) ... ok
+test_streaming_moments_and_partial_tiles (reference_tensor_memory.TensorMemoryReferenceTests.test_streaming_moments_and_partial_tiles) ... ok
+test_broadcast_contraction_and_sum (reference_typed_tensor.TypedTensorReferenceTests.test_broadcast_contraction_and_sum) ... ok
+test_half_rounding_and_complex_fft (reference_typed_tensor.TypedTensorReferenceTests.test_half_rounding_and_complex_fft) ... ok
+test_heat_spatial_and_wave_temporal_convergence (reference_ulmo.UlmoReferenceTests.test_heat_spatial_and_wave_temporal_convergence) ... ok
+test_implicit_order_under_step_refinement (reference_ulmo.UlmoReferenceTests.test_implicit_order_under_step_refinement) ... ok
+test_poisson_mixed_boundaries_against_kronecker_reference (reference_ulmo.UlmoReferenceTests.test_poisson_mixed_boundaries_against_kronecker_reference) ... ok
+test_rk45_irregular_output_against_scipy (reference_ulmo.UlmoReferenceTests.test_rk45_irregular_output_against_scipy) ... ok
+test_stiff_robertson_radau_against_scipy (reference_ulmo.UlmoReferenceTests.test_stiff_robertson_radau_against_scipy) ... ok
+test_mixed_darcy_against_independent_quadrature_and_sparse_solve (reference_ulmo_alternatives.UlmoAlternativesReferences.test_mixed_darcy_against_independent_quadrature_and_sparse_solve) ... ok
+test_mixed_darcy_first_order_velocity_convergence (reference_ulmo_alternatives.UlmoAlternativesReferences.test_mixed_darcy_first_order_velocity_convergence) ... ok
+test_nvb_keeps_area_angles_and_conformity_across_generations (reference_ulmo_alternatives.UlmoAlternativesReferences.test_nvb_keeps_area_angles_and_conformity_across_generations) ... ok
+test_slabs_match_independent_stencil_across_axes_and_tile_boundaries (reference_ulmo_experiments.SlabReferenceTests.test_slabs_match_independent_stencil_across_axes_and_tile_boundaries) ... ok
+test_adaptive_line_estimator_and_integrated_convergence (reference_ulmo_fem_ad.FemAndAdjointReferences.test_adaptive_line_estimator_and_integrated_convergence) ... ok
+test_heat_discrete_fourier_derivative_and_mass_invariance (reference_ulmo_fem_ad.FemAndAdjointReferences.test_heat_discrete_fourier_derivative_and_mass_invariance) ... ok
+test_logistic_parameter_derivative_and_fourth_order_refinement (reference_ulmo_fem_ad.FemAndAdjointReferences.test_logistic_parameter_derivative_and_fourth_order_refinement) ... ok
+test_ode_directions_and_adjoint_against_analytic_and_centered_differences (reference_ulmo_fem_ad.FemAndAdjointReferences.test_ode_directions_and_adjoint_against_analytic_and_centered_differences) ... ok
+test_triangle_reaction_diffusion_against_independent_quadrature (reference_ulmo_fem_ad.FemAndAdjointReferences.test_triangle_reaction_diffusion_against_independent_quadrature) ... ok
+test_triangular_poisson_grid_convergence (reference_ulmo_fem_ad.FemAndAdjointReferences.test_triangular_poisson_grid_convergence) ... ok
+test_correlated_gaussian_square_at_zero_gradient (reference_uncertainty.UncertaintyReferenceTests.test_correlated_gaussian_square_at_zero_gradient) ... ok
+test_independent_linear_and_monte_carlo_product (reference_uncertainty.UncertaintyReferenceTests.test_independent_linear_and_monte_carlo_product) ... ok
+test_batched_matmul_vjp_matches_numpy (reference_vilya_autodiff.VilyaReferenceTests.test_batched_matmul_vjp_matches_numpy) ... ok
+test_broadcast_elementwise_vjp_matches_centered_differences (reference_vilya_autodiff.VilyaReferenceTests.test_broadcast_elementwise_vjp_matches_centered_differences) ... ok
+test_backward_batched_matmul_and_broadcast (reference_vilya_jax.JaxAutodiffTests.test_backward_batched_matmul_and_broadcast) ... ok
+test_checkpoint_composition_matches_cpu_jax (reference_vilya_jax.JaxAutodiffTests.test_checkpoint_composition_matches_cpu_jax) ... ok
+test_hessian_matches_jax_on_nonlinear_tensor_graph (reference_vilya_jax.JaxAutodiffTests.test_hessian_matches_jax_on_nonlinear_tensor_graph) ... ok
+test_hessian_vector_product_matches_jax_with_spilled_checkpoints (reference_vilya_jax.JaxAutodiffTests.test_hessian_vector_product_matches_jax_with_spilled_checkpoints) ... ok
+test_offload_and_checkpoints_match_cpu_jax (reference_vilya_jax.JaxAutodiffTests.test_offload_and_checkpoints_match_cpu_jax) ... ok
+test_sparse_csr_uses_the_same_gradient_as_jax_bcoo (reference_vilya_jax.JaxAutodiffTests.test_sparse_csr_uses_the_same_gradient_as_jax_bcoo) ... ok
+test_vjp_jvp_and_jacobian_match_jax (reference_vilya_jax.JaxAutodiffTests.test_vjp_jvp_and_jacobian_match_jax) ... ok
+
+----------------------------------------------------------------------
+Ran 127 tests in 10.329s
+
+OK
+
+Eig mixed maximum relative residual 4.92e-16
+
+Eig real maximum relative residual 3.05e-16
+
+Eig defective maximum relative residual 1.19e-16
+
+Eigh relative residual 8.39e-16, orthogonality 2.33e-15
+
+LU general cond2 76.4, reconstruction 2.72e-15, residual 3.39e-16, relative SciPy solution difference 1.29e-15
+
+LU ill-conditioned cond2 1e+10, reconstruction 1.74e-15, residual 1.51e-16, relative SciPy solution difference 2.71e-08
+
+LU symmetric indefinite cond2 3, reconstruction 2.77e-15, residual 3.15e-16, relative SciPy solution difference 1.71e-15
+
+Mandos refinement: binary backward error 4.167e-09 → 2.357e-18
+
+Mandos LU seeded: cond∞=2.437, backward=1.004e-16, relative solution difference=3.02e-16
+
+Mandos LU Hilbert: cond∞=3.387e+10, backward=3.092e-18, relative solution difference=1.387e-08
+
+Mandos order: RK4 [4.07530807 4.03761203], heat [2.02689424 2.00121381]
+
+Mandos quantization: Q4 RMSE=0.08997, Q8 RMSE=0.004835
+
+Mandos CG: 21 iterations, residual 0.3085 → 4.326e-13
+
+Mandos gradient: max finite-difference discrepancy 1.799e-10
+
+CG max abs error 1.41e-13; LSQR 3.33e-16
+
+8 elementwise/reduction results; max abs error 4.88e-15
+
+FFT/IFFT: 10 comparisons; max abs error 9.91e-13
+
+L-BFGS Rosenbrock max abs error 2.05e-10
+
+matmul: 5 shapes; max abs error 4.97e-14; dot 1.42e-14
+
+Poisson: 5 independent sparse systems, up to 8D; max abs error 7.25e-13
+
+RK45 max abs error 4.77e-12; trapezoid 1.99983550388744; Simpson 2.0000000108245
+
+solve: 21 systems; max abs error 5.55e-16
+
+RNG Poisson maximum CDF distance 0.0103 across seven means
+
+Stats maximum absolute scalar difference 1.78e-15
+
+RNG uniform KS 0.00845, normal KS 0.00685, integer chi-square 4.8
+
+Zeroth-order coordinate objective 1.33e-15, 222 function evaluations
+
+Zeroth-order random objective 1.63e-15, 1645 function evaluations
+
+Randomized SVD actual error 0.226, estimate 0.241, large rank-one estimate 4.01e-15
+
+Operators maximum relative product error 1.12e-15

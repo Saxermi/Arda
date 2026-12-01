@@ -1,0 +1,21 @@
+import mpi as m
+import dist as d
+import tensor as t
+
+let comm = m.init()
+let rank = m.rank(comm)
+let ptr = [0,2]
+let cols = [0,1]
+let values = [2.0,-1.0]
+let x0 = 3.0
+if rank == 1:
+    ptr = [0,1]
+    cols = [1]
+    values = [4.0]
+    x0 = -2.0
+let a = d.csr(comm,2,2,ptr,cols,values)
+let x = d.vector(comm,2,t.array([x0],"float64"))
+let info = d.info(a)
+print(rank,"halo",info["ghosts"],info["sent_values"])
+let result = d.spmv(comm,a,x)
+print(rank,"product",t.tolist(d.local(result)))

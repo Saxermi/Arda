@@ -1,0 +1,15 @@
+import calc as c
+import numc as n
+import tensor as t
+import complex as z
+
+let large = 1e308
+let smallest = 1e-300 * 5e-24
+let ordinary = c.ifft(n.array([[2.0, 0.0], [2.0, 0.0]]))
+let wide = c.ifft(n.array([[large, 0.0], [large, 0.0]]))
+let narrow = c.ifft(n.array([[smallest, 0.0], [smallest, 0.0]]))
+let typed_wide = t.ifft(t.array([large, large], "float64"))
+t.save("ifft_result.atn", t.array([
+    ordinary[0][0], ordinary[1][0], wide[0][0], wide[1][0], narrow[0][0], narrow[1][0],
+    z.real(t.at(typed_wide, [0])), z.real(t.at(typed_wide, [1]))
+], "float64"))

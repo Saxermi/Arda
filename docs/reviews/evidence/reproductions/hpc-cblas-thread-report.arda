@@ -1,0 +1,13 @@
+import tensor as t
+import compute as c
+let a = t.zeros([1024,1024],"float64")+2.0
+let b = t.zeros([1024,1024],"float64")+3.0
+for i in range(10):
+    let out = t.matmul(a,b)
+    if t.at(out,[17,31]) != 6144:
+        throw {"code":"reference","message":"unexpected packed product"}
+    collect()
+let p = c.plan("matmul",a,b,{"kernel":"cblas"})
+let r = c.execute(p,a,b)
+print(c.cpu()["auto_matmul"],c.cpu()["last_packed_matmul_threads"],c.last_run()["threads"],
+      t.sum(r) == 6442450944.0)

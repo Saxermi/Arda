@@ -1,7 +1,11 @@
 #include "solver.h"
 #include "poisson.h"
 #include "pde.h"
+#include "verification.h"
+#include "residual.h"
+#include <fenv.h>
 #include <float.h>
+#include <limits.h>
 
 #define A(o) ((o)->as.array)
 
@@ -15,7 +19,7 @@ static long double max_abs(size_t n, const double *x) {
     return largest;
 }
 
-static long double infinity_norm(Obj *op, const LinopContext *context, size_t m, size_t n) {
+static long double infinity_norm(const Obj *op, const LinopContext *context, size_t m, size_t n) {
     long double largest = 0;
     if (context->csr) {
         const Sparse *s = &context->csr->as.sparse;
@@ -108,6 +112,40 @@ static long double norm_value(Norm norm) {
     return norm.max * sqrtl(norm.squares);
 }
 
+/* Frobenius is a computable upper bound on the spectral norm. For the
+ * symmetric stencil operators the maximum row sum is a bound as well. */
+static long double spectral_scale(const LinopContext *ctx, size_t m, size_t n, const char **kind) {
+    const Obj *object = ctx->op;
+    if (object->type == O_LINOP) {
+        *kind = object->as.linop.kind == LINOP_DIAGONAL ? "spectral" : "symmetric_row_sum";
+        return infinity_norm(object, ctx, m, n);
+    }
+    *kind = "frobenius";
+    Norm coefficients = {0};
+    if (ctx->csr) {
+        const Sparse *s = &ctx->csr->as.sparse;
+        for (size_t i = 0; i < s->nnz; i++)
+            add_norm(&coefficients, fabs(s->values[i]));
+    } else {
+        for (size_t i = 0; i < m; i++)
+            for (size_t j = 0; j < n; j++)
+                add_norm(&coefficients, fabs(linop_dense_at(object, i, j)));
+    }
+    return norm_value(coefficients);
+}
+
+/* Evaluate (d * 2^de) / ((||A|| + |lambda|) * x * 2^xe). */
+static long double normwise_ratio(long double d, int de, long double x, int xe, long double scale,
+                                  double re, double im) {
+    long double lambda = fmax(fabs(re), fabs(im));
+    long double magnitude = fmaxl(scale, lambda);
+    if (!magnitude)
+        return d ? INFINITY : 0;
+    int e = ilogbl(magnitude);
+    long double denominator = x * (scalbnl(scale, -e) + hypotl(scalbnl(re, -e), scalbnl(im, -e)));
+    return scalbnl(d / denominator, de - xe - e);
+}
+
 /* Compute r*scale/(a*x+b) without forming an overflowing denominator or
  * residual. The common power-of-two scaling also works with binary64 long double. */
 static long double backward_error(long double r, long double scale, long double a, long double x,
@@ -138,35 +176,154 @@ static double diagonal_condition(Obj *op) {
     return smallest ? largest / smallest : INFINITY;
 }
 
-static long double linear_check(VM *v, Obj *object, const LinopContext *ctx, LinearOperator op,
-                                double *b, double *x, double *r, Val rhs, Val solution,
-                                SolverOptions opts, Obj *result) {
+/* The explicit products feed the residual expansion before any narrowing to
+ * Float64. Other structured kernels retain their arithmetic. Bound their
+ * rounding from absolute coefficient scales, including intermediate stores. */
+typedef struct {
+    const LinopContext *ctx;
+    LinearOperator op;
+    const double *input, *rounded;
+    ResidualSum *columns;
+    long double error;
+    bool transpose;
+} CheckedProduct;
+
+static long double structured_error(const LinopContext *ctx, LinearOperator op, const double *x,
+                                    bool transpose) {
+    size_t count = transpose ? op.rows : op.cols;
+    long double xmax = max_abs(count, x);
+    const Obj *object = ctx->op;
+    const Obj *first = object->as.linop.first, *second = object->as.linop.second;
+    long double inner, outer = 1;
+    size_t operations;
+    switch (object->as.linop.kind) {
+    case LINOP_LOWRANK:
+        if (!A(first).cols)
+            return 0;
+        if (transpose) {
+            const Obj *swap = first;
+            first = second;
+            second = swap;
+        }
+        inner = count * max_abs(A(second).n, A(second).data);
+        outer = (size_t)A(first).cols * max_abs(A(first).n, A(first).data);
+        operations = count + (size_t)A(first).cols;
+        break;
+    case LINOP_KRON: {
+        size_t ca = transpose ? A(first).rows : A(first).cols;
+        size_t cb = transpose ? A(second).rows : A(second).cols;
+        long double a = ca * max_abs(A(first).n, A(first).data);
+        long double b = cb * max_abs(A(second).n, A(second).data);
+        inner = fminl(a, b);
+        outer = fmaxl(a, b); // Bounds either order of the two contractions.
+        operations = ca + cb;
+        break;
+    }
+    default:
+        inner = infinity_norm(object, ctx, op.rows, op.cols);
+        operations = (size_t)object->as.linop.grid_rank * 8;
+        break;
+    }
+    if (!inner || !outer || !xmax)
+        return 0;
+    long double steps = 32 * ((long double)operations + 2);
+    return steps * DBL_EPSILON * inner * outer * xmax + steps * DBL_TRUE_MIN * (1 + outer);
+}
+
+static CheckedProduct checked_product(const LinopContext *ctx, LinearOperator op, const double *x,
+                                      double *rounded, ResidualSum *columns, bool transpose) {
+    CheckedProduct p = {.ctx = ctx, .op = op, .input = x, .transpose = transpose};
+    const Obj *object = ctx->op;
+    int kind = object->type == O_LINOP ? object->as.linop.kind : -1;
+    if (kind == LINOP_KRON || kind == LINOP_LOWRANK || kind == LINOP_POISSON ||
+        kind == LINOP_CARTESIAN) {
+        LinearApply apply = transpose ? op.apply_transpose : op.apply;
+        apply(op.context, x, 1, rounded, 1);
+        p.rounded = rounded;
+        p.error = structured_error(ctx, op, x, transpose);
+    } else if (transpose && ctx->csr) {
+        const Sparse *s = &ctx->csr->as.sparse;
+        memset(columns, 0, s->cols * sizeof(*columns));
+        for (size_t i = 0; i < s->rows; i++)
+            for (size_t j = s->offset[i]; j < s->offset[i + 1]; j++)
+                residual_product(&columns[s->col[j]], s->values[j], x[i], true);
+        p.columns = columns;
+    }
+    return p;
+}
+
+static ResidualSum product_row(const CheckedProduct *p, size_t i) {
+    if (p->rounded)
+        return (ResidualSum){.high = p->rounded[i], .error = p->error};
+    if (p->columns)
+        return p->columns[i];
+    ResidualSum row = {0};
+    if (p->ctx->csr) {
+        const Sparse *s = &p->ctx->csr->as.sparse;
+        for (size_t j = s->offset[i]; j < s->offset[i + 1]; j++)
+            residual_product(&row, s->values[j], p->input[s->col[j]], true);
+        return row;
+    }
+    const Obj *a = p->ctx->op;
+    size_t n = p->transpose ? p->op.rows : p->op.cols;
+    if (a->type != O_LINOP) {
+        for (size_t j = 0; j < n; j++) {
+            double element = p->transpose ? linop_dense_at(a, j, i) : linop_dense_at(a, i, j);
+            residual_product(&row, element, p->input[j], true);
+        }
+        return row;
+    }
+    const Obj *first = a->as.linop.first, *second = a->as.linop.second;
+    if (a->as.linop.kind == LINOP_DIAGONAL) {
+        residual_product(&row, A(first).data[i], p->input[i], true);
+    } else if (a->as.linop.kind == LINOP_BANDED) {
+        int lower = p->transpose ? a->as.linop.upper : a->as.linop.lower;
+        int upper = p->transpose ? a->as.linop.lower : a->as.linop.upper;
+        size_t start = i > (size_t)lower ? i - (size_t)lower : 0;
+        for (size_t j = start; j < n && j <= i + (size_t)upper; j++) {
+            size_t r = p->transpose ? j : i, c = p->transpose ? i : j;
+            size_t band = (size_t)a->as.linop.upper + r - c;
+            residual_product(&row, linop_dense_at(first, band, c), p->input[j], true);
+        }
+    } else {
+        const Obj *col = p->transpose ? second : first, *line = p->transpose ? first : second;
+        for (size_t j = 0; j < n; j++)
+            residual_product(&row, i >= j ? A(col).data[i - j] : A(line).data[j - i], p->input[j],
+                             true);
+    }
+    return row;
+}
+
+typedef struct {
+    long double value, upper;
+} Check;
+
+static Check defect_ratio(ResidualNorm error, long double scale, long double lower, size_t count) {
+    long double value =
+        !scale && error.upper && !error.value ? INFINITY : relative(error.value, scale);
+    return (Check){value, residual_ratio_bound(error.upper, lower, count)};
+}
+
+static Check linear_check(VM *v, Obj *object, const LinopContext *ctx, LinearOperator op, double *b,
+                          double *x, double *r, Val rhs, Val solution, SolverOptions opts,
+                          Obj *result, bool *zero_rhs) {
     size_t m = op.rows, n = op.cols;
     solver_read_vector(v, rhs, m, b);
     solver_read_vector(v, solution, n, x);
-    op.apply(op.context, x, 1, r, 1);
-    long double bmax = max_abs(m, b), axmax = max_abs(m, r);
-    long double scale = fmaxl(bmax, axmax);
-    long double residual = INFINITY, absolute = INFINITY, backward = NAN;
-    long double norm = infinity_norm(object, ctx, m, n);
-    if (isfinite(scale)) {
-        Norm delta = {0}, right = {0};
-        if (!scale)
-            scale = 1;
-        for (size_t i = 0; i < m; i++) {
-            long double lhs = b[i], ax = r[i], difference = lhs - ax;
-            long double scaled =
-                isfinite(difference) ? difference / scale : lhs / scale - ax / scale;
-            add_norm(&delta, fabsl(scaled));
-            add_norm(&right, fabsl(lhs / scale));
-        }
-        long double rnorm = norm_value(delta);
-        absolute = rnorm * scale;
-        long double bnorm = norm_value(right);
-        residual = bmax ? (bnorm ? rnorm / bnorm : INFINITY) : absolute;
-        backward = backward_error(delta.max, scale, norm, max_abs(n, x), bmax);
+    CheckedProduct product = checked_product(ctx, op, x, r, NULL, false);
+    ResidualNorm error = {0};
+    long double inf_error = 0;
+    for (size_t i = 0; i < m; i++) {
+        ResidualSum row = product_row(&product, i);
+        residual_accumulate(&row, -b[i]);
+        residual_norm_add(&error, row);
+        inf_error = fmaxl(inf_error, fabsl(row.high + row.low));
     }
-    metric(v, result, "absolute_residual", absolute);
+    long double bnorm = linear_norm(m, b, 1), bmax = max_abs(m, b);
+    *zero_rhs = bmax == 0;
+    long double norm = infinity_norm(object, ctx, m, n);
+    long double backward = backward_error(inf_error, 1, norm, max_abs(n, x), bmax);
+    metric(v, result, "absolute_residual", error.value);
     metric(v, result, "backward_error_inf", backward);
     metric(v, result, "operator_norm_inf", norm);
     double condition = NAN;
@@ -176,11 +333,11 @@ static long double linear_check(VM *v, Obj *object, const LinopContext *ctx, Lin
         else {
             Obj *checkpoint = v->objects;
             condition = dense_condition_inf(v, object);
-            solver_discard_since(v, checkpoint);
+            discard_unpublished_buffers(v, checkpoint);
         }
     }
     metric(v, result, "condition_inf", condition);
-    return residual;
+    return defect_ratio(error, *zero_rhs ? 1 : bnorm, *zero_rhs ? 1 : bnorm, m);
 }
 
 static void eigenvector(VM *v, Val value, size_t n, double *real, double *imaginary, bool complex) {
@@ -198,32 +355,90 @@ static void eigenvector(VM *v, Val value, size_t n, double *real, double *imagin
     }
 }
 
-long double solver_eigen_residual(LinearOperator op, double re, double im, const double *x,
-                                  const double *y, long double xnorm, double *ax, double *ay) {
+static long double eigen_residual(LinearOperator op, double re, double im, const double *x,
+                                  const double *y, double *ax, double *ay,
+                                  long double operator_scale, long double *normwise) {
+    if (normwise)
+        *normwise = INFINITY;
     size_t n = op.cols;
     op.apply(op.context, x, 1, ax, 1);
     if (y)
         op.apply(op.context, y, 1, ay, 1);
-    long double anorm = linear_norm(n, ax, 1);
-    if (y)
-        anorm = hypotl(anorm, linear_norm(n, ay, 1));
-    for (size_t i = 0; i < n; i++) {
-        long double a = (long double)ax[i] - (long double)re * x[i];
-        if (y) {
-            a += (long double)im * y[i];
-            long double b = (long double)ay[i] - (long double)re * y[i] - (long double)im * x[i];
-            ay[i] = (double)b;
-        }
-        ax[i] = (double)a;
+    long double axmax = max_abs(n, ax);
+    long double xmax = max_abs(n, x);
+    if (y) {
+        axmax = fmaxl(axmax, max_abs(n, ay));
+        xmax = fmaxl(xmax, max_abs(n, y));
     }
-    long double diff = linear_norm(n, ax, 1);
-    if (y)
-        diff = hypotl(diff, linear_norm(n, ay, 1));
-    return relative(diff, anorm + hypotl(re, im) * xnorm);
+    if (!isfinite(axmax) || !isfinite(xmax) || !xmax)
+        return INFINITY;
+
+    /* Scale both sides by the same power of two. Compute lambda times the
+     * vector in that scale, without forming a range-limited product first. */
+    int x_exp = ilogbl(xmax), a_exp = axmax ? ilogbl(axmax) : INT_MIN;
+    double lambda = fmax(fabs(re), fabs(im));
+    int l_exp = lambda ? x_exp + ilogb(lambda) : INT_MIN;
+    int scale = a_exp > l_exp ? a_exp : l_exp;
+    if (scale == INT_MIN) {
+        if (normwise)
+            *normwise = 0;
+        return 0;
+    }
+    long double lr = scalbnl(re, x_exp - scale), li = scalbnl(im, x_exp - scale);
+    Norm original = {0}, applied = {0}, difference = {0};
+    for (size_t i = 0; i < n; i++) {
+        long double u = scalbnl(x[i], -x_exp), au = scalbnl(ax[i], -scale);
+        add_norm(&original, fabsl(u));
+        add_norm(&applied, fabsl(au));
+        if (y) {
+            long double z = scalbnl(y[i], -x_exp), az = scalbnl(ay[i], -scale);
+            add_norm(&original, fabsl(z));
+            add_norm(&applied, fabsl(az));
+            add_norm(&difference, fabsl((au - lr * u) + li * z));
+            add_norm(&difference, fabsl((az - lr * z) - li * u));
+        } else
+            add_norm(&difference, fabsl(au - lr * u));
+    }
+    long double delta = norm_value(difference), vector = norm_value(original);
+    if (normwise)
+        *normwise = normwise_ratio(delta, scale, vector, x_exp, operator_scale, re, im);
+    return relative(delta, norm_value(applied) + hypotl(lr, li) * vector);
 }
 
-static long double eigen_check(VM *v, LinearOperator op, Val eigenvalue, Val vector, double *w,
-                               bool complex, Obj *out) {
+long double solver_eigen_residual(LinearOperator op, double re, double im, const double *x,
+                                  const double *y, double *ax, double *ay) {
+    return eigen_residual(op, re, im, x, y, ax, ay, 0, NULL);
+}
+
+static bool exact_scale(size_t n, double *x, double *y, int shift) {
+    for (size_t i = 0; i < n; i++) {
+        double a = scalbn(x[i], shift), b = y ? scalbn(y[i], shift) : 0;
+        if (!isfinite(a) || scalbn(a, -shift) != x[i] ||
+            (y && (!isfinite(b) || scalbn(b, -shift) != y[i])))
+            return false;
+    }
+    for (size_t i = 0; i < n; i++) {
+        x[i] = scalbn(x[i], shift);
+        if (y)
+            y[i] = scalbn(y[i], shift);
+    }
+    return true;
+}
+
+static Check normwise_defect(ResidualNorm error, long double vector_norm, int shift,
+                             long double scale, double real, double imaginary, size_t count) {
+    long double value = normwise_ratio(error.value, -shift, vector_norm, 0, scale, real, imaginary);
+    long double upper = normwise_ratio(error.upper, -shift, vector_norm, 0, scale, real, imaginary);
+    if (!isfinite(error.upper) || !isfinite(upper))
+        return (Check){value, INFINITY};
+    if (error.upper)
+        upper = residual_ratio_bound(upper, 1, count);
+    return (Check){value, upper};
+}
+
+static Check eigen_check(VM *v, const LinopContext *ctx, LinearOperator op, Val eigenvalue,
+                         Val vector, double *w, bool complex, Obj *out, long double operator_scale,
+                         Check *normwise) {
     size_t n = op.cols;
     double *x = w, *ax = w + n, *y = complex ? ax + n : NULL, *ay = complex ? y + n : NULL;
     double re = isobj(eigenvalue, O_COMPLEX) ? eigenvalue.o->as.cplx.re : asnum(v, eigenvalue);
@@ -231,17 +446,75 @@ static long double eigen_check(VM *v, LinearOperator op, Val eigenvalue, Val vec
     if (!isfinite(re) || !isfinite(im))
         vmerror_kind(v, "domain", "eigenvalue must be finite");
     eigenvector(v, vector, n, x, y, complex);
-    long double xnorm = linear_norm(n, x, 1);
-    if (complex)
-        xnorm = hypotl(xnorm, linear_norm(n, y, 1));
-    if (!(xnorm > 0) || !isfinite(xnorm))
-        vmerror_kind(v, "domain", "eigenvector must have a finite nonzero norm");
+    long double xmax = max_abs(n, x);
+    if (y)
+        xmax = fmaxl(xmax, max_abs(n, y));
+    if (!(xmax > 0) || !isfinite(xmax))
+        vmerror_kind(v, "domain", "eigenvector must be finite and nonzero");
+    long double xnorm = hypotl(linear_norm(n, x, 1), y ? linear_norm(n, y, 1) : 0);
     metric(v, out, "vector_norm", xnorm);
-    return solver_eigen_residual(op, re, im, x, y, xnorm, ax, ay);
+
+    int exponent = ilogbl(xmax);
+    double magnitude = fmax(fabs(re), fabs(im));
+    int target = !magnitude ? 900 : magnitude < 0x1p-500 ? 512 : 0;
+    const int scales[] = {target, 0, -64};
+    for (size_t s = 0; s < sizeof scales / sizeof *scales; s++) {
+        if (s == 1 && target == 0)
+            continue;
+        if (!exact_scale(n, x, y, scales[s] - exponent))
+            continue;
+        exponent = scales[s];
+        CheckedProduct real = checked_product(ctx, op, x, ax, NULL, false);
+        CheckedProduct imag =
+            y ? checked_product(ctx, op, y, ay, NULL, false) : (CheckedProduct){0};
+        ResidualNorm applied = {0}, error = {0};
+        for (size_t i = 0; i < n; i++) {
+            ResidualSum row = product_row(&real, i);
+            residual_norm_add(&applied, row);
+            residual_product(&row, -re, x[i], true);
+            if (y)
+                residual_product(&row, im, y[i], true);
+            residual_norm_add(&error, row);
+            if (y) {
+                row = product_row(&imag, i);
+                residual_norm_add(&applied, row);
+                residual_product(&row, -re, y[i], true);
+                residual_product(&row, -im, x[i], true);
+                residual_norm_add(&error, row);
+            }
+        }
+        long double input = hypotl(linear_norm(n, x, 1), y ? linear_norm(n, y, 1) : 0);
+        long double lambda_norm = hypotl(re, im) * input;
+        Check legacy =
+            defect_ratio(error, applied.value + lambda_norm, applied.lower + lambda_norm, 2 * n);
+        if (normwise)
+            *normwise = normwise_defect(error, input, 0, operator_scale, re, im, 2 * n);
+        if (isfinite(legacy.upper) || (normwise && isfinite(normwise->upper)))
+            return legacy;
+    }
+    if (normwise)
+        *normwise = (Check){INFINITY, INFINITY};
+    return (Check){INFINITY, INFINITY};
 }
 
-static long double svd_check(VM *v, LinearOperator op, Val sigma, Val left, Val right, double *w,
-                             Obj *out) {
+static Check singular_defect(CheckedProduct product, const double *target, size_t n, double sigma,
+                             long double scale, long double both_norm, Check *bound) {
+    ResidualNorm applied = {0}, error = {0};
+    for (size_t i = 0; i < n; i++) {
+        ResidualSum row = product_row(&product, i);
+        residual_norm_add(&applied, row);
+        residual_product(&row, -sigma, target[i], true);
+        residual_norm_add(&error, row);
+    }
+    if (bound)
+        *bound = normwise_defect(error, both_norm, 0, scale, sigma, 0, n);
+    long double target_norm = sigma * linear_norm(n, target, 1);
+    return defect_ratio(error, applied.value + target_norm, applied.lower + target_norm, n);
+}
+
+static Check svd_check(VM *v, const LinopContext *ctx, LinearOperator op, Val sigma, Val left,
+                       Val right, double *w, ResidualSum *columns, Obj *out,
+                       long double operator_scale, Check *normwise) {
     size_t m = op.rows, n = op.cols;
     double *u = w, *x = u + m, *av = x + n, *atu = av + m;
     double s = asnum(v, sigma);
@@ -252,21 +525,42 @@ static long double svd_check(VM *v, LinearOperator op, Val sigma, Val left, Val 
     long double unorm = linear_norm(m, u, 1), xnorm = linear_norm(n, x, 1);
     if (!(unorm > 0 && xnorm > 0) || !isfinite(unorm) || !isfinite(xnorm))
         vmerror_kind(v, "domain", "singular vectors must have finite nonzero norms");
-    op.apply(op.context, x, 1, av, 1);
-    op.apply_transpose(op.context, u, 1, atu, 1);
-    long double lscale = linear_norm(m, av, 1) + (long double)s * unorm;
-    long double rscale = linear_norm(n, atu, 1) + (long double)s * xnorm;
-    for (size_t i = 0; i < m; i++)
-        av[i] = (double)((long double)av[i] - (long double)s * u[i]);
-    for (size_t i = 0; i < n; i++)
-        atu[i] = (double)((long double)atu[i] - (long double)s * x[i]);
-    long double lres = relative(linear_norm(m, av, 1), lscale);
-    long double rres = relative(linear_norm(n, atu, 1), rscale);
     long double norm_error = fmaxl(fabsl(unorm - 1), fabsl(xnorm - 1));
-    metric(v, out, "left_residual", lres);
-    metric(v, out, "right_residual", rres);
+    long double norm_upper =
+        residual_upward_add(norm_error, residual_norm_margin(m + n) * fmaxl(unorm, xnorm));
     metric(v, out, "normalization_error", norm_error);
-    return isfinite(lres) && isfinite(rres) ? fmaxl(norm_error, fmaxl(lres, rres)) : INFINITY;
+
+    int headroom = !s ? 900 : s < 0x1p-500 ? 512 : 0;
+    const int shifts[] = {headroom, 0, -64};
+    int shift = 0;
+    Check lhs = {INFINITY, INFINITY}, rhs = lhs, upper_left = lhs, upper_right = lhs;
+    for (size_t i = 0; i < sizeof shifts / sizeof *shifts; i++) {
+        if (i != 0 && shifts[i] == shift)
+            continue;
+        if (!exact_scale(m + n, u, NULL, shifts[i] - shift))
+            continue;
+        shift = shifts[i];
+        long double both = scalbnl(fmaxl(unorm, xnorm), shift);
+        CheckedProduct forward = checked_product(ctx, op, x, av, NULL, false);
+        lhs =
+            singular_defect(forward, u, m, s, operator_scale, both, normwise ? &upper_left : NULL);
+        CheckedProduct transpose = checked_product(ctx, op, u, atu, columns, true);
+        rhs = singular_defect(transpose, x, n, s, operator_scale, both,
+                              normwise ? &upper_right : NULL);
+        if (normwise ? isfinite(upper_left.upper) && isfinite(upper_right.upper)
+                     : isfinite(lhs.upper) && isfinite(rhs.upper))
+            break;
+    }
+    metric(v, out, "left_residual", lhs.value);
+    metric(v, out, "right_residual", rhs.value);
+    if (normwise) {
+        metric(v, out, "normwise_left_residual", upper_left.value);
+        metric(v, out, "normwise_right_residual", upper_right.value);
+        *normwise = (Check){fmaxl(norm_error, fmaxl(upper_left.value, upper_right.value)),
+                            fmaxl(norm_upper, fmaxl(upper_left.upper, upper_right.upper))};
+    }
+    return (Check){fmaxl(norm_error, fmaxl(lhs.value, rhs.value)),
+                   fmaxl(norm_upper, fmaxl(lhs.upper, rhs.upper))};
 }
 
 Val solver_verify(VM *v, int which, int argc, Val *args) {
@@ -275,7 +569,21 @@ Val solver_verify(VM *v, int which, int argc, Val *args) {
     Obj *object = solver_operator(v, args[0]);
     int needed = which == 2 ? 4 : 3;
     Val settings = argc > needed ? args[needed] : nil();
-    SolverOptions opts = solver_options(v, settings);
+    Entry *criterion = NULL, *absolute = NULL;
+    if (isobj(settings, O_MAP)) {
+        Table *table = &settings.o->as.map.tab;
+        if (which == 0)
+            absolute = tablefind(table, "atol");
+        else
+            criterion = tablefind(table, "normwise");
+    }
+    if (criterion && criterion->val.t != V_BOOL)
+        vmerror_kind(v, "type", "normwise verification option must be Boolean");
+    bool normwise = criterion && criterion->val.n;
+    double atol = absolute ? asnum(v, absolute->val) : 0;
+    if (!isfinite(atol) || atol < 0)
+        vmerror_kind(v, "domain", "verification atol must be finite and nonnegative");
+    SolverOptions opts = solver_options_with_extra(v, settings, !!criterion + !!absolute);
     check_options(v, settings, opts, which);
     size_t m, n;
     linop_shape(v, object, &m, &n);
@@ -283,7 +591,9 @@ Val solver_verify(VM *v, int which, int argc, Val *args) {
         vmerror_kind(v, "shape", "invalid verification operator dimensions");
     bool complex = which == 1 && (isobj(args[1], O_COMPLEX) || isobj(args[2], O_MAP));
     size_t count = which == 0 ? 2 * m + n : which == 2 ? 2 * (m + n) : (complex ? 4 : 2) * n;
-    size_t bytes = count * sizeof(double), extra = 0, op_bytes = linop_workspace(v, object);
+    size_t column_bytes = which == 2 && object->type == O_SPARSE ? n * sizeof(ResidualSum) : 0;
+    size_t bytes = count * sizeof(double), extra = 0;
+    size_t op_bytes = column_bytes ? 0 : linop_workspace(v, object, which == 2);
     if (opts.condition) {
         bool diagonal = object->type == O_LINOP && object->as.linop.kind == LINOP_DIAGONAL;
         if (!diagonal && (object->type != O_ARRAY || m != n || n > 128))
@@ -297,23 +607,59 @@ Val solver_verify(VM *v, int which, int argc, Val *args) {
     if (extra > opts.workspace_limit || bytes > opts.workspace_limit - extra ||
         op_bytes > opts.workspace_limit - extra - bytes)
         vmerror_kind(v, "memory_budget", "condition estimation exceeds solver workspace_bytes");
-    Obj *buf = solver_workspace(v, bytes, op_bytes, extra, &opts);
+    Obj *buf = solver_workspace(v, bytes, op_bytes + column_bytes, extra, &opts);
+    Obj *columns = column_bytes ? buffer_new(v, column_bytes) : NULL;
     double *work = (double *)buf->as.buffer.data;
     LinopContext context;
-    LinearOperator op = linop_open(v, object, &context);
+    LinearOperator op = linop_open(v, object, &context, which == 2 && !column_bytes);
     Obj *out = newobj(v, O_MAP);
-    long double residual;
+    Check residual, alternative;
+    long double a_scale = 0;
+    bool zero_rhs = false;
+    if (normwise) {
+        const char *scale_kind;
+        a_scale = spectral_scale(&context, m, n, &scale_kind);
+        if (!isfinite(a_scale))
+            vmerror_kind(v, "unavailable",
+                         "normwise verification needs a supported operator scale");
+        metric(v, out, "operator_scale", a_scale);
+        sparse_result_field(v, out, "operator_scale_kind", objval(string(v, scale_kind)));
+    }
     if (which == 0)
         residual = linear_check(v, object, &context, op, work, work + m, work + m + n, args[1],
-                                args[2], opts, out);
+                                args[2], opts, out, &zero_rhs);
     else if (which == 1)
-        residual = eigen_check(v, op, args[1], args[2], work, complex, out);
+        residual = eigen_check(v, &context, op, args[1], args[2], work, complex, out, a_scale,
+                               normwise ? &alternative : NULL);
     else
-        residual = svd_check(v, op, args[1], args[2], args[3], work, out);
+        residual = svd_check(v, &context, op, args[1], args[2], args[3], work,
+                             columns ? (ResidualSum *)columns->as.buffer.data : NULL, out, a_scale,
+                             normwise ? &alternative : NULL);
     linop_close(v, &context);
+    if (columns)
+        solver_workspace_done(v, columns);
     solver_workspace_done(v, buf);
-    metric(v, out, "residual", residual);
+    metric(v, out, "residual", residual.value);
+    if (normwise)
+        metric(v, out, "normwise_residual", alternative.value);
+    long double threshold = zero_rhs && absolute ? atol : opts.tolerance;
+    Check measured = normwise ? alternative : residual;
+    if (fegetround() != FE_TONEAREST)
+        measured.upper = INFINITY;
+    VerificationCriterion checked = which == 0 ? zero_rhs ? VERIFY_ABSOLUTE_L2 : VERIFY_RELATIVE_L2
+                                    : which == 1
+                                        ? normwise ? VERIFY_EIGEN_NORMWISE : VERIFY_EIGEN_PRODUCT
+                                    : normwise ? VERIFY_SVD_NORMWISE
+                                               : VERIFY_SVD_PRODUCT;
     sparse_result_field(v, out, "verified",
-                        boolean(isfinite(residual) && residual <= opts.tolerance));
+                        boolean(isfinite(measured.value) && measured.value <= threshold &&
+                                measured.upper <= threshold));
+    /* The default zero-RHS result retains its legacy verdict. Exportable
+     * verification of an absolute residual requires an explicit atol. */
+    sparse_result_field(v, out, "verification",
+                        zero_rhs && !absolute
+                            ? nil()
+                            : verification_receipt(v, checked, measured.value, measured.upper,
+                                                   threshold, "portable", 1));
     return objval(out);
 }

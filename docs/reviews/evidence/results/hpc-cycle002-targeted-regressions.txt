@@ -1,0 +1,53 @@
+test_map_filter_and_reduce_release_consumed_blocks (test_beyond_ram.BeyondRamTests.test_map_filter_and_reduce_release_consumed_blocks) ... ok
+test_matmul_uses_bounded_workspace_and_handles_empty_inner_axis (test_beyond_ram.BeyondRamTests.test_matmul_uses_bounded_workspace_and_handles_empty_inner_axis) ... ok
+test_spmv_batches_sparse_rows_within_the_original_workspace (test_beyond_ram.BeyondRamTests.test_spmv_batches_sparse_rows_within_the_original_workspace) ... ok
+test_spmv_validates_csr_before_replacing_result (test_beyond_ram.BeyondRamTests.test_spmv_validates_csr_before_replacing_result) ... ok
+test_svg_geometry_and_downsampling (test_beyond_ram.BeyondRamTests.test_svg_geometry_and_downsampling) ... ok
+test_transformation_rollback_and_empty_selection (test_beyond_ram.BeyondRamTests.test_transformation_rollback_and_empty_selection) ... ok
+test_vtk_layout_endian_and_export_quota (test_beyond_ram.BeyondRamTests.test_vtk_layout_endian_and_export_quota) ... ok
+test_fused_multiply_add_requires_explicit_selection (test_cpu_kernels.CpuKernelTests.test_fused_multiply_add_requires_explicit_selection) ... ok
+test_matmul_dispatch_and_unaligned_rectangular_tails (test_cpu_kernels.CpuKernelTests.test_matmul_dispatch_and_unaligned_rectangular_tails) ... ok
+test_opt_in_threads_preserve_results_and_keep_small_calls_serial (test_cpu_kernels.CpuKernelTests.test_opt_in_threads_preserve_results_and_keep_small_calls_serial) ... ok
+test_packed_team_is_observed_or_unknown (test_cpu_kernels.CpuKernelTests.test_packed_team_is_observed_or_unknown) ... ok
+test_vector_math_is_opt_in_and_preserves_tracked_path (test_cpu_kernels.CpuKernelTests.test_vector_math_is_opt_in_and_preserves_tracked_path) ... ok
+test_aot_object_links_against_c_and_preserves_order (test_feanor_backends.FeanorBackendTests.test_aot_object_links_against_c_and_preserves_order) ... skipped 'LLVM=1 required'
+test_interruptible_pointwise_ir_preserves_results_and_reports_one_worker (test_feanor_backends.FeanorBackendTests.test_interruptible_pointwise_ir_preserves_results_and_reports_one_worker) ... ok
+test_jit_guards_cache_and_bytecode_fallback (test_feanor_backends.FeanorBackendTests.test_jit_guards_cache_and_bytecode_fallback) ... ok
+test_symbolic_domains_rewrites_and_lifetime (test_feanor_backends.FeanorBackendTests.test_symbolic_domains_rewrites_and_lifetime) ... ok
+test_trace_and_budgeted_parallel_schedule (test_feanor_backends.FeanorBackendTests.test_trace_and_budgeted_parallel_schedule) ... ok
+
+----------------------------------------------------------------------
+Ran 17 tests in 0.090s
+
+OK (skipped=1)
+test_fused_multiply_add_requires_explicit_selection (test_cpu_kernels.CpuKernelTests.test_fused_multiply_add_requires_explicit_selection) ... ok
+test_matmul_dispatch_and_unaligned_rectangular_tails (test_cpu_kernels.CpuKernelTests.test_matmul_dispatch_and_unaligned_rectangular_tails) ... ok
+test_opt_in_threads_preserve_results_and_keep_small_calls_serial (test_cpu_kernels.CpuKernelTests.test_opt_in_threads_preserve_results_and_keep_small_calls_serial) ... ok
+test_packed_team_is_observed_or_unknown (test_cpu_kernels.CpuKernelTests.test_packed_team_is_observed_or_unknown) ... ok
+test_vector_math_is_opt_in_and_preserves_tracked_path (test_cpu_kernels.CpuKernelTests.test_vector_math_is_opt_in_and_preserves_tracked_path) ... ok
+test_aot_object_links_against_c_and_preserves_order (test_feanor_backends.FeanorBackendTests.test_aot_object_links_against_c_and_preserves_order) ... skipped 'LLVM=1 required'
+test_interruptible_pointwise_ir_preserves_results_and_reports_one_worker (test_feanor_backends.FeanorBackendTests.test_interruptible_pointwise_ir_preserves_results_and_reports_one_worker) ... ok
+test_jit_guards_cache_and_bytecode_fallback (test_feanor_backends.FeanorBackendTests.test_jit_guards_cache_and_bytecode_fallback) ... ok
+test_symbolic_domains_rewrites_and_lifetime (test_feanor_backends.FeanorBackendTests.test_symbolic_domains_rewrites_and_lifetime) ... ok
+test_trace_and_budgeted_parallel_schedule (test_feanor_backends.FeanorBackendTests.test_trace_and_budgeted_parallel_schedule) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.132s
+
+OK (skipped=1)
+test_fused_multiply_add_requires_explicit_selection (test_cpu_kernels.CpuKernelTests.test_fused_multiply_add_requires_explicit_selection) ... ok
+test_matmul_dispatch_and_unaligned_rectangular_tails (test_cpu_kernels.CpuKernelTests.test_matmul_dispatch_and_unaligned_rectangular_tails) ... ok
+test_opt_in_threads_preserve_results_and_keep_small_calls_serial (test_cpu_kernels.CpuKernelTests.test_opt_in_threads_preserve_results_and_keep_small_calls_serial) ... ok
+test_packed_team_is_observed_or_unknown (test_cpu_kernels.CpuKernelTests.test_packed_team_is_observed_or_unknown) ... ok
+test_vector_math_is_opt_in_and_preserves_tracked_path (test_cpu_kernels.CpuKernelTests.test_vector_math_is_opt_in_and_preserves_tracked_path) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.036s
+
+OK
+test_packed_csr_ingress_copies_and_validates_collectively (mpi_ancalagon.AncalagonMPITests.test_packed_csr_ingress_copies_and_validates_collectively) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.293s
+
+OK

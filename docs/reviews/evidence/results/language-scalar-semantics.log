@@ -1,0 +1,19 @@
+word-not-membership law nae
+word-not-equality law nae
+chain runtime_error expected number, got bool
+explicit-comparisons nae
+float-text-round-trip nae 1 law
+type-after-num-round-trip float int
+int64-comparison nae nae
+nan-comparison law nae law law
+ordered-range-membership nae law
+word-not-membership law nae
+word-not-equality law nae
+chain runtime_error expected number, got bool
+explicit-comparisons nae
+float-text-round-trip nae 1 law
+type-after-num-round-trip float int
+int64-comparison nae nae
+nan-comparison law nae law law
+ordered-range-membership nae law
+nextafter(1,2) 0x1.0000000000001p+0

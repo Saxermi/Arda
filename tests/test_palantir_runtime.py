@@ -12,6 +12,55 @@ import test_arda
 class PalantirTests(unittest.TestCase):
     run_code = test_arda.ArdaTests.run_code
 
+    def test_managed_limit_rechecks_a_fresh_graph(self):
+        reproduction = (Path(__file__).resolve().parents[1] /
+                        "docs/reviews/evidence/reproductions/runtime-managed-budget-recovery.arda")
+        script = reproduction.read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "test.arda"
+
+            def run(source, *flags):
+                path.write_text(source, encoding="utf-8")
+                return subprocess.run([test_arda.BIN, *flags, path], text=True,
+                                      capture_output=True, timeout=15)
+
+            def result_bytes(result):
+                self.assertEqual(result.returncode, 0, result.stderr)
+                return int(result.stdout.splitlines()[-1].split()[2])
+
+            dropped = "    interim = nil\n"
+            fresh = script.replace(dropped, dropped + "    collect()\n    collect()\n")
+            retained = script.replace(dropped, "").replace("len(controls))",
+                                                            "len(controls), nc.shape(interim))")
+            baseline = result_bytes(run(fresh))
+            live_both = result_bytes(run(retained))
+            self.assertGreater(live_both, baseline)
+            cap = f"--max-vm-bytes={(baseline + live_both) // 2}"
+            for stress in ((), ("--gc-stress",)):
+                recover = run(script, cap, *stress)
+                self.assertEqual(recover.returncode, 0, recover.stderr)
+                self.assertTrue(recover.stdout.rstrip().endswith("[65536] 1024"))
+                fail = run(retained, cap, *stress)
+                self.assertNotEqual(fail.returncode, 0)
+                self.assertIn("managed VM memory limit exceeded", fail.stderr)
+
+    def test_not_precedence_and_comparison_chain_diagnostics(self):
+        self.run_code("""
+            let visits = 0
+            def value():
+                visits = visits + 1
+                return 3
+            print(not 3 in [1,2], !3 in [1,2], (not 3) in [1,2])
+            print(not 1 == 2, not not 3 > 1, (1 < 2) == (3 < 4))
+            print(not value() == 3 and value() == 3, visits)
+            pedo(not 3 in [1,2] or value() == 3, visits)
+        """, "nae law law\nnae nae nae\nlaw 1\nnae 1")
+        for source in ("print(1 < 2 < 3)", "print(1 < 2 == true)", "print(1 == 2 in [2])"):
+            with self.subTest(source=source):
+                self.run_code(source, error="comparison chains require explicit parentheses")
+                self.run_code(source, error="comparison chains require explicit parentheses",
+                              flags=("check",))
+
     def test_collections_and_bounded_ranges(self):
         self.run_code("""
             let a = (1, "x", (3,))

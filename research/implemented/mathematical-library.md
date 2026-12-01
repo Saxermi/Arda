@@ -38,6 +38,11 @@ Each panel evaluates the 15-point Kronrod rule and its embedded seven-point Gaus
 - `stats.exponential_pdf/cdf/sf(x,rate)` require a positive rate. The CDF uses `expm1` near zero. The density and CDF are zero below the support, where the survival probability is one.
 - `random.exponential(generator,rate[,count])` uses the explicit PCG32 stream and inverse CDF `-log1p(-u)/rate`. A batch produces a Float64 vector. Invalid parameters or unrepresentable samples leave the generator unchanged.
 - `stats.variance(x[,ddof])` and `stats.stddev(x[,ddof])` take a finite Float64 vector and divide the scaled sum of squared deviations by `len(x)-ddof`. The integer correction defaults to zero and must be smaller than the vector length. The implementation shifts and scales the samples before Welford accumulation. Both statistics take linear work and constant workspace.
+  `numc.var` and `numc.std` share the accumulator and reduce all elements of a nonempty
+  array or view. They return NaN for nonfinite samples. A variance that exceeds the
+  Float64 range returns infinity in NumC and raises an error in `stats`. Both APIs
+  compute standard deviation before conversion to Float64, so it can be representable
+  even when the variance would overflow or round to zero.
 
 ## Method comparisons
 

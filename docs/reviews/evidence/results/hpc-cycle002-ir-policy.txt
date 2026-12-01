@@ -1,0 +1,15 @@
+Native OpenMP
+full pointwise pointwise 2 2 262144 nae
+budget pointwise pointwise 2 1 131072 nae
+trace pointwise serial_trace 2 1 131072 nae
+active workspace 0
+Native OpenMP --interruptible
+full serial_interruptible serial_interruptible 2 1 131072 nae
+budget serial_interruptible serial_interruptible 2 1 131072 nae
+trace serial_interruptible serial_trace 2 1 131072 nae
+active workspace 0
+Portable
+full pointwise pointwise 2 1 131072 nae
+budget pointwise pointwise 2 1 131072 nae
+trace pointwise serial_trace 2 1 131072 nae
+active workspace 0

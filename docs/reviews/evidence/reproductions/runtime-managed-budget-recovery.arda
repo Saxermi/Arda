@@ -1,0 +1,13 @@
+import numc as nc
+def analyze():
+    let controls = []
+    for i in range(1024):
+        push(controls, [i])
+    collect()
+    print("controls", heap_bytes())
+    let interim = nc.ones(65536)
+    print("with interim", heap_bytes())
+    interim = nil
+    let result = nc.ones(65536)
+    print("with result", heap_bytes(), nc.shape(result), len(controls))
+analyze()

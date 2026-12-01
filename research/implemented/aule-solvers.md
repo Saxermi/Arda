@@ -2,14 +2,21 @@
 
 ## 0.19.0 operator and result contracts
 
-`linop.info(A)` reports shape, Float64 dtype, apply workspace, COO conversion workspace and
+`linop.info(A)` reports shape, Float64 dtype, maximum apply/transpose workspace, COO conversion workspace and
 transpose availability. `linop.apply(A,x)` and `linop.apply_transpose(A,x)` use the same
 operator abstraction as the solvers. Supported representations are rank-two Float64
 `numc` and typed tensors, COO/CSR, and the native structured and Poisson operators.
-The operator may read a signed-stride Float64 view directly. Solvers accept one Float64
-vector as the right-hand side and return a `numc` vector. COO is canonicalized to CSR within
-the existing sparse allocation budget. Structured operands and matrix-free stencils are
-applied directly. [Operator source](../../src/linop.c) · [Structured kernels](structured-computing.md#portable-matrix-operators)
+The operator may read a signed-stride Float64 view directly. Public apply and transpose
+accept a rank-one vector or rank-two matrix of RHS columns, including eligible NumC
+and typed Float64 views backed by the heap or by a stable read-only tensor file.
+Positive, negative and zero strides are read directly without input packing. Output
+is new NumC storage. CSR transpose uses one compensated accumulator per output
+row, shared across RHS columns. Structured operators retain the workspace reported
+by `linop.info`. The call preflights both output and workspace against the tensor
+budget. COO is canonicalized to CSR within the separate sparse budget.
+Tracked AD operands to public apply or transpose raise `ad_capability`.
+Solvers accept one Float64 vector as the right-hand side and return a `numc` vector.
+[Operator source](../../src/linop.c) · [Structured kernels](structured-computing.md#portable-matrix-operators)
 
 ```arda
 tol solver as s
@@ -30,6 +37,20 @@ residual when the denominator is zero. Least-squares methods also report
 may succeed at the normal-equation tolerance for an inconsistent system. Convergence is
 checked against recomputed products. Reported stops include `converged`, `least_squares`,
 `max_iterations`, `numerical_breakdown`, `nonpositive_curvature` and `stagnation`.
+For explicit dense Float64, typed Float64 and CSR, LSQR/LSMR normalize the
+compensated startup direction before narrowing it to Float64. An out-of-range
+raw transpose can retry with an exact power-of-two scaling of the RHS.
+The methods use compensated transpose products and a two-component recomputation of `b-Ax` for the stopping tests. The
+normal-residual computation applies the transpose to both components and carries a
+rounding bound into the test. Where ordinary products leave a stopping decision
+ambiguous, a second pass recovers product rounding errors with fused multiply-add. The reported residuals are estimates of the same
+metrics. A residual estimate below tolerance with an inconclusive bound can produce
+a nonconverged `stagnation` result. Structured operators keep their primal-residual
+check. Their rounded products can report a normal-residual estimate, with no
+stationarity certification. CSR transpose and explicit least-squares verification use
+workspace proportional to the number of columns and charge it to the existing
+budgets. [Verification source](../../src/least_squares.c)
+
 Invalid arguments, incompatible options, and preconditioner setup errors raise error maps.
 
 Common options are `tol` (default 1e-8), `maxiter` (method-specific bounds), `trace` (maximum
@@ -39,6 +60,42 @@ The tensor budget also covers outputs. The COO setup estimate is exposed separat
 the sparse budget charges that conversion. Trace maps are VM objects. Allocated solver
 tensor scratch is cleared on return or exception. User-defined callbacks are an optional
 future extension.
+
+For packed NumC, the least-squares recurrence can use an ordinary
+Float64 transpose when a componentwise magnitude bound shows that the
+rounding uncertainty is small relative to the result and the requested
+tolerance. Otherwise it recomputes the transpose with compensation.
+The startup direction and public `linop.apply_transpose` keep the
+compensated arithmetic. The recurrence reuses its
+startup vector as scratch after copying the initial direction, so this
+path adds no tensor workspace. Outside trace mode, a periodic check first
+bounds each component of the primal and normal residuals using a packed
+product and conservative rounding allowances. An individual component can
+rule out its L2 test. The solver bypasses the full periodic check only
+when it can rule out both stopping criteria.
+
+A packed NumC stop can also be certified using extended-precision row and
+column sums when tracing is off and C `long double` has more precision than
+Float64. The row error bound uses the magnitude of the RHS and the largest
+matrix and solution entries to bound the sum of absolute products. The
+transpose propagates that error across its rows and adds its own rounding
+allowance. Both component bounds include a floor for subnormal operations.
+Multiplying each bound by the square root of its vector length encloses the
+L2 error. For each residual, the error allowance must be at most 1/64 of
+both the measured norm and the stopping threshold. The solver tests the
+upper endpoint against the established stopping rule. Uncertain intervals,
+failed tests, ambiguous primal decisions, tracing and other input layouts
+use the two-component recomputation. Both routes reuse solver workspace.
+Both paths take `O(mn)` work and reuse an `O(n)` column buffer. The bounds
+assume round-to-nearest. The usual dot-product bound uses `γₖ = ku/(1−ku)`
+with `u = LDBL_EPSILON/2`. The dimension cap keeps products of the operation
+count and `u` small. The implementation uses `2(k+2) LDBL_EPSILON` for a
+length-`k` sum of products, plus a normal-range floor for each group of
+roundings. The extra factor accommodates the bound's own arithmetic. The
+recent narrow-range matrix multiplication analysis treats underflow as a
+separate additive error under its own arithmetic assumptions.
+[Higham, §3.1](https://doi.org/10.1137/1.9780898718027.ch3) · [Mary and Mikaitis, 2025](https://doi.org/10.1137/24M1685109)
+
 
 ## Solver API migration
 
@@ -66,7 +123,7 @@ have their own contracts.
 | MINRES | Symmetric, including indefinite | Short symmetric Lanczos recurrence with Givens rotations. The initial implementation uses the unpreconditioned Euclidean norm. |
 | Restarted GMRES | Square with general coefficients | A restart length of 1–256, default 30. Two modified Gram–Schmidt passes, left preconditioning and a final true residual. Workspace grows as `O(nk + k²)` for restart `k`. |
 | BiCGSTAB | Square with general coefficients | Fixed vector count, right preconditioning and breakdown checks. |
-| LSQR and LSMR | Rectangular or square | Golub–Kahan bidiagonalization using apply and transpose. Fixed vector count, no explicit normal-equation matrix. The initial path verifies the data and normal residual every iteration. |
+| LSQR and LSMR | Rectangular or square | Golub–Kahan bidiagonalization using apply and transpose. Fixed vector count, no explicit normal-equation matrix. Checks the recomputed data and normal residual for stopping candidates, periodically, and before publishing a result. |
 
 Use `preconditioner` with `"jacobi"`, `"block_jacobi"`, `"ilu0"` or `"ic0"` where
 supported. Jacobi uses positive diagonal entries. Block Jacobi inverts consecutive SPD
@@ -144,7 +201,13 @@ path needs `O(n³)` work and the estimate can be sensitive to roundoff.
 complex vector parts as `{"real": real_vector, "imag": imag_vector}`. The residual scales
 `||Ax-λx||₂` by `||Ax||₂+|λ| ||x||₂`. `solver.verify_svd(A, sigma, u, v[,options])` checks
 both singular-vector equations and individual vector normalization. It verifies a triplet.
-Checking a full decomposition's completeness and orthogonality requires additional checks.
+Checking a full decomposition's completeness and orthogonality requires additional checks. The verifier uses an exactly representable common power-of-two
+scale for the candidate's real and imaginary components and forms the residual norm
+before narrowing any component to Float64. The report retains the original vector
+norm. When no supported scale yields a finite operator product, the verifier reports
+an infinite residual and declines verification. For a zero eigenvalue an
+all-zero operator image also requires sufficient binary range for the
+stored operator products, including factored intermediates.
 
 `solver.requirements(method)` describes symmetry, positive definiteness, shape, transpose
 and storage requirements. `assume` on a structured operator records `symmetric` or
@@ -155,6 +218,44 @@ report uses the original system. The common operator applies and local norm/dot 
 are the boundaries for future halo exchange and global reductions. Native calls are
 synchronous. Pipelined recurrences and distributed execution remain future work.
 [Verification source](../../src/solver_verify.c)
+
+### Cycle 001 normwise verification and receipts
+
+`solver.verify_eigen(A,lambda,x,{"normwise":true})` measures
+`||Ax-lambda*x||₂ / ((scale+|lambda|)*||x||₂)`. For
+`solver.verify_svd(A,sigma,u,x,{"normwise":true})` the left and right
+defects use the common denominator
+`(scale+sigma)*max(||u||₂,||x||₂)`. The SVD verdict uses the maximum of
+both scaled defects and the original unit-normalization errors.
+The scale is the exact spectral norm of a diagonal operator, the maximum
+absolute row sum of the supported symmetric grid operators, or the
+Frobenius upper bound for explicit dense and CSR coefficients. The result
+identifies the scale using `operator_scale_kind`. Values based on upper
+bounds are normalized diagnostics. They can be smaller than the value
+obtained using the exact spectral norm. Other structured operators report
+`unavailable` for this option. The historical `residual` and SVD side
+metrics keep their product-relative formula. With the option enabled,
+`verified` uses `normwise_residual`. The spectral checks can use exact power-of-two vector scaling. The
+Cycle 002 verifier accumulates explicit products and residual terms
+together in a two-component expansion with a rounding bound. The
+reported estimate and conservative upper bound are separate. CSR SVD
+uses one expansion per transpose output column, charged as workspace.
+Structured stencils and factored operators carry a conservative error
+bound for the arithmetic of their existing application. If arithmetic
+cannot establish the tolerance, the receipt fails.
+
+The local verifiers report a read-only `verification` map for the selected
+criterion. Its schema is `arda.verification` version 1. It contains the
+criterion, units (`"1"` for relative measurements and `"rhs"` for absolute
+linear residuals), residual estimate, `residual_upper_bound`, tolerance,
+source, backend, precision, rank
+count and verdict. The verifier recomputes a residual in its own operator
+application. The measurement describes that arithmetic and tolerance.
+Inconclusive measurements fail the check. Linear verification uses
+`||b-Ax||₂/||b||₂` for nonzero RHS. At zero RHS, an explicit
+`{"atol": value}` selects the absolute receipt. Omitting it retains the
+legacy linear verdict with an absent receipt.
+
 
 ## Research and provenance
 

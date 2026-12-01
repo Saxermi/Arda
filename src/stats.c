@@ -186,15 +186,11 @@ static Val dispersion(VM *v, Obj *x, Val correction, int standard_deviation) {
     int n = A(x).rows;
     if (correction.t != V_INT || correction.i < 0 || correction.i >= n)
         vmerror(v, "variance and stddev require 0 <= integer ddof < vector length");
-    double origin = element(x, 0), scale = vector_scale(x);
-    long double mean = 0, squares = 0;
-    for (int i = 0; i < n; i++) {
-        long double value = centered(element(x, i), origin, scale), delta = value - mean;
-        mean += delta / (i + 1);
-        squares += delta * (value - mean);
-    }
-    long double deviation = sqrtl(squares / (n - correction.i)) * scale;
-    return number(representable(v, standard_deviation ? deviation : deviation * deviation));
+    ScaledMoments state = {0};
+    for (int i = 0; i < n; i++)
+        scaled_moments_update(&state, element(x, i));
+    return number(representable(
+        v, scaled_moments_spread(&state, (uint64_t)correction.i, standard_deviation)));
 }
 
 static Val distribution(VM *v, int op, Val *args) {
@@ -260,39 +256,29 @@ static Val paired_statistics(VM *v, Obj *x, Obj *y, int op) {
     return objval(out);
 }
 
-typedef struct {
-    int64_t count;
-    long double origin, mean, squares;
-} Moments;
-
 static Val online_moments(VM *v, int op, Val *args) {
     if (op == ONLINE)
-        return objval(newobj_extra(v, O_MOMENTS, sizeof(Moments)));
+        return objval(newobj_extra(v, O_MOMENTS, sizeof(ScaledMoments)));
     if (!isobj(args[0], O_MOMENTS))
         vmerror(v, "expected an online moments accumulator");
     /* The tail allocation holds bytes. Copy through a naturally aligned
      * local so long double does not change the layout of every VM object. */
     void *storage = args[0].o + 1;
-    Moments state;
+    ScaledMoments state;
     memcpy(&state, storage, sizeof state);
     if (op == UPDATE) {
-        long double value = finite_number(v, args[1]);
+        double value = finite_number(v, args[1]);
         if (state.count == INT64_MAX)
             vmerror(v, "online moments count overflow");
-        if (!state.count)
-            state.origin = value;
-        value -= state.origin;
-        moments_update((uint64_t)++state.count, value, &state.mean, &state.squares);
-        if (!isfinite(state.mean) || !isfinite(state.squares))
-            vmerror(v, "online moments overflow");
+        scaled_moments_update(&state, value);
         memcpy(storage, &state, sizeof state);
         return nil();
     }
     Obj *out = list(v);
-    append(v, out, integer(state.count));
+    append(v, out, integer((int64_t)state.count));
     if (state.count) {
-        append(v, out, number(representable(v, state.origin + state.mean)));
-        append(v, out, number(representable(v, state.squares / state.count)));
+        append(v, out, number(representable(v, scaled_moments_mean(&state))));
+        append(v, out, number(representable(v, scaled_moments_spread(&state, 0, false))));
     } else {
         append(v, out, nil());
         append(v, out, nil());

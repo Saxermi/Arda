@@ -40,7 +40,7 @@ Val structured_plan(VM *v, Val op, Val value) {
         rows > ARDA_MAX_ELEMENTS)
         vmerror_kind(v, "shape",
                      "structured plan requires a packed Float64 vector of matching size");
-    size_t workspace = linop_workspace(v, op.o), output = rows * sizeof(double);
+    size_t workspace = linop_workspace(v, op.o, false), output = rows * sizeof(double);
     check_budget(v, output, workspace);
     Obj *object = newobj_extra(v, O_STRUCTURED_PLAN, sizeof(StructuredPlan));
     *plan_data(object) =
@@ -88,7 +88,7 @@ Val structured_execute(VM *v, Val plan, int trace_limit) {
     Obj *result = typed_new(v, DT_F64, 1, &p->rows);
     double *out = (double *)typed_element(&result->as.tensor, 0);
     LinopContext context;
-    LinearOperator op = linop_open(v, p->op, &context);
+    LinearOperator op = linop_open(v, p->op, &context, false);
     if (x->n && p->rows)
         op.apply(op.context, data, 1, out, 1);
     linop_close(v, &context);

@@ -6,6 +6,23 @@
 
 The forward discrete Fourier transform is $X_k=\sum_{j=0}^{N-1}x_j e^{-2\pi i jk/N}$, with positive exponent and $1/N$ scaling for the inverse. Arda's iterative radix-2 decimation-in-time FFT bit-reverses the input, combines even/odd subproblems through butterflies $(u+\omega v,u-\omega v)$ and advances stage twiddles by complex recurrence. It accepts power-of-two lengths up to $2^{20}$, returns an $N\times2$ real/imaginary tensor and computes in-place on that output buffer. Work is $O(N\log N)$, storage $O(N)$ for output with constant stage scratch. Recurrence drift and floating-point cancellation can affect long transforms. Mixed radices, arbitrary lengths and multidimensional transforms require different paths. [`fft`](../../src/calculus.c) · [Cooley and Tukey 1965](https://doi.org/10.1090/S0025-5718-1965-0178586-1) · [Frigo and Johnson 2005 for modern FFT design](https://doi.org/10.1109/JPROC.2004.840301)
 
+Inverse transforms check whether an unnormalized butterfly has enough Float64
+headroom. When the input approaches the range limit, the same radix-2
+butterflies keep a Float64 significand and separate exponent per real and
+imaginary component. Final normalization restores the Float64 range in
+one step. The fallback adds one budgeted linear scratch buffer and
+retains small and large components at their own scales. The wide path
+also checks the DC mean using a two-component accumulator in nearest
+rounding mode and uses that mean when the sum can be represented exactly.
+This reduces sensitivity to butterfly ordering for the DC bin. If the
+accumulator cannot establish the sum, the original butterfly result
+remains available. Other bins still depend on cancellation and on the
+twiddle recurrence. A Float64 inverse transform returns signed IEEE infinity for an
+output component that exceeds the representable range at final
+normalization. Input validation still rejects nonfinite coefficients.
+The owner's Cycle 002 decision applies to both binary64 APIs.
+[Owner decision](../../docs/reviews/DECISION_REGISTER.md#owner-approvals-for-cycle-002)
+
 ## Tensor views, broadcasting and reductions
 
 Arda stores dense Float64 values in row-major buffers with shape, strides and owner references. An index $i$ addresses $o+\sum_j i_j s_j$. Trailing axes broadcast when equal or when one extent is one, with effective stride zero in the repeated operand. Result construction costs $O(R+N)$ for rank $R$ and $N$ output elements. Shape and stride permutations or supported views use $O(R)$ metadata and share storage. Copying or packing uses $O(N)$ output storage. The implementation iterates outer axes with an odometer and specializes the inner contiguous or broadcast segment. Non-contiguous inputs can be packed for algorithms requiring dense access. Views can alias their owners and layout interacts with cache traffic. The storage cap is 16 million elements and the maximum rank is eight. [`tensor_binary`, `tensor_copy`, `tensor_call`](../../src/tensor.c) · [Harris et al. 2020 for array semantics](https://doi.org/10.1038/s41586-020-2649-2)
@@ -65,7 +82,7 @@ On the constant 65,536-element fixture, opt-in libmvec took 0.0721 ms for sine, 
 
 ## 0.18.2 controlled CPU parallelism
 
-Build with `make OPENMP=1` using a compiler and installed OpenMP runtime. `compute.threads()` returns the per-VM requested native thread count, and `compute.threads(n)` sets a positive integer from 1 to 256. One is the initial value. The runtime caps a team by the available processors, its thread limit and the number of independent partitions. `compute.cpu()["native_threads_available"]` shows whether Arda can form teams in this build. `compute.cpu()["last_packed_matmul_threads"]` reports the actual team size for the most recent packed rank-two Float64 product. A serial or empty call reports one.
+Build with `make OPENMP=1` using a compiler and installed OpenMP runtime. `compute.threads()` returns the per-VM requested native thread count, and `compute.threads(n)` sets a positive integer from 1 to 256. One is the initial value. The runtime caps a team by the available processors, its thread limit and the number of independent partitions. `compute.cpu()["native_threads_available"]` shows whether Arda can form teams in this build. `compute.cpu()["last_packed_matmul_threads"]` reports the observed team size of the most recent nonempty packed Float64 product. A native serial product reports one. An empty multiplication has no worker observation and leaves the previous value in place. Before the first packed product, and for a provider-controlled CBLAS team, the field reports `mun`.
 
 Packed GEMM considers a team at eight million scalar multiply-add terms with at least two 32-row blocks. Workers each own a contiguous set of row blocks. `high.axpy` considers a team at 262,144 elements and splits the output into contiguous spans. These kernels keep their ordinary accumulation order and hold no extra tensor workspace. Small calls take the serial path before entering OpenMP. The calling thread owns the VM, allocation and garbage collection. Nested native regions are suppressed. CBLAS builds leave provider threads to settings such as `OPENBLAS_NUM_THREADS`. They reject `compute.threads(n)` above one even if built with `OPENMP=1`, which avoids layering Arda teams over provider work. [OpenMP specification](https://www.openmp.org/spec-html/6.0/openmp.html)
 

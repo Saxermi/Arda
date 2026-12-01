@@ -1,4 +1,7 @@
 """Seeded independent SciPy/NumPy checks for Aulë numerical algorithms."""
+from decimal import Decimal, localcontext
+from fractions import Fraction
+from itertools import permutations
 from pathlib import Path
 import subprocess
 import tempfile
@@ -115,6 +118,96 @@ print(r["reason"])
 t.save("x.atn",r["solution"])
 """, ("x",))
                 np.testing.assert_array_equal(recovered, la.solve(matrix, rhs))
+
+    def test_dense_least_squares_fast_checks_match_full_checks(self):
+        rng = np.random.default_rng(61359)
+        matrix = rng.integers(-4, 5, (160, 64)).astype(float) / 8
+        matrix[:64] += 2 * np.eye(64)
+        expected = rng.integers(-64, 65, 64) / 16
+        rhs = matrix @ expected
+        solutions = self.run_problem({"a": matrix, "b": rhs}, """
+let a = t.to_numc(t.mmap("a.atn"))
+let b = t.to_numc(t.mmap("b.atn"))
+for method in ["lsqr","lsmr"]:
+    let fast = s.solve(method,a,b,{"tol":1e-11})
+    let full = s.solve(method,a,b,{"tol":1e-11,"trace":1})
+    if fast["iterations"] < 16 or fast["iterations"] != full["iterations"] or fast["reason"] != full["reason"]:
+        raise "fast checks changed the stop"
+    if abs(fast["residual"]-full["residual"])>1e-11/64 or abs(fast["normal_residual"]-full["normal_residual"])>1e-11/64:
+        raise "fast checks changed the measured residual beyond the error allowance"
+    print(fast["reason"])
+    t.save(method+".atn",fast["solution"])
+    t.save(method+"-full.atn",full["solution"])
+""", ("lsqr", "lsqr-full", "lsmr", "lsmr-full"))
+        for screened, full in zip(solutions[::2], solutions[1::2]):
+            np.testing.assert_array_equal(screened, full)
+            np.testing.assert_allclose(screened, expected, atol=1e-8, rtol=0)
+            residual = rhs - matrix @ screened
+            primal = la.norm(residual) / la.norm(rhs)
+            normal = la.norm(matrix.T @ residual) / la.norm(matrix.T @ rhs)
+            self.assertLessEqual(min(primal, normal), 1e-11)
+
+    def test_packed_least_squares_fast_checks_preserve_cancellation_guard(self):
+        matrix = np.zeros((16, 8))
+        matrix[:5, 0] = 1
+        matrix[5:12, 1:] = np.eye(7)
+        valid = np.r_[2**53, 1, -2**53, np.zeros(13)]
+        ambiguous = np.r_[float(2**1000), float(2**600), 1, -float(2**600),
+                          -float(2**1000), np.zeros(11)]
+        outputs = self.run_problem({"a": matrix, "valid": valid, "ambiguous": ambiguous}, """
+let a = t.to_numc(t.mmap("a.atn"))
+let y = t.mmap("valid.atn")
+let z = t.mmap("ambiguous.atn")
+for method in ["lsqr","lsmr"]:
+    let good = s.solve(method,a,y,{"tol":1e-10})
+    let uncertain = s.solve(method,a,z,{"tol":1e-10})
+    if good["reason"] != "least_squares" or good["normal_residual"]>1e-10 or uncertain["converged"]:
+        raise "packed cancellation check disagreed with the reference"
+    print(good["reason"])
+    t.save(method+".atn",good["solution"])
+""", ("lsqr", "lsmr"))
+        # All five nonzero entries of the first column are ones.
+        for solution in outputs:
+            np.testing.assert_allclose(solution, [1 / 5] + [0] * 7, atol=1e-12, rtol=0)
+
+    def test_least_squares_cancellation_against_exact_binary_inputs(self):
+        for large in (2**33, 2**53):
+            rows = list(permutations((float(large), 1.0, -float(large))))
+            literal = repr([list(row) for row in rows])
+            values, = self.run_problem({}, """
+import sparse as sp
+let a = n.array([[1],[1],[1]])
+let csr = sp.to_csr(sp.from_dense(a))
+let typed = t.array([1,1,1],"float64",[3,1])
+let values = []
+for rhs in """ + literal + """:
+    for op in [a,typed,csr]:
+        push(values,l.apply_transpose(op,n.array(rhs))[0])
+        for method in ["lsqr","lsmr"]:
+            let r = s.solve(method,op,n.array(rhs),{"tol":1e-10,"maxiter":10})
+            print(r["reason"])
+            push(values,r["solution"][0])
+            push(values,r["residual"])
+            push(values,r["normal_residual"])
+t.save("values.atn",t.array(values,"float64"))
+""", ("values",))
+            for rhs, group in zip(rows, values.reshape(len(rows), 3, 7), strict=True):
+                exact_b = list(map(Fraction, rhs))
+                for adjoint, *diagnostics in group:
+                    self.assertEqual(adjoint, sum(exact_b))
+                    for value, residual, normal in np.asarray(diagnostics).reshape(2, 3):
+                        x = Fraction(value)
+                        exact_r = [b - x for b in exact_b]
+                        exact_normal = abs(sum(exact_r) / sum(exact_b))
+                        relative_squared = sum(r*r for r in exact_r) / sum(b*b for b in exact_b)
+                        with localcontext() as context:
+                            context.prec = 70
+                            expected = (Decimal(relative_squared.numerator) /
+                                        Decimal(relative_squared.denominator)).sqrt()
+                        self.assertLessEqual(abs(x - Fraction(1, 3)), Fraction(1, 10**12))
+                        self.assertLessEqual(exact_normal, Fraction(1, 10**10))
+                        self.assertAlmostEqual(residual, float(expected), delta=1e-15)
+                        self.assertAlmostEqual(normal, float(exact_normal), delta=1e-22)
 
     def test_rectangular_rank_deficient_least_squares(self):
         rng = np.random.default_rng(1903)

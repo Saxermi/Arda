@@ -1,0 +1,6 @@
+cc -D_XOPEN_SOURCE=700 -std=c11 -O2 -g -Wall -Wextra -Wpedantic -pthread -fPIC -Iinclude tests/host_embed.c build/blas0-lapack0-sanitize0/libarda.a  -lm -pthread -o build/blas0-lapack0-sanitize0/test-host-static
+cc -D_XOPEN_SOURCE=700 -std=c11 -O2 -g -Wall -Wextra -Wpedantic -pthread -fPIC -Iinclude tests/host_embed.c -Lbuild/blas0-lapack0-sanitize0 -larda -Wl,-rpath,'$ORIGIN'  -lm -pthread -o build/blas0-lapack0-sanitize0/test-host-shared
+build/blas0-lapack0-sanitize0/test-host-static
+host API, GC roots, buffer leases and foreign bindings passed
+build/blas0-lapack0-sanitize0/test-host-shared
+host API, GC roots, buffer leases and foreign bindings passed

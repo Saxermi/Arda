@@ -168,6 +168,36 @@ class ArdaTests(unittest.TestCase):
             result = result + ch
         pedo(result, "abc"[-1], str(42), num("2.5"), sqrt(9))
         ''', 'abc c 42 2.5 3', stress=True)
+    def test_float64_machine_text(self):
+        self.run_code(r"""
+        import text as t
+        let x = 1.0000000000000002
+        print(str(x), t.format_float64(x), t.format_float64(1.0))
+        print(type(num("1")), type(t.parse_float64("1")), t.parse_float64("+.5E+1"))
+        print(t.format_float64(t.parse_float64("-0.00e9999")))
+        print(t.format_float64(t.parse_float64("inf")),
+              t.format_float64(t.parse_float64("-inf")),
+              t.format_float64(t.parse_float64("nan")))
+        print(t.parse_float64("nan") != t.parse_float64("nan"))
+        print(t.parse_float64("4.9406564584124654e-324") > 0.0)
+        def parsing_error(value):
+            try:
+                t.parse_float64(value)
+                return "accepted"
+            catch problem:
+                return problem["code"]
+        for bad in ["", ".", "+.", "1e", "1e+", "0x1p0", "1,5", "1.0x",
+                    " 1", "1 ", "NaN", "nan(1)", "+inf"]:
+            if parsing_error(bad) != "domain":
+                raise {"code": "test", "message": "invalid decimal accepted"}
+        print(parsing_error(1), parsing_error("1e9999"), parsing_error("-1e-9999"))
+        try:
+            t.format_float64(9007199254740993)
+        catch problem:
+            print(problem["code"])
+        """, "1 1.0000000000000002 1.0\nint float 5\n-0.0\ninf -inf nan\nnae\nnae\ntype range range\ntype",
+                      stress=True)
+
     def test_native_first_class(self):
         self.run_code('esta f = len\npedo(f([1, 2]))', '2', stress=True)
     def test_class_bound_method(self):

@@ -1,0 +1,40 @@
+import dist as d
+import mathdoc as md
+import mpi as m
+import tensor as t
+
+let comm = m.init()
+let rank = m.rank(comm)
+let rows = d.partition(comm,2)["local_rows"]
+let A = d.poisson(comm,2,1)
+let ones = d.vector(comm,2,t.zeros([rows],"float64")+1)
+let zero = d.vector(comm,2,t.zeros([rows],"float64"))
+
+def publish(A,b,x,options,label):
+    try:
+        let verdict = d.verify(comm,A,b,x,options)
+        if rank == 0:
+            print(label,verdict["criterion"],verdict["residual"],verdict["tolerance"],verdict["verified"])
+            try:
+                md.export(d.pcg,label+".json","json",{"verification":verdict,"require_verified":true})
+                print(label,"published")
+            catch e:
+                print(label,"export",e["code"])
+    catch e:
+        if rank == 0:
+            print(label,"verify",e["code"])
+
+let result = d.pcg(comm,A,ones,{"block":0})
+publish(A,ones,result["x"],{"rtol":1e-10},"nonzero")
+publish(A,zero,zero,{"atol":1e-12},"zero")
+publish(A,zero,zero,{"rtol":1e-10},"zero-no-atol")
+publish(A,ones,zero,{"rtol":1e-10},"wrong")
+
+let C = nil
+if rank == 0:
+    C = d.csr(comm,2,3,[0,3],[0,1,2],[18446744073709551616.0,1,-18446744073709551616.0])
+else:
+    C = d.csr(comm,2,3,[0,1],[0],[2])
+let xd = d.vector(comm,3,t.zeros([d.partition(comm,3)["local_rows"]],"float64")+1)
+let exact_rhs = d.vector(comm,2,t.array([2*rank],"float64"))
+publish(C,exact_rhs,xd,{"atol":0.5},"cancellation")

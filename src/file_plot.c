@@ -29,7 +29,7 @@ static bool format(ExportStream *out, const char *pattern, ...) {
     char line[512];
     va_list args;
     va_start(args, pattern);
-    int size = vsnprintf(line, sizeof line, pattern, args);
+    int size = numeric_vsnprintf(line, sizeof line, pattern, args);
     va_end(args);
     if (size < 0 || (size_t)size >= sizeof line) {
         errno = EIO;

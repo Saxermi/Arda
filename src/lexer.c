@@ -25,6 +25,56 @@ static void position(Token *token, const char *src, const char *start, const cha
     }
 }
 
+static bool decimal_digit(char c) {
+    return c >= '0' && c <= '9';
+}
+
+static bool hexadecimal_digit(char c) {
+    return decimal_digit(c) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+}
+
+static const char *exponent_end(const char *p) {
+    const char *digits = p + 1;
+    if (*digits == '+' || *digits == '-')
+        digits++;
+    if (!decimal_digit(*digits))
+        return p;
+    do {
+        digits++;
+    } while (decimal_digit(*digits));
+    return digits;
+}
+
+static const char *number_end(const char *p, bool *floating) {
+    if (p[0] == '0' && (p[1] == 'x' || p[1] == 'X') &&
+        (hexadecimal_digit(p[2]) || (p[2] == '.' && hexadecimal_digit(p[3])))) {
+        p += 2;
+        while (hexadecimal_digit(*p))
+            p++;
+        if (*p == '.') {
+            p++;
+            while (hexadecimal_digit(*p))
+                p++;
+        }
+        *floating = true;
+        return *p == 'p' || *p == 'P' ? exponent_end(p) : p;
+    }
+    while (decimal_digit(*p))
+        p++;
+    if (*p == '.') {
+        *floating = true;
+        p++;
+        while (decimal_digit(*p))
+            p++;
+    }
+    if (*p == 'e' || *p == 'E') {
+        const char *end = exponent_end(p);
+        *floating |= end != p;
+        p = end;
+    }
+    return p;
+}
+
 static TokenType keyword(const char *s) {
     struct {
         const char *s;
@@ -36,7 +86,7 @@ static TokenType keyword(const char *s) {
         {"tenna", T_TENNA},   {"while", T_TENNA},   {"pedo", T_PEDO},   {"print", T_PEDO},
         {"nae", T_TRUE},      {"true", T_TRUE},     {"law", T_FALSE},   {"false", T_FALSE},
         {"mun", T_NIL},       {"nil", T_NIL},       {"break", T_BREAK}, {"continue", T_CONTINUE},
-        {"and", T_AND},       {"or", T_OR},         {"not", T_BANG},    {"an", T_FOR},
+        {"and", T_AND},       {"or", T_OR},         {"not", T_NOT},     {"an", T_FOR},
         {"for", T_FOR},       {"in", T_IN},         {"nost", T_CLASS},  {"class", T_CLASS},
         {"tol", T_IMPORT},    {"import", T_IMPORT}, {"as", T_AS},       {"try", T_TRY},
         {"catch", T_CATCH},   {"throw", T_THROW},   {"raise", T_THROW}, {"pass", T_PASS},
@@ -56,7 +106,7 @@ const char *tokname(TokenType t) {
                               "ai",       "tenna", "pedo", "true",  "false",   "nil",    "break",
                               "continue", "for",   "in",   "class", "import",  "as",     "try",
                               "catch",    "throw", "pass", "elif",  "lambda",  "->",     "FSTRING",
-                              "FIELD",    "FEND",  "with", "yield"};
+                              "FIELD",    "FEND",  "with", "yield", "not"};
     return n[t];
 }
 
@@ -236,23 +286,27 @@ static Tokens tokenize_at(const char *src, const char *path, int line, int nesti
                 p++;
             t.lex = front_slice(st, (size_t)(p - st));
             t.t = keyword(t.lex);
-        } else if (isdigit((unsigned char)*p)) {
-            char *end;
-            t.num = strtod(p, &end);
-            p = end;
+        } else if (decimal_digit(*p)) {
+            bool floating = false;
+            p = number_end(p, &floating);
             t.lex = front_slice(st, (size_t)(p - st));
             t.t = T_NUM;
-            if (!strpbrk(t.lex, ".eE")) {
+            if (floating) {
+                char *end;
+                if (!numeric_nearest_strtod(t.lex, &end, &t.num))
+                    ERR("cannot establish nearest rounding for numeric literal");
+                if (end == t.lex || *end)
+                    ERR("invalid numeric literal");
+            } else {
                 errno = 0;
-                char *ie;
-                intmax_t q = strtoimax(t.lex, &ie, 10);
-                if (!errno && !*ie) {
+                intmax_t integer = strtoimax(t.lex, NULL, 10);
+                if (!errno) {
                     t.isint = 1;
-                    t.integer = (int64_t)q;
+                    t.integer = (int64_t)integer;
                 } else if (errno == ERANGE && !strcmp(t.lex, "9223372036854775808")) {
                     t.isint = 2;
                     t.integer = INT64_MIN;
-                } else if (errno == ERANGE)
+                } else
                     ERR("integer literal out of range");
             }
         } else if (*p == '"' || *p == '\'') {

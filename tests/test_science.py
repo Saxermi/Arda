@@ -38,6 +38,28 @@ class ScientificTests(unittest.TestCase):
         pedo(nc.dot(x, x), nc.norm(nc.array([3, 4])))
         pedo(nc.std(nc.array([1, 3])))
         ''','6 2 0.666666666666667 1 3\n14 5\n1')
+    def test_range_safe_dispersion(self):
+        self.check("""
+        tol stats as st
+        tol tensor as t
+        tol compute as c
+        for scale in [1e200,1e-200,1.7e308]:
+            let x = nc.array([-scale,scale])
+            print(abs(nc.std(x)/scale-1)<5e-15,abs(st.stddev(x)/scale-1)<5e-15)
+        let base = 9007199254740992.0
+        let shifted = nc.array([base,base+2,base+2])
+        let permuted = nc.permute(nc.array([[base+2,base],[base,base+2]]),[1,0])
+        print(abs(nc.var(shifted)-8.0/9.0)<5e-15,nc.var(permuted)==1)
+        print(abs(st.variance(shifted,1)-4.0/3.0)<5e-15)
+        let online = st.online()
+        for x in [base,base+2,base+2]:
+            st.update(online,x)
+        t.save("offset.atn",shifted)
+        print(abs(st.summary(online)[2]-8.0/9.0)<5e-15)
+        for block in [1,2,3]:
+            print(abs(c.stream_stats("offset.atn",block)["variance"]-8.0/9.0)<5e-15)
+        print(nc.std(nc.array([1e308*2,0])),nc.var(nc.array([-1e200,1e200])))
+        """, "nae nae\nnae nae\nnae nae\nnae nae\nnae\nnae\nnae\nnae\nnae\nnan inf", stress=True)
     def test_solve_pivot(self):
         self.check('''
         esta a = nc.array([[0, 2], [1, 3]])

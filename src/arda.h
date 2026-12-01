@@ -19,6 +19,12 @@
 _Noreturn void die(const char *fmt, ...);
 void *mem(size_t n);
 void *resize(void *p, size_t n);
+double numeric_strtod(const char *text, char **end);
+bool numeric_nearest_strtod(const char *text, char **end, double *value);
+int numeric_snprintf(char *dest, size_t size, const char *format, ...);
+int numeric_vsnprintf(char *dest, size_t size, const char *format, va_list args);
+int numeric_vfprintf(FILE *dest, const char *format, va_list args);
+int numeric_fprintf(FILE *dest, const char *format, ...);
 char *copystr(const char *s);
 char *slice(const char *s, size_t n);
 char *readfile(const char *path);
@@ -82,7 +88,8 @@ typedef enum {
     T_FFIELD,
     T_FEND,
     T_WITH,
-    T_YIELD
+    T_YIELD,
+    T_NOT
 } TokenType;
 typedef struct {
     TokenType t;
@@ -453,6 +460,7 @@ struct Obj {
         } list;
         struct {
             Table tab;
+            bool verification_receipt;
         } map;
         struct {
             Table tab;
@@ -599,7 +607,8 @@ typedef struct VM {
     size_t ng, gcap, live, bytes, next_gc, cycles;
     int marking, stress;
     unsigned cpu_features;
-    int matmul_kernel, native_threads, last_matmul_threads;
+    int matmul_kernel, native_threads, last_matmul_threads, last_matmul_requested_threads;
+    const char *last_matmul_backend;
     bool vector_math;
     size_t sparse_bytes, sparse_limit;
     TensorMemory tensor_memory;
@@ -610,7 +619,7 @@ typedef struct VM {
     struct ADReadCache *ad_read_cache;
     unsigned char *ad_read_memory;
     uint64_t ad_replay_operations;
-    Obj *sparse_checkpoint, *solver_checkpoint;
+    Obj *sparse_checkpoint, *native_buffer_checkpoint;
     FILE *sparse_file;
     int sparse_active;
     Proto **programs;
@@ -659,6 +668,8 @@ int truth(VM *v, Val value);
 int64_t range_element(const Obj *range, uint64_t index);
 
 Obj *newobj(VM *v, OType t);
+bool gc_reserve_gray(VM *v, size_t entries);
+void gc_adopt_object(VM *v, Obj *o, OType type, size_t extra);
 Obj *newobj_extra(VM *v, OType t, size_t extra);
 void account(VM *v, Obj *o, size_t old, size_t now);
 void markval(VM *v, Val x);
@@ -723,10 +734,13 @@ Obj *dense_matmul(VM *v, Obj *a, Obj *b);
 void dense_matmul_into(VM *v, int m, int k, int n, const double *x, const double *y, double *z);
 #define ARDA_MAX_ELEMENTS 16000000u
 Obj *buffer_new(VM *v, size_t bytes);
-Obj *buffer_borrow(VM *v, const void *data, size_t bytes, void (*release)(void *), void *context);
+void buffer_init_owned(VM *v, Obj *buffer, void *data, size_t bytes);
+void buffer_init_borrowed(VM *v, Obj *buffer, const void *data, size_t bytes,
+                          void (*release)(void *), void *context);
 void tensor_bump_version(VM *v, Obj *buffer);
 size_t tensor_memory_available(VM *v);
 size_t tensor_pool_trim(VM *v);
+void tensor_heap_prepare(VM *v, size_t admitted_bytes);
 unsigned char *tensor_workspace_acquire(VM *v, size_t bytes);
 void tensor_workspace_release(VM *v, unsigned char *memory);
 size_t tensor_memory_unlimited(void);
@@ -749,7 +763,10 @@ Val tensor_call(VM *v, int id, int argc, Val *a);
 Val calculus_call(VM *v, int id, int argc, Val *a);
 Val ad_call(VM *v, int id, int argc, Val *a);
 Val ad_binary(VM *v, Op op, Val a, Val b);
-Obj *extra_module(VM *v, const char *name);
+Obj *ad_module(VM *v);
+Obj *calculus_module(VM *v);
+bool native_module_exists(const char *name);
+const char *embedded_module_source(const char *name);
 void install_tensor(VM *v, Obj *module);
 #define TENSOR_BASE 200
 #define CALC_BASE 300
@@ -785,7 +802,8 @@ Val pde_call(VM *v, int id, int argc, Val *args);
 const char *pde_name(int id);
 Obj *solver_module(VM *v);
 Val solver_call(VM *v, int id, int argc, Val *args);
-void solver_unwind(VM *v);
+void discard_unpublished_buffers(VM *v, Obj *checkpoint);
+void native_buffer_unwind(VM *v);
 #define UNCERTAINTY_APPLY_ID UNCERTAINTY_BASE
 #define MATHDOC_SENSITIVITY_ID (MATHDOC_BASE + 6)
 Obj *optimizer_module(VM *v);

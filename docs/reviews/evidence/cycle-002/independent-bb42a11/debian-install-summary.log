@@ -1,0 +1,80 @@
+cc -D_XOPEN_SOURCE=700 -std=c11 -O2 -g -Wall -Wextra -Wpedantic -pthread "-ffile-prefix-map=/workspace/work/Arda-cycle002-rereview-results/debian-install/second source/arda=." -fPIC -MMD -MP -c src/pde.c -o build/blas0-lapack0-sanitize0-repro/pde.o
+cc -D_XOPEN_SOURCE=700 -std=c11 -O2 -g -Wall -Wextra -Wpedantic -pthread "-ffile-prefix-map=/workspace/work/Arda-cycle002-rereview-results/debian-install/second source/arda=." -fPIC -MMD -MP -c src/poisson.c -o build/blas0-lapack0-sanitize0-repro/poisson.o
+cc -D_XOPEN_SOURCE=700 -std=c11 -O2 -g -Wall -Wextra -Wpedantic -pthread "-ffile-prefix-map=/workspace/work/Arda-cycle002-rereview-results/debian-install/second source/arda=." -fPIC -MMD -MP -c src/preconditioner.c -o build/blas0-lapack0-sanitize0-repro/preconditioner.o
+cc -D_XOPEN_SOURCE=700 -std=c11 -O2 -g -Wall -Wextra -Wpedantic -pthread "-ffile-prefix-map=/workspace/work/Arda-cycle002-rereview-results/debian-install/second source/arda=." -fPIC -MMD -MP -c src/quant.c -o build/blas0-lapack0-sanitize0-repro/quant.o
+cc -D_XOPEN_SOURCE=700 -std=c11 -O2 -g -Wall -Wextra -Wpedantic -pthread "-ffile-prefix-map=/workspace/work/Arda-cycle002-rereview-results/debian-install/second source/arda=." -fPIC -MMD -MP -c src/quant_kernels.c -o build/blas0-lapack0-sanitize0-repro/quant_kernels.o
+cc -D_XOPEN_SOURCE=700 -std=c11 -O2 -g -Wall -Wextra -Wpedantic -pthread "-ffile-prefix-map=/workspace/work/Arda-cycle002-rereview-results/debian-install/second source/arda=." -fPIC -MMD -MP -c src/random.c -o build/blas0-lapack0-sanitize0-repro/random.o
+cc -D_XOPEN_SOURCE=700 -std=c11 -O2 -g -Wall -Wextra -Wpedantic -pthread "-ffile-prefix-map=/workspace/work/Arda-cycle002-rereview-results/debian-install/second source/arda=." -fPIC -MMD -MP -c src/record_io.c -o build/blas0-lapack0-sanitize0-repro/record_io.o
+cc -D_XOPEN_SOURCE=700 -std=c11 -O2 -g -Wall -Wextra -Wpedantic -pthread "-ffile-prefix-map=/workspace/work/Arda-cycle002-rereview-results/debian-install/second source/arda=." -fPIC -MMD -MP -c src/refinement.c -o build/blas0-lapack0-sanitize0-repro/refinement.o
+cc -D_XOPEN_SOURCE=700 -std=c11 -O2 -g -Wall -Wextra -Wpedantic -pthread "-ffile-prefix-map=/workspace/work/Arda-cycle002-rereview-results/debian-install/second source/arda=." -fPIC -MMD -MP -c src/scientific.c -o build/blas0-lapack0-sanitize0-repro/scientific.o
+cc -D_XOPEN_SOURCE=700 -std=c11 -O2 -g -Wall -Wextra -Wpedantic -pthread "-ffile-prefix-map=/workspace/work/Arda-cycle002-rereview-results/debian-install/second source/arda=." -fPIC -MMD -MP -c src/sha256.c -o build/blas0-lapack0-sanitize0-repro/sha256.o
+cc -D_XOPEN_SOURCE=700 -std=c11 -O2 -g -Wall -Wextra -Wpedantic -pthread "-ffile-prefix-map=/workspace/work/Arda-cycle002-rereview-results/debian-install/second source/arda=." -fPIC -MMD -MP -c src/simulation_checkpoint.c -o build/blas0-lapack0-sanitize0-repro/simulation_checkpoint.o
+cc -D_XOPEN_SOURCE=700 -std=c11 -O2 -g -Wall -Wextra -Wpedantic -pthread "-ffile-prefix-map=/workspace/work/Arda-cycle002-rereview-results/debian-install/second source/arda=." -fPIC -MMD -MP -c src/solver.c -o build/blas0-lapack0-sanitize0-repro/solver.o
+cc -D_XOPEN_SOURCE=700 -std=c11 -O2 -g -Wall -Wextra -Wpedantic -pthread "-ffile-prefix-map=/workspace/work/Arda-cycle002-rereview-results/debian-install/second source/arda=." -fPIC -MMD -MP -c src/solver_verify.c -o build/blas0-lapack0-sanitize0-repro/solver_verify.o
+cc -D_XOPEN_SOURCE=700 -std=c11 -O2 -g -Wall -Wextra -Wpedantic -pthread "-ffile-prefix-map=/workspace/work/Arda-cycle002-rereview-results/debian-install/second source/arda=." -fPIC -MMD -MP -c src/source_doc.c -o build/blas0-lapack0-sanitize0-repro/source_doc.o
+cc -D_XOPEN_SOURCE=700 -std=c11 -O2 -g -Wall -Wextra -Wpedantic -pthread "-ffile-prefix-map=/workspace/work/Arda-cycle002-rereview-results/debian-install/second source/arda=." -fPIC -MMD -MP -c src/sparse.c -o build/blas0-lapack0-sanitize0-repro/sparse.o
+cc -D_XOPEN_SOURCE=700 -std=c11 -O2 -g -Wall -Wextra -Wpedantic -pthread "-ffile-prefix-map=/workspace/work/Arda-cycle002-rereview-results/debian-install/second source/arda=." -fPIC -MMD -MP -c src/sparse_algebra.c -o build/blas0-lapack0-sanitize0-repro/sparse_algebra.o
+cc -D_XOPEN_SOURCE=700 -std=c11 -O2 -g -Wall -Wextra -Wpedantic -pthread "-ffile-prefix-map=/workspace/work/Arda-cycle002-rereview-results/debian-install/second source/arda=." -fPIC -MMD -MP -c src/sparse_market.c -o build/blas0-lapack0-sanitize0-repro/sparse_market.o
+cc -D_XOPEN_SOURCE=700 -std=c11 -O2 -g -Wall -Wextra -Wpedantic -pthread "-ffile-prefix-map=/workspace/work/Arda-cycle002-rereview-results/debian-install/second source/arda=." -fPIC -MMD -MP -c src/special.c -o build/blas0-lapack0-sanitize0-repro/special.o
+cc -D_XOPEN_SOURCE=700 -std=c11 -O2 -g -Wall -Wextra -Wpedantic -pthread "-ffile-prefix-map=/workspace/work/Arda-cycle002-rereview-results/debian-install/second source/arda=." -fPIC -MMD -MP -c src/stats.c -o build/blas0-lapack0-sanitize0-repro/stats.o
+cc -D_XOPEN_SOURCE=700 -std=c11 -O2 -g -Wall -Wextra -Wpedantic -pthread "-ffile-prefix-map=/workspace/work/Arda-cycle002-rereview-results/debian-install/second source/arda=." -fPIC -MMD -MP -c src/tensor.c -o build/blas0-lapack0-sanitize0-repro/tensor.o
+cc -D_XOPEN_SOURCE=700 -std=c11 -O2 -g -Wall -Wextra -Wpedantic -pthread "-ffile-prefix-map=/workspace/work/Arda-cycle002-rereview-results/debian-install/second source/arda=." -fPIC -MMD -MP -c src/tensor_import.c -o build/blas0-lapack0-sanitize0-repro/tensor_import.o
+cc -D_XOPEN_SOURCE=700 -std=c11 -O2 -g -Wall -Wextra -Wpedantic -pthread "-ffile-prefix-map=/workspace/work/Arda-cycle002-rereview-results/debian-install/second source/arda=." -fPIC -MMD -MP -c src/tensor_storage.c -o build/blas0-lapack0-sanitize0-repro/tensor_storage.o
+cc -D_XOPEN_SOURCE=700 -std=c11 -O2 -g -Wall -Wextra -Wpedantic -pthread "-ffile-prefix-map=/workspace/work/Arda-cycle002-rereview-results/debian-install/second source/arda=." -fPIC -MMD -MP -c src/typed_tensor.c -o build/blas0-lapack0-sanitize0-repro/typed_tensor.o
+cc -D_XOPEN_SOURCE=700 -std=c11 -O2 -g -Wall -Wextra -Wpedantic -pthread "-ffile-prefix-map=/workspace/work/Arda-cycle002-rereview-results/debian-install/second source/arda=." -fPIC -MMD -MP -c src/uncertainty.c -o build/blas0-lapack0-sanitize0-repro/uncertainty.o
+cc -D_XOPEN_SOURCE=700 -std=c11 -O2 -g -Wall -Wextra -Wpedantic -pthread "-ffile-prefix-map=/workspace/work/Arda-cycle002-rereview-results/debian-install/second source/arda=." -fPIC -MMD -MP -c src/units.c -o build/blas0-lapack0-sanitize0-repro/units.o
+cc -D_XOPEN_SOURCE=700 -std=c11 -O2 -g -Wall -Wextra -Wpedantic -pthread "-ffile-prefix-map=/workspace/work/Arda-cycle002-rereview-results/debian-install/second source/arda=." -fPIC -MMD -MP -c src/util.c -o build/blas0-lapack0-sanitize0-repro/util.o
+cc -D_XOPEN_SOURCE=700 -std=c11 -O2 -g -Wall -Wextra -Wpedantic -pthread "-ffile-prefix-map=/workspace/work/Arda-cycle002-rereview-results/debian-install/second source/arda=." -fPIC -MMD -MP -c src/verification.c -o build/blas0-lapack0-sanitize0-repro/verification.o
+cc -D_XOPEN_SOURCE=700 -std=c11 -O2 -g -Wall -Wextra -Wpedantic -pthread "-ffile-prefix-map=/workspace/work/Arda-cycle002-rereview-results/debian-install/second source/arda=." -fPIC -MMD -MP -c src/vm.c -o build/blas0-lapack0-sanitize0-repro/vm.o
+ln -sfn build/blas0-lapack0-sanitize0-repro/arda arda
+ln -sfn build/blas0-lapack0-sanitize0-repro/libarda.a libarda.a
+ln -sfn build/blas0-lapack0-sanitize0-repro/libarda.so libarda.so
+make: Leaving directory '/workspace/work/Arda-cycle002-rereview-results/debian-install/second source/arda'
+9cb1dfbf828fb88d44cf4f1af928f6cad2ab061cf910a1d7487a07c1c24db38e  /workspace/work/Arda-cycle002-rereview-results/debian-install/first/arda/build/blas0-lapack0-sanitize0-repro/arda
+0c5cf4bada3e5662bcf295576b5aa57cd0a2085d9cd28fedaf4e02478f5c8c1b  /workspace/work/Arda-cycle002-rereview-results/debian-install/first/arda/build/blas0-lapack0-sanitize0-repro/libarda.a
+65ad8671e921d8ee5c994ece22c96d41d970704c4f517f84ee72a2d1e72d584d  /workspace/work/Arda-cycle002-rereview-results/debian-install/first/arda/build/blas0-lapack0-sanitize0-repro/libarda.so
+make: Entering directory '/workspace/work/Arda-cycle002-rereview-results/debian-install/first/arda'
+install -d "/workspace/work/Arda-cycle002-rereview-results/debian-install/stage/arda-prefix/bin" "/workspace/work/Arda-cycle002-rereview-results/debian-install/stage/arda-prefix/lib" "/workspace/work/Arda-cycle002-rereview-results/debian-install/stage/arda-prefix/include"
+install -d "/workspace/work/Arda-cycle002-rereview-results/debian-install/stage/arda-prefix/libexec/arda/tools" "/workspace/work/Arda-cycle002-rereview-results/debian-install/stage/arda-prefix/libexec/arda/python"
+install -d "/workspace/work/Arda-cycle002-rereview-results/debian-install/stage/arda-prefix/libexec/arda/lib" "/workspace/work/Arda-cycle002-rereview-results/debian-install/stage/arda-prefix/share/doc/arda"
+install -m 0755 build/blas0-lapack0-sanitize0-repro/arda "/workspace/work/Arda-cycle002-rereview-results/debian-install/stage/arda-prefix/bin/arda"
+install -m 0644 build/blas0-lapack0-sanitize0-repro/libarda.a build/blas0-lapack0-sanitize0-repro/libarda.so "/workspace/work/Arda-cycle002-rereview-results/debian-install/stage/arda-prefix/lib/"
+install -m 0644 include/arda.h "/workspace/work/Arda-cycle002-rereview-results/debian-install/stage/arda-prefix/include/"
+install -m 0644 tools/arda_*.py "/workspace/work/Arda-cycle002-rereview-results/debian-install/stage/arda-prefix/libexec/arda/tools/"
+install -m 0644 python/arda.py "/workspace/work/Arda-cycle002-rereview-results/debian-install/stage/arda-prefix/libexec/arda/python/"
+install -m 0644 lib/*.arda "/workspace/work/Arda-cycle002-rereview-results/debian-install/stage/arda-prefix/libexec/arda/lib/"
+install -m 0644 LICENSE THIRD_PARTY_NOTICES.md "/workspace/work/Arda-cycle002-rereview-results/debian-install/stage/arda-prefix/share/doc/arda/"
+make: Leaving directory '/workspace/work/Arda-cycle002-rereview-results/debian-install/first/arda'
+make: Entering directory '/workspace/work/Arda-cycle002-rereview-results/debian-install/first/arda'
+make[1]: Entering directory '/workspace/work/Arda-cycle002-rereview-results/debian-install/first/arda'
+install -d "/tmp/tmp.gBjCObDRux/arda-prefix/bin" "/tmp/tmp.gBjCObDRux/arda-prefix/lib" "/tmp/tmp.gBjCObDRux/arda-prefix/include"
+install -d "/tmp/tmp.gBjCObDRux/arda-prefix/libexec/arda/tools" "/tmp/tmp.gBjCObDRux/arda-prefix/libexec/arda/python"
+install -d "/tmp/tmp.gBjCObDRux/arda-prefix/libexec/arda/lib" "/tmp/tmp.gBjCObDRux/arda-prefix/share/doc/arda"
+install -m 0755 build/blas0-lapack0-sanitize0-repro/arda "/tmp/tmp.gBjCObDRux/arda-prefix/bin/arda"
+install -m 0644 build/blas0-lapack0-sanitize0-repro/libarda.a build/blas0-lapack0-sanitize0-repro/libarda.so "/tmp/tmp.gBjCObDRux/arda-prefix/lib/"
+install -m 0644 include/arda.h "/tmp/tmp.gBjCObDRux/arda-prefix/include/"
+install -m 0644 tools/arda_*.py "/tmp/tmp.gBjCObDRux/arda-prefix/libexec/arda/tools/"
+install -m 0644 python/arda.py "/tmp/tmp.gBjCObDRux/arda-prefix/libexec/arda/python/"
+install -m 0644 lib/*.arda "/tmp/tmp.gBjCObDRux/arda-prefix/libexec/arda/lib/"
+install -m 0644 LICENSE THIRD_PARTY_NOTICES.md "/tmp/tmp.gBjCObDRux/arda-prefix/share/doc/arda/"
+make[1]: Leaving directory '/workspace/work/Arda-cycle002-rereview-results/debian-install/first/arda'
+relocated Arda 0.27.4 CLI, static/shared C consumers and Python adapter passed
+make: Leaving directory '/workspace/work/Arda-cycle002-rereview-results/debian-install/first/arda'
+test_protocol_state_diagnostics_and_cell_lifetime (notebook_imladris.ArdaNotebookTests.test_protocol_state_diagnostics_and_cell_lifetime) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 1.348s
+
+OK
+notebook peak sample RSS: 48910336..49045504 bytes
+notebook VM heap after warmup: 46639..46639 bytes
+Complete prefix Arda 0.27.4: installed CLI, scientific project, static/dynamic C and Python passed
+README executable-only instruction: test exit 1 cannot locate the Arda developer tools; install the complete Arda prefix
+Explicit workdir: restored project and separate data resolve; result [1, 2, 3], residual 0; artifacts in chosen directory; default and invalid-path controls passed
+LSP: native collision suppressed, explicit local and installed embedded source located, disk-verified package found
+LSP unsaved locked package: runtime celsius(283.15)=10; hover shows unsaved constant 77 = False
+Replay distinct-build control: law law nae nae nae (executable/build/runtime/criterion/pass)
+Replay: legacy manifest verifies 2 inputs; moved run reproduces [1, 2, 3], residual 0;
+  binary SHA-256 independently matches 9cb1dfbf828fb88d44cf4f1af928f6cad2ab061cf910a1d7487a07c1c24db38e
+  runtime setting, wrong solution, changed tolerance and changed input controls passed
+Cancellation replay: exact residual 2; reported residual 2; numerically_verified=law

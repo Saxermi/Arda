@@ -1,0 +1,9 @@
+8b93b21cf9b365d4d8bccff67fc79af10035fd4a
+Directed host rounding of identical source literal: downward 0x1p+0, upward 0x1.0000000000001p+0
+2dedb67c3a01290f8b368f8b0b62d8f35063a555
+C ABI frontend and eval preserve thread-local German locale and decimal input
+Machine text ties-to-even and success/error fenv restoration under 3 directed modes
+Directed host rounding of identical source literal: downward 0x1p+0, upward 0x1.0000000000001p+0
+C ABI frontend and eval preserve thread-local German locale and decimal input
+Machine text ties-to-even and success/error fenv restoration under 3 directed modes
+Directed host rounding of identical source literal: downward 0x1p+0, upward 0x1.0000000000001p+0

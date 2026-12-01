@@ -1,0 +1,32 @@
+test_asymmetric_csr_halo_with_empty_ranks_and_mixed_ingress (mpi_ancalagon.AncalagonMPITests.test_asymmetric_csr_halo_with_empty_ranks_and_mixed_ingress) ... ok
+test_collective_mismatch_and_late_halo_budget_cleanup (mpi_ancalagon.AncalagonMPITests.test_collective_mismatch_and_late_halo_budget_cleanup) ... ok
+test_collective_verification_recomputes_and_exports_its_criterion (mpi_ancalagon.AncalagonMPITests.test_collective_verification_recomputes_and_exports_its_criterion) ... ok
+test_distributed_verification_encloses_cancellation (mpi_ancalagon.AncalagonMPITests.test_distributed_verification_encloses_cancellation) ... ok
+test_packed_csr_ingress_copies_and_validates_collectively (mpi_ancalagon.AncalagonMPITests.test_packed_csr_ingress_copies_and_validates_collectively) ... ok
+test_pcg_breakdown_zero_rhs_and_empty_ranks (mpi_ancalagon.AncalagonMPITests.test_pcg_breakdown_zero_rhs_and_empty_ranks) ... ok
+test_poisson_spmv_and_pcg_against_scipy (mpi_ancalagon.AncalagonMPITests.test_poisson_spmv_and_pcg_against_scipy) ... ok
+test_request_poll_duplicate_and_ordered_groups (mpi_ancalagon.AncalagonMPITests.test_request_poll_duplicate_and_ordered_groups) ... ok
+test_shards_rectangular_csr_zero_rows_and_64_bit_partitions (mpi_ancalagon.AncalagonMPITests.test_shards_rectangular_csr_zero_rows_and_64_bit_partitions) ... ok
+test_budget_admission_and_collective_identity (mpi_ancalagon_io.AceHpcTests.test_budget_admission_and_collective_identity) ... ok
+test_planning_local_distributed_and_timing_labels (mpi_ancalagon_io.AceHpcTests.test_planning_local_distributed_and_timing_labels) ... ok
+test_collective_errors_keep_previous_generation_and_release_buffers (mpi_ancalagon_io.CheckpointTests.test_collective_errors_keep_previous_generation_and_release_buffers) ... ok
+test_restart_across_processes_and_rank_count (mpi_ancalagon_io.CheckpointTests.test_restart_across_processes_and_rank_count) ... ok
+test_zero_trailing_axis_and_rank_local_restart_budget (mpi_ancalagon_io.CheckpointTests.test_zero_trailing_axis_and_rank_local_restart_budget) ... ok
+test_allreduce_broadcast_scatter_and_gather (mpi_local.MpiTests.test_allreduce_broadcast_scatter_and_gather) ... ok
+test_blocking_message_and_exact_counts (mpi_local.MpiTests.test_blocking_message_and_exact_counts) ... ok
+test_close_requires_wait_and_zero_length_messages_work (mpi_local.MpiTests.test_close_requires_wait_and_zero_length_messages_work) ... ok
+test_collective_disagreement_and_rank_local_budget (mpi_local.MpiTests.test_collective_disagreement_and_rank_local_budget) ... ok
+test_int64_overflow_agrees_on_every_rank (mpi_local.MpiTests.test_int64_overflow_agrees_on_every_rank) ... ok
+test_ir_completion_before_explicit_mpi_barrier (mpi_local.MpiTests.test_ir_completion_before_explicit_mpi_barrier) ... ok
+test_nonblocking_ring_copies_sends_and_retains_buffers (mpi_local.MpiTests.test_nonblocking_ring_copies_sends_and_retains_buffers) ... ok
+test_pending_requests_are_reported_at_shutdown (mpi_local.MpiTests.test_pending_requests_are_reported_at_shutdown) ... ok
+test_profile_reports_each_rank (mpi_local.MpiTests.test_profile_reports_each_rank) ... ok
+test_split_close_and_exclusion (mpi_local.MpiTests.test_split_close_and_exclusion) ... ok
+test_wrong_async_count_releases_private_receive_buffer (mpi_local.MpiTests.test_wrong_async_count_releases_private_receive_buffer) ... ok
+test_coherent_errors_allow_retry (mpi_ml.DistributedTrainingTests.test_coherent_errors_allow_retry) ... ok
+test_weighted_training_and_checkpoint_resume_match_serial (mpi_ml.DistributedTrainingTests.test_weighted_training_and_checkpoint_resume_match_serial) ... ok
+
+----------------------------------------------------------------------
+Ran 27 tests in 16.764s
+
+OK

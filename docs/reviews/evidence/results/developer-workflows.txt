@@ -1,0 +1,7 @@
+Tutorial: {"bundle_sha256": "a81c385c2786154741bfc4bfd6f25ab70987bc4e2188374aecad8b77ef037555", "output_bytes": 24, "relative_residual": 0.0, "restored": true, "scipy_solution": [1.0, 1.9999999999999998, 2.9999999999999996], "solution": [1, 2, 3], "workspace_bytes": 0}
+Project source from another working directory: {"status": 1, "matrix_open_failed": true}
+Same-version builds: {"baseline_mpi": false, "baseline_sha256": "aeaed22d32d326714fb14beb05abb06fe2cca863992151178e80aa66a1a0f3ed", "comparison_mpi": true, "comparison_sha256": "8875983860d2ce8b99718eb9b55d33715a19988692de31122330bccbc00f556b", "verified_inputs_baseline": 2, "verified_inputs_comparison": 2}
+Manifest: relocation verified two inputs and byte change rejected
+Interop: public C static sample=42; Python/NumPy/SciPy CSR solve and GC-stress recovery passed
+Executable-only staged install: {"native_check": "passed", "project_test_status": 1, "project_test_stderr": "cannot locate tools/arda_cli.py beside the Arda build"}
+LSP standard-name collision: {"definition_is_local": true, "hover_shows_local_constant_99": true, "runtime_mean": 2}

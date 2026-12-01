@@ -2,6 +2,9 @@
 #include "dist_checkpoint.h"
 #include "compute_topology.h"
 #include "typed_tensor.h"
+#include "verification.h"
+#include "residual.h"
+#include <fenv.h>
 
 enum {
     AVAILABLE,
@@ -27,12 +30,15 @@ enum {
     PLAN_SPMV,
     RUN_SPMV,
     PROFILE,
+    VERIFY,
     TENSOR_SHAPE,
     HALO_STORAGE,
     HALO_COUNTS,
     HALO_VALIDATE,
     PCG_OPTIONS,
-    PCG_STORAGE
+    PCG_STORAGE,
+    VERIFY_OPTIONS,
+    VERIFY_STORAGE
 };
 static const char *const names[] = {"available",
                                     "partition",
@@ -56,7 +62,8 @@ static const char *const names[] = {"available",
                                     "getEfficiency",
                                     "plan_spmv",
                                     "run_spmv",
-                                    "profile"};
+                                    "profile",
+                                    "verify"};
 
 const char *dist_name(int id) {
     int method = id - DIST_BASE;
@@ -320,26 +327,70 @@ static int poisson_row(int64_t global, int64_t nx, int64_t ny, int64_t *index, d
     return n;
 }
 
-static bool csr_input(Partition rows, int64_t columns, const Val *a, int *count) {
-    if (!isobj(a[3], O_LIST) || !isobj(a[4], O_LIST) || !isobj(a[5], O_LIST))
+typedef struct {
+    const Obj *offsets, *indices, *values;
+    const int64_t *packed_offsets, *packed_indices;
+    const double *packed_values;
+} CsrInput;
+
+static bool packed_csr_array(Val input, DType dtype) {
+    if (!isobj(input, O_TYPED_TENSOR))
         return false;
-    const Obj *offsets = a[3].o, *indices = a[4].o, *values = a[5].o;
-    int nnz = indices->as.list.n;
-    if (values->as.list.n != nnz || offsets->as.list.n != rows.length + 1 ||
-        (unsigned)nnz > ARDA_MAX_ELEMENTS)
+    const TypedTensor *t = &input.o->as.tensor;
+    return t->rank == 1 && t->dtype == dtype && typed_contiguous(t) && !t->buffer->as.buffer.mapped;
+}
+
+static int64_t csr_offset(const CsrInput *input, int row) {
+    return input->packed_offsets ? input->packed_offsets[row]
+                                 : dimension(input->offsets->as.list.a[row]);
+}
+
+static int64_t csr_index(const CsrInput *input, int pos) {
+    return input->packed_indices ? input->packed_indices[pos]
+                                 : dimension(input->indices->as.list.a[pos]);
+}
+
+static double csr_value(const CsrInput *input, int pos) {
+    if (input->packed_values)
+        return input->packed_values[pos];
+    Val entry = input->values->as.list.a[pos];
+    return entry.t == V_INT ? (double)entry.i : entry.t == V_NUM ? entry.n : NAN;
+}
+
+static bool csr_input(Partition rows, int64_t columns, const Val *a, CsrInput *input, int *count) {
+    size_t offsets, indices, values;
+    if (isobj(a[3], O_LIST) && isobj(a[4], O_LIST) && isobj(a[5], O_LIST)) {
+        *input = (CsrInput){.offsets = a[3].o, .indices = a[4].o, .values = a[5].o};
+        offsets = (size_t)input->offsets->as.list.n;
+        indices = (size_t)input->indices->as.list.n;
+        values = (size_t)input->values->as.list.n;
+    } else if (packed_csr_array(a[3], DT_I64) && packed_csr_array(a[4], DT_I64) &&
+               packed_csr_array(a[5], DT_F64)) {
+        const TypedTensor *ptr = &a[3].o->as.tensor, *col = &a[4].o->as.tensor;
+        const TypedTensor *val = &a[5].o->as.tensor;
+        *input = (CsrInput){
+            .packed_offsets = (const int64_t *)typed_element(ptr, (ptrdiff_t)ptr->offset),
+            .packed_indices = (const int64_t *)typed_element(col, (ptrdiff_t)col->offset),
+            .packed_values = (const double *)typed_element(val, (ptrdiff_t)val->offset)};
+        offsets = ptr->n;
+        indices = col->n;
+        values = val->n;
+    } else {
         return false;
-    int64_t start = dimension(offsets->as.list.a[0]);
+    }
+    if (offsets != (size_t)rows.length + 1 || indices != values || indices > ARDA_MAX_ELEMENTS)
+        return false;
+    int nnz = (int)indices;
+    int64_t start = csr_offset(input, 0);
     if (start != 0)
         return false;
     for (int row = 0; row < rows.length; row++) {
-        int64_t end = dimension(offsets->as.list.a[row + 1]), previous = -1;
+        int64_t end = csr_offset(input, row + 1), previous = -1;
         if (end < start || end > nnz)
             return false;
-        for (int64_t i = start; i < end; i++) {
-            int64_t column = dimension(indices->as.list.a[i]);
-            Val value = values->as.list.a[i];
-            if (column <= previous || column >= columns ||
-                (value.t != V_INT && (value.t != V_NUM || !isfinite(value.n))))
+        for (int i = (int)start; i < end; i++) {
+            int64_t column = csr_index(input, i);
+            if (column <= previous || column >= columns || !isfinite(csr_value(input, i)))
                 return false;
             previous = column;
         }
@@ -358,6 +409,7 @@ static Val make_matrix(VM *v, MpiView comm, int method, Val *a) {
     Matrix matrix = {.comm = comm.object,
                      .rows = dist_partition(rows, comm.rank, comm.size),
                      .domain = dist_partition(columns, comm.rank, comm.size)};
+    CsrInput input = {0};
     int error = MPI_ARDA_ARGUMENT;
     if (local_size(matrix.rows) && local_size(matrix.domain)) {
         if (poisson) {
@@ -371,7 +423,7 @@ static Val make_matrix(VM *v, MpiView comm, int method, Val *a) {
                 matrix.nnz = (int)count;
                 error = MPI_ARDA_VALID;
             }
-        } else if (csr_input(matrix.rows, columns, a, &matrix.nnz))
+        } else if (csr_input(matrix.rows, columns, a, &input, &matrix.nnz))
             error = MPI_ARDA_VALID;
     }
     agree(v, comm, method, first, second, 0, 0, error);
@@ -400,10 +452,10 @@ static Val make_matrix(VM *v, MpiView comm, int method, Val *a) {
         matrix.offsets[matrix.rows.length] = cursor;
     } else {
         for (int i = 0; i <= matrix.rows.length; i++)
-            matrix.offsets[i] = (int)a[3].o->as.list.a[i].i;
+            matrix.offsets[i] = (int)csr_offset(&input, i);
         for (int i = 0; i < matrix.nnz; i++) {
-            indices[i] = a[4].o->as.list.a[i].i;
-            matrix.values[i] = asnum(v, a[5].o->as.list.a[i]);
+            indices[i] = csr_index(&input, i);
+            matrix.values[i] = csr_value(&input, i);
         }
     }
     halo_plan(v, comm, &matrix, scratch);
@@ -417,21 +469,47 @@ static Val make_matrix(VM *v, MpiView comm, int method, Val *a) {
     return objval(object);
 }
 
-static void multiply(VM *v, MpiView comm, const Matrix *a, const double *x, double *y, double *halo,
-                     double *wait) {
-    double *send = halo + a->ghosts;
+typedef struct {
+    MPI_Request request;
+    double empty_send, empty_receive;
+} HaloExchange;
+
+static void start_halo(VM *v, MpiView comm, const Matrix *a, const double *x, double *halo,
+                       HaloExchange *exchange) {
+    /* Even a zero-count buffer must have a distinct address here.
+     * On send-only ranks the packed send region otherwise starts at the
+     * receive address, which some transports treat as an in-place exchange. */
+    double *send = a->sends ? halo + a->ghosts : &exchange->empty_send;
+    double *receive = a->ghosts ? halo : &exchange->empty_receive;
     for (int i = 0; i < a->sends; i++)
         send[i] = x[a->send_index[i]];
-    // The scratch arrays survive until the request completes. Local rows can
-    // be computed in flight when they have no ghost dependencies.
-    MPI_Request request = MPI_REQUEST_NULL;
-    int status = MPI_Ialltoallv(send, a->give, a->give_offset, MPI_DOUBLE, halo, a->want,
-                                a->want_offset, MPI_DOUBLE, comm.comm, &request);
-    if (status != MPI_SUCCESS && request != MPI_REQUEST_NULL) {
+    exchange->request = MPI_REQUEST_NULL;
+    int status = MPI_Ialltoallv(send, a->give, a->give_offset, MPI_DOUBLE, receive, a->want,
+                                a->want_offset, MPI_DOUBLE, comm.comm, &exchange->request);
+    if (status != MPI_SUCCESS && exchange->request != MPI_REQUEST_NULL) {
         MPI_Abort(comm.comm, status);
         _Exit(1);
     }
     mpi_checked(v, status, "MPI halo values");
+}
+
+static void finish_halo(VM *v, MpiView comm, MPI_Request request, double *wait) {
+    double before_wait = wait ? MPI_Wtime() : 0;
+    int status = MPI_Wait(&request, MPI_STATUS_IGNORE);
+    if (wait)
+        *wait = MPI_Wtime() - before_wait;
+    if (status != MPI_SUCCESS && request != MPI_REQUEST_NULL) {
+        // A live collective cannot be cancelled or have its scratch freed.
+        MPI_Abort(comm.comm, status);
+        _Exit(1);
+    }
+    mpi_checked(v, status, "MPI halo completion");
+}
+
+static void multiply(VM *v, MpiView comm, const Matrix *a, const double *x, double *y, double *halo,
+                     double *wait) {
+    HaloExchange exchange = {0};
+    start_halo(v, comm, a, x, halo, &exchange);
     int local = (int)a->domain.length;
     for (int i = 0; i < a->rows.length; i++) {
         long double value = 0;
@@ -446,16 +524,7 @@ static void multiply(VM *v, MpiView comm, const Matrix *a, const double *x, doub
         }
         y[i] = remote ? NAN : (double)value;
     }
-    double before_wait = wait ? MPI_Wtime() : 0;
-    status = MPI_Wait(&request, MPI_STATUS_IGNORE);
-    if (wait)
-        *wait = MPI_Wtime() - before_wait;
-    if (status != MPI_SUCCESS && request != MPI_REQUEST_NULL) {
-        // A live collective cannot be cancelled or have its scratch freed.
-        MPI_Abort(comm.comm, status);
-        _Exit(1);
-    }
-    mpi_checked(v, status, "MPI halo completion");
+    finish_halo(v, comm, exchange.request, wait);
     for (int i = 0; i < a->rows.length; i++) {
         if (!isnan(y[i]))
             continue;
@@ -572,6 +641,40 @@ static bool solver_options(Val val, SolverOptions *options) {
     return true;
 }
 
+typedef struct {
+    double relative, absolute;
+    bool has_absolute;
+} VerifyOptions;
+
+static bool verify_options(Val config, VerifyOptions *options) {
+    *options = (VerifyOptions){.relative = 1e-10};
+    if (config.t == V_NIL)
+        return true;
+    if (!isobj(config, O_MAP))
+        return false;
+    const Table *table = &config.o->as.map.tab;
+    for (int i = 0; i < table->cap; i++) {
+        const Entry *entry = table->a + i;
+        if (!entry->key)
+            continue;
+        bool relative = !strcmp(entry->key, "rtol");
+        if (!relative && strcmp(entry->key, "atol"))
+            return false;
+        double value = entry->val.t == V_INT   ? (double)entry->val.i
+                       : entry->val.t == V_NUM ? entry->val.n
+                                               : NAN;
+        if (!isfinite(value) || value < 0 || (relative && value > 1))
+            return false;
+        if (relative)
+            options->relative = value == 0 ? 0 : value;
+        else {
+            options->absolute = value == 0 ? 0 : value;
+            options->has_absolute = true;
+        }
+    }
+    return true;
+}
+
 static int64_t tolerance_bits(double value) {
     int64_t bits;
     memcpy(&bits, &value, sizeof bits);
@@ -643,6 +746,73 @@ static long double residual(VM *v, MpiView comm, const Matrix *a, const double *
     for (int i = 0; i < a->rows.length; i++)
         r[i] = b[i] - r[i];
     return norm(v, comm, r, (size_t)a->rows.length);
+}
+
+static long double global_row_norm(VM *v, MpiView comm, long double local) {
+    long double max = reduce(v, comm, local, MPI_MAX);
+    if (!max || !isfinite(max))
+        return max;
+    long double scaled = local / max;
+    return max * sqrtl(reduce(v, comm, scaled * scaled, MPI_SUM));
+}
+
+static ResidualNorm checked_residual(VM *v, MpiView comm, const Matrix *a, const double *x,
+                                     const double *b, double *halo) {
+    HaloExchange exchange = {0};
+    start_halo(v, comm, a, x, halo, &exchange);
+    finish_halo(v, comm, exchange.request, NULL);
+    ResidualNorm error = {0};
+    int local = (int)a->domain.length;
+    bool invalid = fegetround() != FE_TONEAREST;
+    for (int i = 0; i < local; i++)
+        invalid |= !isfinite(x[i]);
+    for (int i = 0; i < a->rows.length; i++) {
+        ResidualSum row = {.high = -b[i]};
+        for (int j = a->offsets[i]; j < a->offsets[i + 1]; j++) {
+            int column = a->columns[j];
+            residual_product(&row, a->values[j], column < local ? x[column] : halo[column - local],
+                             true);
+        }
+        residual_norm_add(&error, row);
+    }
+    error.value = global_row_norm(v, comm, error.value);
+    error.upper = global_row_norm(v, comm, error.upper);
+    if (any(v, comm, invalid))
+        error.upper = INFINITY;
+    return error;
+}
+
+static Val verify(VM *v, MpiView comm, const Matrix *a, const Shard *rhs, const Shard *solution,
+                  Val config) {
+    VerifyOptions options;
+    bool valid = verify_options(config, &options) && a && vector_matches(rhs, a->rows.total) &&
+                 vector_matches(solution, a->domain.total);
+    agree(v, comm, VERIFY, a ? a->id : 0, 0, 0, 0, valid ? MPI_ARDA_VALID : MPI_ARDA_ARGUMENT);
+    agree(v, comm, VERIFY_OPTIONS, tolerance_bits(options.relative),
+          tolerance_bits(options.absolute), options.has_absolute, 0, MPI_ARDA_VALID);
+
+    const double *b = data(rhs->local);
+    size_t n = (size_t)a->rows.length;
+    long double bnorm = norm(v, comm, b, n);
+    if (!bnorm && !options.has_absolute)
+        vmerror_kind(v, "verification", "zero right-hand side requires explicit atol");
+
+    uint64_t scratch = halo_bytes(a);
+    agree(v, comm, VERIFY_STORAGE, 0, 0, 0, 0, fit(v, scratch));
+    Obj *work = buffer_new(v, (size_t)scratch);
+    ResidualNorm error =
+        checked_residual(v, comm, a, data(solution->local), b, (double *)work->as.buffer.data);
+    tensor_buffer_discard(v, work);
+
+    bool absolute = !bnorm || (options.has_absolute &&
+                               options.absolute > (long double)options.relative * bnorm);
+    long double denominator = absolute ? 1 : bnorm;
+    long double measurement = isfinite(bnorm) ? error.value / denominator : INFINITY;
+    long double upper =
+        residual_ratio_bound(error.upper, denominator, (size_t)a->rows.total + comm.size);
+    return verification_receipt(v, absolute ? VERIFY_ABSOLUTE_L2 : VERIFY_RELATIVE_L2, measurement,
+                                upper, absolute ? options.absolute : options.relative, "mpi",
+                                comm.size);
 }
 
 static Val solve(VM *v, MpiView comm, const Matrix *a, const Shard *rhs, Val config) {
@@ -971,13 +1141,14 @@ void dist_trace(VM *v, Obj *object) {
 
 Val dist_call(VM *v, int id, int argc, Val *a) {
     static const int arities[] = {0, 2, 3, 4, 6, 3, 1, 1, 2, 2, 3, 3,
-                                  3, 3, 2, 1, 2, 1, 3, 3, 2, 3, 1};
+                                  3, 3, 2, 1, 2, 1, 3, 3, 2, 3, 1, 4};
     _Static_assert(sizeof arities / sizeof *arities == sizeof names / sizeof *names,
                    "dist arities");
     int op = id - DIST_BASE;
     bool optional = op == PCG || op == CHECKPOINT || op == RESTART || op == SCALING ||
-                    op == EFFICIENCY || op == PLAN_SPMV || op == RUN_SPMV || op == PROFILE;
-    if (op < AVAILABLE || op > PROFILE || argc < arities[op] || argc > arities[op] + optional)
+                    op == EFFICIENCY || op == PLAN_SPMV || op == RUN_SPMV || op == PROFILE ||
+                    op == VERIFY;
+    if (op < AVAILABLE || op > VERIFY || argc < arities[op] || argc > arities[op] + optional)
         vmerror_kind(v, "arity", "invalid dist argument count");
     Val config = optional && argc > arities[op] ? a[argc - 1] : nil();
     if (op == SCALING || op == EFFICIENCY)
@@ -1017,6 +1188,9 @@ Val dist_call(VM *v, int id, int argc, Val *a) {
         return spmv(v, comm, get_matrix(a[1], comm), get_shard(a[2], comm));
     case PCG:
         return solve(v, comm, get_matrix(a[1], comm), get_shard(a[2], comm), config);
+    case VERIFY:
+        return verify(v, comm, get_matrix(a[1], comm), get_shard(a[2], comm), get_shard(a[3], comm),
+                      config);
     case CHECKPOINT: {
         const Shard *s = get_shard(a[2], comm);
         uint64_t bytes = dist_checkpoint(v, comm, id, a[1], config, s ? s->rows : (Partition){0},
