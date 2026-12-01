@@ -56,4 +56,9 @@ The owner approved these decisions on 1 December 2026.
 | DEC-011 · LANG-0004 | Decode decimal source Float64 literals using nearest-even. Restore the embedding thread's floating-point environment after the conversion. |
 | DEC-012 · DX-0001 and EXT-05 | Defer native Linux ARM64 qualification because no ARM64 test system is available. It is nonblocking for 1.0. Platform claims are limited to qualified configurations. Ubuntu x86-64 installation qualification and the independent replay requirement still apply. |
 
+The owner scheduled the independent DX-0004 replay under DEC-007 for
+the consolidated physical laptop acceptance after independent review and
+merge. The replay remains a 1.0 release requirement.
+[Physical replay procedure](EXTERNAL_VALIDATION.md#cross-machine-replay-in-the-physical-acceptance-campaign)
+
 [Inverse FFT contract](../../research/implemented/transforms-and-kernels.md#radix-2-fft-and-ifft) · [Literal contract](../PALANTIR_RUNTIME.md#float64-source-literals) · [External validation](EXTERNAL_VALIDATION.md)

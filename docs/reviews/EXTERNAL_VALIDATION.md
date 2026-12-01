@@ -14,3 +14,25 @@ Run each applicable gate from the final clean source archive after the blocking 
 | EXT-08 | Advertised OpenCL GPU/iGPU, native LLVM toolchain and optional ML inference hardware. Run `make OPENCL=1 test test-reference`, `make LLVM=1 test test-reference` and the documented TinyLlama 1.1B/7B GGUF test, with exact digests, cold/warm SSD passes, context, energy if available and tensor budget. Use the same fixture and precision in a suitable independent backend. | Appropriate Float32/Float64 parity, correct fallback/explicit errors and transfer measurements, token/logit agreement within published tolerances, recorded supported device and optional limitations. | Required to substantiate claims for those configurations. Advanced accelerator/JIT and large inference remain experimental under the roadmap and carry scoped acceptance. [Inference procedures](../AINULINDALE_INFERENCE.md#out-of-core-measurement) |
 | EXT-09 | Long-duration single-node run of stable numerical workloads with explicit budgets and repeated allocate, solve, checkpoint, restore and GC. Repeat under supported sanitizers. Use an explicit duration and record steady-state versus peak process RSS. | Independent reference remains within tolerance throughout. Exposed budgets recover after failed operations and documented release points. No unresolved diagnostic, leak or steadily increasing live footprint. | Pending sustained qualification of stable runtime. Related to runtime reliability findings. |
 | EXT-10 | Independent reviewer uninvolved in the implementation and Cycle 001. Inspect the final Git archive, closed findings, reproducible commands, unresolved scope and external results. Recompute a scientific subset and rerun corrective acceptance checks. | Record a separate readiness opinion covering every outstanding blocker and the evidence for major resolutions. Record remaining disagreements and limitations. | Required by the charter before the official 1.0 decision. Starts after stabilization. |
+
+## Cross-machine replay in the physical acceptance campaign
+
+The owner scheduled the remaining DX-0004 evidence for the consolidated
+physical laptop acceptance. After independent clearance and merge, pin
+one candidate from `main` and use its clean source archive for both
+installations. Generate a fresh reference bundle in the cloud and
+transfer it to the owner's laptop. Run the replay from a relocated
+installation built on the laptop. Prefer a reproducible local
+container and agree the setup and resource limits once the owner's
+RAM and free SSD space are known. Record each machine, OS, toolchain,
+archive and binary hashes, input hashes, run settings, and observed
+or unknown backend fields.
+
+For the one-rank portable Float64 workflow, require agreement with
+`[1, 2, 3]` within `1e-13` and an independently recomputed relative
+residual of at most `1e-12`. Verify the approved input hashes, reject
+the wrong solution, changed tolerance, changed input bytes and exact
+cancellation residual of 2, and retain the valid cancellation control.
+Record the executable and build comparisons separately from the
+numerical result. Keep the test pending until the laptop run passes.
+[Replay commands](evidence/results/dx-followup-002.md#repeat-the-transferred-replay) · [Hardware matrix](../../ROADMAP.md#physische-laptop-tests-vor-10)

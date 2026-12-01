@@ -468,6 +468,16 @@ Für die [Llama-Inferenz](docs/AINULINDALE_INFERENCE.md#out-of-core-measurement)
 das 1.1B-Modell und ein passendes 7B-GGUF mit kaltem und warmem SSD-Cache messen.
 Kontext, Gewichtscodierung, RAM-Budget, Energie, I/O und Dekodierdurchsatz erfassen.
 
+Zur selben Abnahme gehört der unabhängige Replay für DX-0004. Nach
+dem Merge einen Kandidaten aus `main` pinnen und aus demselben sauberen
+Quellarchiv eine Cloud-Referenz sowie eine frische Installation auf dem
+physischen Laptop erstellen. Nur die freigegebenen Eingaben und die
+Referenzbelege übertragen. Auf dem Laptop Lösung, Residuum und
+Negativkontrollen unabhängig prüfen und die Identität beider Builds
+protokollieren. Container und Hardwaregrenzen zum Abnahmezeitpunkt anhand
+des tatsächlich verfügbaren RAM und freien SSD-Platzes festlegen.
+[DX-0004-Abnahme](docs/reviews/EXTERNAL_VALIDATION.md#cross-machine-replay-in-the-physical-acceptance-campaign)
+
 ### Arda 0.29 — Release Candidate
 
 *Development codename: Valinor*
