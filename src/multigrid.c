@@ -201,6 +201,7 @@ Val solver_multigrid(VM *v, Val input, Val rhs, Val settings) {
                        .x = A(x).data,
                        .residual = levels[0].residual,
                        .rhs_norm = norm,
+                       .context = &context,
                        .trace = opts.trace_limit ? list(v) : NULL};
     if (norm)
         while (p.iterations < opts.max_iterations) {
@@ -208,8 +209,13 @@ Val solver_multigrid(VM *v, Val input, Val rhs, Val settings) {
             p.iterations++;
             long double rel = solver_residual(&p);
             solver_trace(&p, rel);
-            if (!isfinite(rel) || rel <= opts.tolerance)
+            if (!isfinite(rel))
                 break;
+            if (rel <= opts.tolerance) {
+                solver_check_primal(&p);
+                if (p.stop == STOP_CONVERGED)
+                    break;
+            }
         }
     Val result = solver_report(&p, x, "multigrid", bytes);
     linop_close(v, &context);

@@ -67,18 +67,6 @@ static bool correction(int n, const float *lu, const int *pivots, const double *
     return true;
 }
 
-static long double accurate_residual(const Obj *a, SolverProblem *p) {
-    size_t n = p->op.cols;
-    for (size_t i = 0; i < n; i++) {
-        long double value = p->b[i];
-        for (size_t j = 0; j < n; j++)
-            value -= (long double)linop_dense_at(a, i, j) * p->x[j];
-        p->residual[i] = fabsl(value) <= DBL_MAX ? (double)value : INFINITY;
-    }
-    long double r = linear_norm(n, p->residual, 1);
-    return p->rhs_norm ? r / p->rhs_norm : r;
-}
-
 Val solver_refine(VM *v, Val input, Val rhs, Val settings) {
     if (!isobj(input, O_ARRAY) || A(input.o).rank != 2 || A(input.o).rows != A(input.o).cols ||
         !A(input.o).rows)
@@ -113,16 +101,17 @@ Val solver_refine(VM *v, Val input, Val rhs, Val settings) {
                        .residual = r,
                        .x = A(x).data,
                        .rhs_norm = bn,
+                       .context = &ctx,
                        .trace = opts.trace_limit ? list(v) : NULL};
-    long double relative = accurate_residual(a, &p);
+    memcpy(r, b, (size_t)n * sizeof(double));
+    long double relative = bn ? 1 : solver_check_primal(&p);
     const char *fallback_reason = NULL;
     size_t peak_work = bytes;
     bool singular_fallback = false;
     if (bn) {
         if (FLT_MANT_DIG != 24 || FLT_MAX_EXP != 128 || !factor_float(a, n, lu, pivots))
             fallback_reason = "float32_factorization";
-        while (!fallback_reason && relative > opts.tolerance &&
-               p.iterations < opts.max_iterations) {
+        while (!fallback_reason && p.stop != STOP_CONVERGED && p.iterations < opts.max_iterations) {
             long double previous = relative, scale = 0;
             for (int i = 0; i < n; i++)
                 scale = fmaxl(scale, fabs(r[i]));
@@ -132,12 +121,12 @@ Val solver_refine(VM *v, Val input, Val rhs, Val settings) {
                 break;
             }
             p.iterations++;
-            relative = accurate_residual(a, &p);
+            relative = solver_check_primal(&p);
             solver_trace(&p, relative);
-            if (!isfinite(relative) || (relative > opts.tolerance && relative >= 0.9L * previous))
+            if (!isfinite(relative) || (p.stop != STOP_CONVERGED && relative >= 0.9L * previous))
                 fallback_reason = "stagnation";
         }
-        if (!fallback_reason && relative > opts.tolerance)
+        if (!fallback_reason && p.stop != STOP_CONVERGED)
             fallback_reason = "correction_limit";
     }
     if (fallback_reason) {
@@ -159,12 +148,12 @@ Val solver_refine(VM *v, Val input, Val rhs, Val settings) {
         }
         discard_unpublished_buffers(v, checkpoint);
         peak_work += fallback_bytes;
+        relative = solver_check_primal(&p);
     }
-    relative = accurate_residual(a, &p);
-    bool breakdown = singular_fallback || !isfinite(relative);
-    p.stop = breakdown                    ? STOP_BREAKDOWN
-             : relative <= opts.tolerance ? STOP_CONVERGED
-                                          : STOP_STAGNATION;
+    if (singular_fallback || !isfinite(relative))
+        p.stop = STOP_BREAKDOWN;
+    else if (p.stop != STOP_CONVERGED)
+        p.stop = STOP_STAGNATION;
     Val result = solver_result(&p, x, "refine", peak_work, relative, 0);
     Obj *map = result.o;
     sparse_result_field(v, map, "fallback", boolean(fallback_reason != NULL));

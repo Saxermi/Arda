@@ -48,7 +48,9 @@ typedef struct {
     long double rhs_norm, normal_rhs_norm, normal_rhs_lower, normal_rhs_upper;
     long double least_alpha;
     long double checked_residual, checked_normal;
-    const LinopContext *least_context;
+    double primal_row_scale;
+    size_t primal_row_terms;
+    const LinopContext *context;
     void *least_columns;
     bool normal_rhs_zero;
     Obj *trace;
@@ -70,6 +72,7 @@ Obj *solver_workspace(VM *v, size_t work, size_t operator_workspace, size_t outp
 void solver_workspace_done(VM *v, Obj *buffer);
 void solver_trace(SolverProblem *p, long double estimate);
 long double solver_residual(SolverProblem *p);
+long double solver_check_primal(SolverProblem *p);
 size_t least_squares_workspace(const Obj *matrix, size_t cols);
 bool solver_least_check(SolverProblem *p, bool initial, long double *residual, long double *normal);
 Val solver_report(SolverProblem *p, Obj *x, const char *method, size_t bytes);

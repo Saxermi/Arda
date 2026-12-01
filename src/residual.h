@@ -53,6 +53,28 @@ typedef struct {
     long double value, lower, upper;
 } ResidualNorm;
 
+typedef struct {
+    long double scale, squares;
+} ResidualL2;
+
+/* Accumulate nonnegative magnitudes without squaring outside their range. */
+static inline void residual_l2_add(ResidualL2 *norm, long double magnitude) {
+    if (!isfinite(magnitude)) {
+        *norm = (ResidualL2){INFINITY, 1};
+    } else if (magnitude > norm->scale) {
+        long double ratio = norm->scale / magnitude;
+        norm->squares = 1 + norm->squares * ratio * ratio;
+        norm->scale = magnitude;
+    } else if (magnitude) {
+        long double ratio = magnitude / norm->scale;
+        norm->squares += ratio * ratio;
+    }
+}
+
+static inline long double residual_l2_value(ResidualL2 norm) {
+    return norm.scale * sqrtl(norm.squares);
+}
+
 static inline void residual_norm_add(ResidualNorm *norm, ResidualSum sum) {
     long double value = sum.high + sum.low;
     long double error = residual_error(sum, value);

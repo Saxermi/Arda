@@ -225,13 +225,11 @@ Val solver_report(SolverProblem *p, Obj *solution, const char *method, size_t by
                 p->stop = STOP_STAGNATION;
         }
     } else {
-        residual = solver_residual(p);
-        if (residual <= p->options.tolerance)
-            p->stop = STOP_CONVERGED;
-        else if (!isfinite(residual))
+        residual = p->stop == STOP_CONVERGED ? p->checked_residual : solver_check_primal(p);
+        if (!isfinite(residual))
             p->stop = STOP_BREAKDOWN;
-        else if (p->stop == STOP_CONVERGED)
-            p->stop = STOP_LIMIT;
+        else if (p->stop != STOP_CONVERGED && residual <= p->options.tolerance)
+            p->stop = STOP_STAGNATION;
     }
     return solver_result(p, solution, method, bytes, residual, normal);
 }
@@ -325,7 +323,7 @@ static Val solve(VM *v, SolverMethod method, Val input, Val rhs, Val settings) {
                        .rhs_norm = norm,
                        .trace = opts.trace_limit ? list(v) : NULL,
                        .least_squares = least,
-                       .least_context = &context,
+                       .context = &context,
                        .least_columns = verification ? verification->as.buffer.data : NULL};
     if (least)
         solver_least_check(&p, true, NULL, NULL);
