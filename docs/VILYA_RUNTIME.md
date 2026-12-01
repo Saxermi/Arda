@@ -57,11 +57,22 @@ For derivative queries, `output` and `input` are tracked nodes. An intermediate 
 
 `sparse.matvec(A,x)` differentiates a tracked dense Float64 vector with a fixed sparse matrix. `sparse.matvec(A,values,x)` accepts replacement Float64 values in canonical CSR storage order. It can differentiate the values, the dense vector, or both. CSR offsets and column indices remain fixed. A supplied zero retains its structural position and its gradient. The operation traverses CSR rows and keeps the matrix compressed.
 
+The reverse contraction into the dense input uses compensated summation
+for either source of coefficients. It charges one pair of C `long double`
+accumulators per input column to the tensor budget while the contraction
+runs. Signed-stride seeds are read in logical order. Products that fail
+before publishing a result release their private output before the
+exception handler runs.
+
 [Runnable 0.17.1 example](../examples/gradient_queries.arda) · [Numerical validation](../research/implemented/optimization-and-ad.md#derivative-queries)
 
 ## Memory-efficient backward and checkpoints
 
 `ad.backward(output, seed, options)` takes a map with a nonempty `retain` list of connected tracked nodes. Use `mun` for the seed of a scalar loss. The sweep allocates adjoints when needed and retires temporary adjoints after their last use. One private buffer can be reused for another adjoint of the same size. Published gradients for the listed nodes change only after success. Existing gradients of other nodes keep their previous values.
+
+If retained backward fails, it releases staged adjoints and sweep
+workspace before the exception handler runs. The caller can adjust the
+tensor budget and immediately retry with the same saved inputs and tape.
 
 Set `consume: true` in the options map to release the output's ownership of its tape after a successful backward pass. Arda collects history that no other node owns. The output primal and published gradients remain accessible. Later differentiation through that consumed output raises an error. Leave the flag unset for repeated backward passes over the same graph.
 

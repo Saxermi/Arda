@@ -59,8 +59,8 @@ static ResidualNorm evaluate(SolverProblem *p, bool initial, bool precise, int s
     *r = (ResidualNorm){0};
     for (size_t i = 0; i < m; i++) {
         long double rhs = shift ? scalbnl(p->b[i], shift) : p->b[i];
-        residual_row(p->least_context, i, n, initial ? NULL : p->x, rhs, initial ? NULL : r,
-                     columns, precise);
+        residual_row(p->context, i, n, initial ? NULL : p->x, rhs, initial ? NULL : r, columns,
+                     precise);
     }
     for (size_t j = 0; j < n; j++)
         residual_norm_add(&g, columns[j]);
@@ -92,7 +92,7 @@ static ResidualNorm enclose_norm(long double value, long double error) {
  * that uncertainty. A wide interval or a failed check falls through to
  * the two-term accumulator. */
 static bool packed_stop(SolverProblem *p, long double *residual, long double *normal) {
-    const Obj *matrix = p->least_context->op;
+    const Obj *matrix = p->context->op;
     size_t m = p->op.rows, n = p->op.cols;
     if (LDBL_MANT_DIG <= DBL_MANT_DIG || p->trace || matrix->type != O_ARRAY ||
         matrix->as.array.stride[1] != 1 || m < 16 || n < 8 || !(p->rhs_norm > 0) ||
@@ -202,16 +202,12 @@ bool solver_least_check(SolverProblem *p, bool initial, long double *residual,
             p->least_alpha = NAN;
             return false;
         }
-        *residual = solver_residual(p);
+        *residual = p->least_columns ? solver_residual(p) : solver_check_primal(p);
         p->op.apply_transpose(p->op.context, p->residual, 1, p->normal, 1);
         *normal = ratio(linear_norm(n, p->normal, 1), p->normal_rhs_norm);
         /* Keep the structured operator primal criterion. Rounded operator
          * products cannot establish the normal-residual criterion. */
-        if (!p->least_columns && *residual <= p->options.tolerance) {
-            p->stop = STOP_CONVERGED;
-            return true;
-        }
-        return false;
+        return p->stop == STOP_CONVERGED;
     }
 
     if (!initial && packed_stop(p, residual, normal))

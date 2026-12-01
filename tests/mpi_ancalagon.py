@@ -265,6 +265,34 @@ class AncalagonMPITests(unittest.TestCase):
                                 for value in ("memory_budget 0", "mpi_mismatch",
                                               "mpi_mismatch", "mpi_mismatch", "6")]))
 
+    def test_pcg_convergence_requires_a_bounded_distributed_residual(self):
+        actual = self.run_world("""
+        import mpi as m
+        import dist as d
+        import tensor as t
+        let comm = m.init()
+        let rank = m.rank(comm)
+        let row = [4,-1]
+        if rank == 1:
+            row = [-1,4]
+        let a = d.csr(comm,2,2,[0,2],[0,1],row)
+        let b = d.vector(comm,2,t.array([1],"float64"))
+        let exact = d.vector(comm,2,t.array([3],"float64"))
+        let zero = d.vector(comm,2,t.array([0],"float64"))
+        for epsilon in [1e-18,1e-12]:
+            let r = d.pcg(comm,a,b,{"rtol":epsilon,"block":0,"maxiter":4})
+            let q = d.verify(comm,a,b,r["x"],{"rtol":epsilon})
+            print(rank,r["converged"],q["verified"],r["relative_residual"]==q["residual"])
+        let r = d.pcg(comm,a,exact,{"rtol":1e-18,"block":0,"maxiter":1})
+        let z = d.pcg(comm,a,zero,{"rtol":1e-18,"block":0})
+        let early = d.pcg(comm,a,b,{"rtol":1e-18,"atol":2,"block":0})
+        print(rank,r["converged"],r["residual_norm"],z["converged"],z["iterations"],
+              early["converged"],early["iterations"])
+        """, ranks=2)
+        self.assertEqual(actual, sorted(
+            f"{rank} {line}" for rank in range(2) for line in (
+                "law law nae", "nae nae nae", "nae 0 nae 0 nae 0")))
+
     def test_pcg_breakdown_zero_rhs_and_empty_ranks(self):
         self.assertEqual(self.run_world("""
         import mpi as m

@@ -1,5 +1,9 @@
 # Arda 1.0 release gate
 
+**Cycle 003 independent re-review · HOLD for merge and NO-GO for 1.0 at `8ea98abaf06c1b7cbad92488668bb328ddce45b6`.** ARCH-0001 and ARCH-0004 passed. The direct ARCH-0002 CSR VJP passed. Correct and independently verify the new retained-backward recovery regression, ARCH-0006, before merge. Repeat the scoped timing comparison in the physical laptop campaign. [Independent verdicts](cycles/003/INDEPENDENT_REREVIEW.md) · [Corrective handoff](cycles/003/RETURN_TO_IMPLEMENTATION.md) · [Physical timing follow-up](EXTERNAL_VALIDATION.md#cycle-003-matched-accuracy-timing-on-the-laptop)
+
+**Cycle 003 post-merge review · NO-GO at `4b0abe58d07e3c8293bcfee7cb15c772aa253a2b`.** Independently verify corrections for solver convergence (ARCH-0001), fixed-CSR autodiff (ARCH-0002) and sparse-budget recovery (ARCH-0004) before the physical campaign. Replay and planner scope and final API/ABI approval remain owner decisions. [Review and evidence](cycles/003/SUMMARY.md) · [Implementation handoff](cycles/003/IMPLEMENTATION_HANDOFF.md)
+
 **Cycle 002 independent re-review · merge-ready at `bb42a11`.** All four previous merge blockers passed. **1.0 release qualification remains open.** Record the exact release archive and revision, final API and ABI approval, and post-merge physical evidence before release. [Independent re-review](cycles/002/INDEPENDENT_REREVIEW.md) · [Roadmap](../../ROADMAP.md#arda-10--stable-scientific-computing-language) · [Draft stable API inventory](STABLE_API_0.29.md) · [Owner decisions](DECISION_REGISTER.md)
 
 | Gate | Measurable acceptance and evidence | Current status and limits |

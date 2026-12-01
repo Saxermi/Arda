@@ -10,6 +10,11 @@ The typed builder buffers triplets with geometric growth when the budget permits
 
 CSR SpMV computes $y_i=\sum_{j\in\mathcal S_i}a_{ij} x_j$ with extended accumulation and a Float64 result. The kernel uses $O(m+z')$ time with zero additional managed scratch. The public CSR matvec scans the entire input and output for finiteness, giving $O(m+n+z')$ time and $O(m)$ output storage. SpMM applies the kernel to each column and validates the full dense input and result. CSR transpose counts, scans and scatters in $O(m+n+z')$ time, with space proportional to output. Addition merges sorted rows in two passes with $O(m+z'_A+z'_B)$ time and output-sized storage. Scaling drops exact zeros, and diagonal extraction uses per-row binary search. COO may require conversion first. Sparse algebra operates without a dense matrix intermediate. [Source, `csr_apply`, `sparse_transpose`, `merge_rows`, `sparse_scale`, `sparse_diagonal`](../../src/sparse_algebra.c)
 
+The VM tracks unpublished SpMV and SpMM outputs through synchronous sparse
+dispatch. A nonfinite product releases these tensor buffers before the
+exception handler. Inputs and previously published outputs keep their
+original ownership. [Sparse dispatch](../../src/sparse.c)
+
 ## CG, Jacobi-PCG, and matrix-free Poisson
 
 For SPD $A$, CG minimizes the error in the $A$-norm over a Krylov subspace. For an SPD preconditioner $M$, set $z_k=M^{-1}r_k$ and $\rho_k=r_k^Tz_k$. Then $\alpha_k=\rho_k/(p_k^TAp_k)$, $x_{k+1}=x_k+\alpha_kp_k$, $r_{k+1}=r_k-\alpha_kAp_k$ and $p_{k+1}=z_{k+1}+(\rho_{k+1}/\rho_k)p_k$. Plain CG uses $M=I$. Jacobi uses $M=\operatorname{diag}(A)$. For $\kappa=\kappa_2(M^{-1/2}AM^{-1/2})$, the standard exact-arithmetic bound is $\|e_k\|_A\le2((\sqrt\kappa-1)/(\sqrt\kappa+1))^k\|e_0\|_A$. Finite precision can lose conjugacy and delay convergence. Significant cancellation or small residual alone need not imply small forward error. [Hestenes and Stiefel 1952](https://doi.org/10.6028/jres.049.044) · [Barrett et al. 1994](https://doi.org/10.1137/1.9781611971538) · [Wathen 2015](https://doi.org/10.1017/S0962492915000021)

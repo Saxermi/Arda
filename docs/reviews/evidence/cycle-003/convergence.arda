@@ -1,0 +1,14 @@
+import numc as n
+import tensor as t
+import sparse as sp
+import solver as s
+import linop as l
+let a = n.array([[3]])
+let b = n.array([1])
+let ops = [a,t.array([3],"float64",[1,1]),sp.to_csr(sp.from_dense(a)),l.diagonal(n.array([3]))]
+let methods = ["cg","minres","gmres","bicgstab","lsqr","lsmr"]
+for i in range(4):
+    for k in methods:
+        let r = s.solve(k,ops[i],b,{"tol":1e-18,"maxiter":5})
+        let q = s.verify(ops[i],b,r["solution"],{"tol":1e-18})
+        print(i,k,t.tolist(r["solution"]),r["converged"],r["residual"],r["reason"],q["verified"],q["residual"])

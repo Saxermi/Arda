@@ -1,0 +1,11 @@
+0 runtime_error 8
+0 retry memory_budget
+1 nonfinite 0
+1 retry [6]
+2 nonfinite 8
+2 retry memory_budget
+3 nonfinite 8
+3 retry memory_budget
+4 runtime_error 8
+4 retry memory_budget
+[2] [2] [2] [1e+308] [[2]] [6]

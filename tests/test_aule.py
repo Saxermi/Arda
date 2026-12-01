@@ -19,6 +19,54 @@ import compute as c
 class SolverTests(unittest.TestCase):
     run_code = test_arda.ArdaTests.run_code
 
+    def test_krylov_convergence_requires_a_bounded_primal_residual(self):
+        self.run_code(IMPORTS + """
+def formats(coefficient):
+    let matrix = n.array([[coefficient]])
+    return [matrix,t.array([coefficient],"float64",[1,1]),
+            sp.to_csr(sp.from_dense(matrix)),l.diagonal(n.array([coefficient]))]
+let rhs = n.array([1])
+let zero = n.array([0])
+let exact_ops = formats(2)
+let inexact_ops = formats(3)
+for i in range(4):
+    for method in ["cg","minres","gmres","bicgstab","lsqr","lsmr"]:
+        let strict = s.solve(method,inexact_ops[i],rhs,{"tol":1e-18,"maxiter":5,"trace":2})
+        let check = s.verify(inexact_ops[i],rhs,strict["solution"],{"tol":1e-18})
+        if strict["converged"] or check["verified"] or strict["residual"] != check["residual"]:
+            raise "unattainable tolerance disagrees with bounded verification"
+        let achievable = s.solve(method,inexact_ops[i],rhs,{"tol":1e-12,"maxiter":1})
+        let exact = s.solve(method,exact_ops[i],rhs,{"tol":1e-18,"maxiter":1})
+        let initial = s.solve(method,inexact_ops[i],zero,{"tol":1e-18})
+        if not achievable["converged"] or not exact["converged"] or exact["residual"] != 0:
+            raise "achievable or exact control failed"
+        if not initial["converged"] or initial["iterations"] != 0 or initial["residual"] != 0:
+            raise "zero right hand side must pass at iteration zero"
+let sparse = sp.tridiag(16,0,3,0)
+let padded = sp.todense(sparse)
+let typed = t.array(n.tolist(n.reshape(padded,[256])),"float64",[16,16])
+let reversed = t.view(typed,[16,16],[-16,-1],255)
+let wider_rhs = n.ones(16)
+for op in [padded,reversed,sparse]:
+    let r = s.solve("cg",op,wider_rhs,{"tol":1e-18,"maxiter":3})
+    let q = s.verify(op,wider_rhs,r["solution"],{"tol":1e-18})
+    if r["converged"] or q["verified"] or r["residual"]!=q["residual"]:
+        raise "larger input bypassed cancellation verification"
+print("bounded")
+""", "bounded", stress=True)
+
+    def test_mixed_refinement_convergence_uses_the_same_bounded_primal_residual(self):
+        self.run_code(IMPORTS + """
+let a = n.array([[1.0000000000000002]])
+let b = n.array([1])
+let report = s.refine(a,b,{"tol":1e-35})
+let check = s.verify(a,b,report["solution"],{"tol":1e-35})
+print(report["converged"],check["verified"],report["residual"]==check["residual"])
+print(report["residual"]==4.930380657631324e-32)
+let exact = s.refine(n.array([[2]]),b,{"tol":1e-35})
+print(exact["converged"],exact["residual"])
+""", "law law nae\nnae\nnae 0", stress=True)
+
     def test_matrix_free_and_csr_under_the_same_contract(self):
         self.run_code(IMPORTS + """
 let a = l.poisson([3])

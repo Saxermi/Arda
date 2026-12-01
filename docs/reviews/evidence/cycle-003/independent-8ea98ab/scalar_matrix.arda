@@ -1,0 +1,32 @@
+import numc as n
+import tensor as t
+import sparse as sp
+import solver as s
+import linop as l
+
+def formats(coefficient):
+    let a = n.array([[coefficient]])
+    return [a,t.array([coefficient],"float64",[1,1]),sp.to_csr(sp.from_dense(a)),
+            l.diagonal(n.array([coefficient]))]
+
+let three = formats(3)
+let two = formats(2)
+let cases = [[three,1,1e-18,3],[three,1,1e-12,3],[two,1,1e-18,2],[three,0,1e-18,3]]
+let solutions = []
+for k in range(4):
+    let case = cases[k]
+    let rhs = n.array([case[1]])
+    for i in range(4):
+        let a = case[0][i]
+        for method in ["cg","minres","gmres","bicgstab","lsqr","lsmr"]:
+            let r = s.solve(method,a,rhs,{"tol":case[2],"maxiter":5})
+            let v = s.verify(a,rhs,r["solution"],{"tol":case[2],"atol":0})
+            push(solutions,r["solution"][0])
+            print(k,i,method,r["converged"],r["iterations"],r["residual"],v["verified"],v["residual"])
+let a = n.array([[1.0000000000000002]])
+let b = n.array([1])
+let r = s.refine(a,b,{"tol":1e-35})
+let v = s.verify(a,b,r["solution"],{"tol":1e-35})
+push(solutions,r["solution"][0])
+print("refine",r["converged"],r["iterations"],r["residual"],v["verified"],v["residual"])
+t.save("scalar-matrix.atn",t.array(solutions,"float64"))

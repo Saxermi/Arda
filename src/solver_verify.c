@@ -3,6 +3,7 @@
 #include "pde.h"
 #include "verification.h"
 #include "residual.h"
+#include "typed_tensor.h"
 #include <fenv.h>
 #include <float.h>
 #include <limits.h>
@@ -93,25 +94,6 @@ static void check_options(VM *v, Val settings, SolverOptions opts, int which) {
         vmerror_kind(v, "domain", "unsupported verification option");
 }
 
-typedef struct {
-    long double max, squares;
-} Norm;
-
-static void add_norm(Norm *norm, long double x) {
-    if (x > norm->max) {
-        long double ratio = norm->max / x;
-        norm->squares = 1 + norm->squares * ratio * ratio;
-        norm->max = x;
-    } else if (x) {
-        long double ratio = x / norm->max;
-        norm->squares += ratio * ratio;
-    }
-}
-
-static long double norm_value(Norm norm) {
-    return norm.max * sqrtl(norm.squares);
-}
-
 /* Frobenius is a computable upper bound on the spectral norm. For the
  * symmetric stencil operators the maximum row sum is a bound as well. */
 static long double spectral_scale(const LinopContext *ctx, size_t m, size_t n, const char **kind) {
@@ -121,17 +103,17 @@ static long double spectral_scale(const LinopContext *ctx, size_t m, size_t n, c
         return infinity_norm(object, ctx, m, n);
     }
     *kind = "frobenius";
-    Norm coefficients = {0};
+    ResidualL2 coefficients = {0};
     if (ctx->csr) {
         const Sparse *s = &ctx->csr->as.sparse;
         for (size_t i = 0; i < s->nnz; i++)
-            add_norm(&coefficients, fabs(s->values[i]));
+            residual_l2_add(&coefficients, fabs(s->values[i]));
     } else {
         for (size_t i = 0; i < m; i++)
             for (size_t j = 0; j < n; j++)
-                add_norm(&coefficients, fabs(linop_dense_at(object, i, j)));
+                residual_l2_add(&coefficients, fabs(linop_dense_at(object, i, j)));
     }
-    return norm_value(coefficients);
+    return residual_l2_value(coefficients);
 }
 
 /* Evaluate (d * 2^de) / ((||A|| + |lambda|) * x * 2^xe). */
@@ -304,21 +286,112 @@ static Check defect_ratio(ResidualNorm error, long double scale, long double low
     return (Check){value, residual_ratio_bound(error.upper, lower, count)};
 }
 
+static ResidualNorm primal_defect(const LinopContext *ctx, LinearOperator op, const double *x,
+                                  const double *b, double *r, long double *maximum) {
+    CheckedProduct product = checked_product(ctx, op, x, r, NULL, false);
+    ResidualNorm error = {0};
+    for (size_t i = 0; i < op.rows; i++) {
+        ResidualSum row = product_row(&product, i);
+        residual_accumulate(&row, -b[i]);
+        residual_norm_add(&error, row);
+        long double value = row.high + row.low;
+        r[i] = (double)-value;
+        if (maximum)
+            *maximum = fmaxl(*maximum, fabsl(value));
+    }
+    return error;
+}
+
+/* Enclose an ordinary explicit product first. This costs one operator apply
+ * and avoids per-entry FMA for resolved checks. The full residual still
+ * handles cancellation, narrow thresholds, and structured operators. */
+static bool inexpensive_primal(SolverProblem *p, Check *check) {
+    const Obj *matrix = p->context->op;
+    const Obj *csr = p->context->csr;
+    size_t m = p->op.rows, n = p->op.cols;
+    if (m < 16 || fegetround() != FE_TONEAREST || matrix->type == O_LINOP)
+        return false;
+
+    if (!p->primal_row_terms) {
+        const double *values = NULL;
+        if (csr) {
+            values = csr->as.sparse.values;
+        } else if (matrix->type == O_ARRAY && A(matrix).stride[1] == 1 &&
+                   A(matrix).stride[0] == n) {
+            values = A(matrix).data;
+        } else if (matrix->type == O_TYPED_TENSOR && typed_contiguous(&matrix->as.tensor)) {
+            const TypedTensor *tensor = &matrix->as.tensor;
+            values = (const double *)typed_element(tensor, (ptrdiff_t)tensor->offset);
+        }
+        double largest = 0;
+        p->primal_row_terms = csr ? 1 : n;
+        for (size_t i = 0; i < m; i++) {
+            double sum = 0;
+            if (values || csr) {
+                size_t first = csr ? csr->as.sparse.offset[i] : i * n;
+                size_t count = csr ? csr->as.sparse.offset[i + 1] - first : n;
+                if (count > p->primal_row_terms)
+                    p->primal_row_terms = count;
+                for (size_t j = 0; j < count; j++)
+                    sum += fabs(values[first + j]);
+            } else {
+                for (size_t j = 0; j < n; j++)
+                    sum += fabs(linop_dense_at(matrix, i, j));
+            }
+            if (sum > largest)
+                largest = sum;
+        }
+        p->primal_row_scale = largest;
+    }
+
+    long double scale = p->rhs_norm ? p->rhs_norm : 1;
+    long double terms = p->primal_row_terms + 8;
+    // The factor two encloses the positive Float64 row-scale reduction.
+    long double product = 2 * (long double)p->primal_row_scale * max_abs(n, p->x);
+    /* Allow for the products, additions, Float64 store and subtraction.
+     * The absolute floor also covers gradual underflow in either format. */
+    long double error = 2 * terms * LDBL_EPSILON * product + 4 * terms * LDBL_MIN +
+                        4 * DBL_EPSILON * (product + p->rhs_norm) + 8 * DBL_MIN;
+    long double delta = residual_ratio_bound(error * sqrtl(m), scale, m);
+    if (!isfinite(delta))
+        return false;
+    long double value = solver_residual(p);
+    double tolerance = p->options.tolerance;
+    if (!isfinite(value) || !(delta <= value / 64))
+        return false;
+    long double upper = residual_ratio_bound(residual_upward_add(value, delta), 1, m);
+    if ((delta <= tolerance / 64 && upper <= tolerance) ||
+        nextafterl(value - delta, 0) * (1 - residual_norm_margin(m)) >
+            tolerance * (1 + residual_norm_margin(m))) {
+        *check = (Check){value, upper};
+        return true;
+    }
+    return false;
+}
+
+long double solver_check_primal(SolverProblem *p) {
+    Check check;
+    if (!inexpensive_primal(p, &check)) {
+        ResidualNorm error = primal_defect(p->context, p->op, p->x, p->b, p->residual, NULL);
+        long double scale = p->rhs_norm ? p->rhs_norm : 1;
+        check = defect_ratio(error, scale, scale, p->op.rows);
+    }
+    if (fegetround() == FE_TONEAREST && isfinite(check.value) &&
+        check.value <= p->options.tolerance && check.upper <= p->options.tolerance) {
+        p->stop = STOP_CONVERGED;
+        p->checked_residual = check.value;
+    }
+    return check.value;
+}
+
 static Check linear_check(VM *v, Obj *object, const LinopContext *ctx, LinearOperator op, double *b,
                           double *x, double *r, Val rhs, Val solution, SolverOptions opts,
                           Obj *result, bool *zero_rhs) {
     size_t m = op.rows, n = op.cols;
     solver_read_vector(v, rhs, m, b);
     solver_read_vector(v, solution, n, x);
-    CheckedProduct product = checked_product(ctx, op, x, r, NULL, false);
-    ResidualNorm error = {0};
     long double inf_error = 0;
-    for (size_t i = 0; i < m; i++) {
-        ResidualSum row = product_row(&product, i);
-        residual_accumulate(&row, -b[i]);
-        residual_norm_add(&error, row);
-        inf_error = fmaxl(inf_error, fabsl(row.high + row.low));
-    }
+    ResidualNorm error = primal_defect(ctx, op, x, b, r, &inf_error);
     long double bnorm = linear_norm(m, b, 1), bmax = max_abs(m, b);
     *zero_rhs = bmax == 0;
     long double norm = infinity_norm(object, ctx, m, n);
@@ -385,24 +458,24 @@ static long double eigen_residual(LinearOperator op, double re, double im, const
         return 0;
     }
     long double lr = scalbnl(re, x_exp - scale), li = scalbnl(im, x_exp - scale);
-    Norm original = {0}, applied = {0}, difference = {0};
+    ResidualL2 original = {0}, applied = {0}, difference = {0};
     for (size_t i = 0; i < n; i++) {
         long double u = scalbnl(x[i], -x_exp), au = scalbnl(ax[i], -scale);
-        add_norm(&original, fabsl(u));
-        add_norm(&applied, fabsl(au));
+        residual_l2_add(&original, fabsl(u));
+        residual_l2_add(&applied, fabsl(au));
         if (y) {
             long double z = scalbnl(y[i], -x_exp), az = scalbnl(ay[i], -scale);
-            add_norm(&original, fabsl(z));
-            add_norm(&applied, fabsl(az));
-            add_norm(&difference, fabsl((au - lr * u) + li * z));
-            add_norm(&difference, fabsl((az - lr * z) - li * u));
+            residual_l2_add(&original, fabsl(z));
+            residual_l2_add(&applied, fabsl(az));
+            residual_l2_add(&difference, fabsl((au - lr * u) + li * z));
+            residual_l2_add(&difference, fabsl((az - lr * z) - li * u));
         } else
-            add_norm(&difference, fabsl(au - lr * u));
+            residual_l2_add(&difference, fabsl(au - lr * u));
     }
-    long double delta = norm_value(difference), vector = norm_value(original);
+    long double delta = residual_l2_value(difference), vector = residual_l2_value(original);
     if (normwise)
         *normwise = normwise_ratio(delta, scale, vector, x_exp, operator_scale, re, im);
-    return relative(delta, norm_value(applied) + hypotl(lr, li) * vector);
+    return relative(delta, residual_l2_value(applied) + hypotl(lr, li) * vector);
 }
 
 long double solver_eigen_residual(LinearOperator op, double re, double im, const double *x,

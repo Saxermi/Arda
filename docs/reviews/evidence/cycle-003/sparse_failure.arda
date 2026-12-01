@@ -1,0 +1,25 @@
+import ad
+import compute as c
+import numc as n
+import sparse as sp
+import tensor as t
+let bad = sp.csr(1,1,[0,1],[0],[1e308])
+let good = sp.csr(1,1,[0,1],[0],[3])
+let x = n.array([2])
+let y = t.array([2],"float64")
+let active = ad.variable(y)
+for operand in [x,y,active]:
+    collect()
+    let live = c.memory_stats()["tensor_heap_bytes"]
+    c.memory_budget(live+8)
+    try:
+        sp.matvec(bad,operand)
+    catch err:
+        print("failed",err["code"],c.memory_stats()["tensor_heap_bytes"]-live)
+    try:
+        print("retry",t.tolist(sp.matvec(good,y)))
+    catch err:
+        print("retry",err["code"])
+    collect()
+    print("collected",c.memory_stats()["tensor_heap_bytes"]-live)
+    c.memory_budget(live+1024)

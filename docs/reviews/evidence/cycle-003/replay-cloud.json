@@ -1,0 +1,19 @@
+{
+  "executable_sha256": "9cb1dfbf828fb88d44cf4f1af928f6cad2ab061cf910a1d7487a07c1c24db38e",
+  "oracle": {
+    "solution": [
+      1.0,
+      2.0,
+      3.0
+    ],
+    "independent_relative_residual": 0.0
+  },
+  "files": {
+    "heat_matrix.mtx": "a3a3e3a7f33c08c88bed035e4c34581f6657b3302452ddd0a7468ba99402b2a5",
+    "workflow.arda": "1ec38c4b9e3f2623e5eeb0fca80f48a416c3fda19775772c28170abdc27c2b8c",
+    "cancellation.arda": "0936a47b572e923ff2105f7512a34e376e5c9df003ef7e3fac3787daabfc3f87",
+    "record.exp": "c02d809851ce3e2168753c3bec55aed78c63def180d682832f8caec1ecf04ad5",
+    "inputs.exp": "f0c0f71c125d82e7e964f986e1ac698a1e7f40496461f57dec0108e558ccd6f9",
+    "cancellation.exp": "aaf4e54d03006ee909a96c097116970653c7bbbb729f35b7bd8a2953af38ec3e"
+  }
+}

@@ -161,8 +161,12 @@ Choose `block: 0` for ordinary CG, `block: 1` for diagonal Jacobi and up to
 come from global reductions on the actual residual `b-A*x`. The report
 contains `x`, status, iteration count and reason. Nonpositive curvature,
 local factor failure and nonfinite values coordinate the same outcome
-on all ranks. An apparent convergence from the recurrence is checked
-against the actual residual before success.
+on all ranks. PCG certifies a candidate using the same bounded residual
+criterion as `dist.verify`. It uses the existing halo and residual buffers,
+and reduces both the estimate and its bound in two collective calls.
+The estimate can be below tolerance while the result remains nonconverged.
+PCG reports `stagnation` for an unresolved check at a small estimated
+residual or when a fresh correction makes no progress toward certification.
 
 `dist.verify(comm,a,b,x[,options])` recomputes the global Float64 residual
 of an existing candidate using the prepared CSR halo and global L2

@@ -1,6 +1,7 @@
 #include "autodiff.h"
 #include "activation_store.h"
 #include "cpu_kernels.h"
+#include "linear_operator.h"
 #include "nn.h"
 #include "quant_kernels.h"
 
@@ -283,15 +284,17 @@ static size_t broadcast_index(const TypedTensor *t, int rank, const int *index) 
     return i;
 }
 
+static _Noreturn void nonfinite_gradient(VM *v) {
+    // The native call still roots its arguments and previous gradients.
+    gcfull(v);
+    vmerror_kind(v, "nonfinite", "nonfinite autodiff gradient");
+}
+
 static void add(VM *v, Val *gradient, size_t index, double value) {
     double *target = gradient->t == V_OBJ ? &data(gradient->o)[index] : &gradient->n;
     double sum = *target + value;
-    if (!isfinite(sum)) {
-        // The native call still roots its arguments and previous gradients.
-        // Discard unpublished gradient buffers before returning to a handler.
-        gcfull(v);
-        vmerror_kind(v, "nonfinite", "nonfinite autodiff gradient");
-    }
+    if (!isfinite(sum))
+        nonfinite_gradient(v);
     *target = sum;
 }
 
@@ -803,17 +806,58 @@ static void layout_edges(const Sweep *s, const TypedTensor *x, const TypedTensor
 
 static void sparse_edges(const Sweep *s, const TypedTensor *values, const TypedTensor *input) {
     const Sparse *pattern = &s->node->pattern->as.sparse;
-    for (uint32_t row = 0; row < pattern->rows; row++) {
-        for (size_t i = pattern->offset[row]; i < pattern->offset[row + 1]; i++) {
-            uint32_t col = pattern->col[i];
-            if (s->parents[0])
-                edge(s, 0, i, row, saved_item(s->vm, input, col), tangent_at(s->tangents[1], col));
-            if (s->parents[1]) {
-                double value = values->rank ? saved_item(s->vm, values, i) : pattern->values[i];
-                edge(s, 1, col, row, value, tangent_at(s->tangents[0], i));
+    bool contract = !s->forward && s->parents[1] && pattern->nnz;
+    if (s->parents[0] || (!contract && s->parents[1])) {
+        for (uint32_t row = 0; row < pattern->rows; row++) {
+            for (size_t i = pattern->offset[row]; i < pattern->offset[row + 1]; i++) {
+                uint32_t col = pattern->col[i];
+                if (s->parents[0])
+                    edge(s, 0, i, row, saved_item(s->vm, input, col),
+                         tangent_at(s->tangents[1], col));
+                if (!contract && s->parents[1]) {
+                    double value = values->rank ? saved_item(s->vm, values, i) : pattern->values[i];
+                    edge(s, 1, col, row, value, tangent_at(s->tangents[0], i));
+                }
             }
         }
     }
+    if (!contract)
+        return;
+
+    VM *v = s->vm;
+    bool own_checkpoint = !v->native_buffer_checkpoint;
+    if (own_checkpoint)
+        v->native_buffer_checkpoint = v->objects;
+    size_t bytes = pattern->cols * sizeof(LinearSum);
+    Obj *workspace = buffer_new(v, bytes);
+    LinearSum *columns = (LinearSum *)workspace->as.buffer.data;
+    memset(columns, 0, bytes);
+    for (uint32_t row = 0; row < pattern->rows; row++) {
+        double seed = grad_value(*s->output, row);
+        double adjoint = s->adjoint ? grad_value(*s->adjoint, row) : 0;
+        for (size_t i = pattern->offset[row]; i < pattern->offset[row + 1]; i++) {
+            LinearSum *sum = &columns[pattern->col[i]];
+            double coefficient = values->rank ? saved_item(v, values, i) : pattern->values[i];
+            linear_sum_add(sum, (long double)coefficient * seed);
+            if (s->adjoint && s->tangents[0])
+                linear_sum_add(sum, (long double)tangent_at(s->tangents[0], i) * adjoint);
+        }
+    }
+    double *target = data(s->parents[1]->o);
+    for (size_t col = 0; col < pattern->cols; col++) {
+        linear_sum_add(&columns[col], target[col]);
+        double value = (double)(columns[col].sum + columns[col].correction);
+        if (!isfinite(value)) {
+            tensor_buffer_discard(v, workspace);
+            if (own_checkpoint)
+                v->native_buffer_checkpoint = NULL;
+            nonfinite_gradient(v);
+        }
+        target[col] = value;
+    }
+    tensor_buffer_discard(v, workspace);
+    if (own_checkpoint)
+        v->native_buffer_checkpoint = NULL;
 }
 
 static void add_saved_read(VM *v, ADReadSpec *spec, Val value) {
@@ -839,14 +883,17 @@ static ADReadSpec node_reads(VM *v, const TensorAD *n, unsigned mask) {
     return spec;
 }
 
-static size_t sweep_workspace(VM *v, const TensorAD *n, const TypedTensor *t, unsigned mask) {
+static size_t sweep_workspace(VM *v, const TensorAD *n, const TypedTensor *t, unsigned mask,
+                              bool forward) {
     if (!mask || !t->n)
         return 0;
     size_t windows = offload_read_bytes(node_reads(v, n, mask));
-    size_t replay = n->checkpoint ? replay_bytes(v, n->checkpoint) : 0;
-    if (windows > PTRDIFF_MAX - replay)
+    size_t scratch = n->checkpoint ? replay_bytes(v, n->checkpoint) : 0;
+    if (!forward && (mask & 1) && n->operation == AD_SPARSE_MATVEC && n->pattern->as.sparse.nnz)
+        scratch = n->pattern->as.sparse.cols * sizeof(LinearSum);
+    if (windows > PTRDIFF_MAX - scratch)
         vmerror_kind(v, "memory_budget", "autodiff workspace exceeds addressable storage");
-    return windows + replay;
+    return windows + scratch;
 }
 
 static void visit_node(VM *v, TensorAD *n, Obj *stop, Val *work, bool forward, Val *adjoints,
@@ -915,7 +962,8 @@ static bool connected(const Obj *order, const Obj *node) {
     return slot >= 0 && slot < order->as.list.n && order->as.list.a[slot].o == node;
 }
 
-static Obj *prepare(VM *v, Obj *root, Obj *stop, size_t buffers, size_t output_bytes) {
+static Obj *prepare(VM *v, Obj *root, Obj *stop, size_t buffers, size_t output_bytes,
+                    bool forward) {
     size_t available = tensor_memory_available(v), scratch_peak = 0;
     if (output_bytes > available)
         vmerror_kind(v, "memory_budget", "autodiff result exceeds the tensor memory budget");
@@ -940,7 +988,7 @@ static Obj *prepare(VM *v, Obj *root, Obj *stop, size_t buffers, size_t output_b
         TypedTensor t = layout(v, n->value);
         if (object != stop && n->checkpoint)
             checkpoint_versions(v, n->checkpoint);
-        size_t scratch = sweep_workspace(v, n, &t, saved_mask);
+        size_t scratch = sweep_workspace(v, n, &t, saved_mask, forward);
         if (scratch > scratch_peak)
             scratch_peak = scratch;
         if (t.rank && buffers) {
@@ -953,7 +1001,7 @@ static Obj *prepare(VM *v, Obj *root, Obj *stop, size_t buffers, size_t output_b
     }
     if (scratch_peak > available)
         vmerror_kind(v, "memory_budget",
-                     "autodiff read and replay workspace exceeds the tensor memory budget");
+                     "autodiff sweep workspace exceeds the tensor memory budget");
     return order;
 }
 
@@ -1018,7 +1066,7 @@ static Val single_sweep(VM *v, Obj *root, Obj *input, Val seed, bool forward) {
     const char *name = forward ? "jvp" : input ? "vjp" : "backward";
     TypedTensor source = layout(v, seed_node->as.ad->value);
     TypedTensor seed_shape = validate_seed(v, &source, seed, name, !forward);
-    Obj *order = prepare(v, root, input, 1, 0);
+    Obj *order = prepare(v, root, input, 1, 0, forward);
     if (input && !connected(order, input)) {
         TypedTensor target = layout(v, (forward ? root : input)->as.ad->value);
         return zero(v, &target);
@@ -1158,12 +1206,14 @@ static Val retained_backward(VM *v, Obj *root, Val seed, Val options_value) {
     BackwardOptions options = backward_options(v, options_value);
     TypedTensor target = layout(v, root->as.ad->value);
     TypedTensor seed_shape = validate_seed(v, &target, seed, "backward", true);
-    Obj *order = prepare(v, root, NULL, 0, 0);
+    Obj *order = prepare(v, root, NULL, 0, 0, false);
     check_retained(v, order, options);
     Obj *storage = list(v);
     for (int i = 0; i < order->as.list.n; i++)
         append(v, storage, nil());
     Val *work = storage->as.list.a;
+    /* The sweep owns all later buffers until the gradients are published. */
+    v->native_buffer_checkpoint = storage;
     Obj *cache = NULL;
     int slot = root->as.ad->slot;
     work[slot] = live_gradient(v, root->as.ad->value, &cache);
@@ -1175,11 +1225,12 @@ static Val retained_backward(VM *v, Obj *root, Val seed, Val options_value) {
             if (parent && work[parent->as.ad->slot].t == V_NIL)
                 work[parent->as.ad->slot] = live_gradient(v, parent->as.ad->value, &cache);
         }
-        if (cache && (node->checkpoint || v->tensor_memory.mapped)) {
+        if (cache &&
+            (node->checkpoint || v->tensor_memory.mapped || node->operation == AD_SPARSE_MATVEC)) {
             TypedTensor primal = layout(v, node->value);
             unsigned mask =
                 saved_values(node->operation, node->parents[0] != NULL, node->parents[1] != NULL);
-            if (sweep_workspace(v, node, &primal, mask) > tensor_memory_available(v))
+            if (sweep_workspace(v, node, &primal, mask, false) > tensor_memory_available(v))
                 discard_cached(v, &cache);
         }
         visit_node(v, node, NULL, work, false, NULL, NULL);
@@ -1195,6 +1246,7 @@ static Val retained_backward(VM *v, Obj *root, Val seed, Val options_value) {
         }
     }
     discard_cached(v, &cache);
+    v->native_buffer_checkpoint = NULL;
     for (int i = 0; i < order->as.list.n; i++) {
         Obj *owner = order->as.list.a[i].o;
         TensorAD *node = owner->as.ad;
@@ -1221,7 +1273,7 @@ static Val hessian_product(VM *v, Obj *root, Obj *input, Val direction) {
     if (y.rank)
         vmerror_kind(v, "shape", "hvp requires a scalar output");
     TypedTensor seed = validate_seed(v, &x, direction, "hvp", false);
-    Obj *order = prepare(v, root, input, 3, 0);
+    Obj *order = prepare(v, root, input, 3, 0, false);
     if (!connected(order, input))
         return zero(v, &x);
     Val *adjoints = allocate_work(v, order);
@@ -1250,13 +1302,13 @@ static Val derivative_matrix(VM *v, Obj *root, Obj *input, bool hessian) {
     if (!result.n)
         return zero(v, &result);
     size_t bytes = rank ? result.n * sizeof(double) : 0;
-    Obj *order = prepare(v, root, input, hessian ? 3 : 1, bytes);
+    bool forward = !hessian && x.n <= y.n;
+    Obj *order = prepare(v, root, input, hessian ? 3 : 1, bytes, forward);
     Val out = zero(v, &result);
     double *values = rank ? data(out.o) : &out.n;
     if (!connected(order, input))
         return out;
 
-    bool forward = !hessian && x.n <= y.n;
     Val *work = allocate_work(v, order);
     Val *tangents = hessian ? allocate_work(v, order) : NULL;
     Val *adjoints = hessian ? allocate_work(v, order) : NULL;

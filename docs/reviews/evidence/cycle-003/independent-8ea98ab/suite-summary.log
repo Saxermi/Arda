@@ -1,0 +1,91 @@
+
+portable
+test_opencl_transfers_kernels_double_buffering_and_pending_gc (test_ancalagon_device.AncalagonDeviceTests.test_opencl_transfers_kernels_double_buffering_and_pending_gc) ... skipped 'OpenCL CPU provider unavailable'
+test_aot_object_links_against_c_and_preserves_order (test_feanor_backends.FeanorBackendTests.test_aot_object_links_against_c_and_preserves_order) ... skipped 'LLVM=1 required'
+Ran 442 tests in 18.869s
+OK (skipped=2)
+test_arnoldi_matches_a_general_complex_spectrum (reference_aule.SolverReferenceTests.test_arnoldi_matches_a_general_complex_spectrum) ... skipped 'Arnoldi projected eigenproblem requires LAPACK=1'
+test_randomized_right_svd_approximates_a_low_rank_row_space (reference_beyond_ram.BeyondRamReferences.test_randomized_right_svd_approximates_a_low_rank_row_space) ... skipped 'file randomized SVD requires LAPACK=1'
+test_right_svd_matches_numpy (reference_beyond_ram.BeyondRamReferences.test_right_svd_matches_numpy) ... skipped 'file right SVD requires LAPACK=1'
+test_rank_cutoff_and_condition_number (reference_linalg.LapackReferenceTests.test_rank_cutoff_and_condition_number) ... skipped 'requires LAPACK=1'
+test_real_complex_and_defective_general_eigenpairs (reference_linalg.LapackReferenceTests.test_real_complex_and_defective_general_eigenpairs) ... skipped 'requires LAPACK=1'
+test_reduced_svd_and_pseudoinverse (reference_linalg.LapackReferenceTests.test_reduced_svd_and_pseudoinverse) ... skipped 'requires LAPACK=1'
+test_symmetric_eigenpairs_on_strided_input (reference_linalg.LapackReferenceTests.test_symmetric_eigenpairs_on_strided_input) ... skipped 'requires LAPACK=1'
+test_round_preserves_error_bound_under_bond_rescaling (reference_mithril_numerical.MithrilNumericalReferenceTests.test_round_preserves_error_bound_under_bond_rescaling) ... skipped 'low-rank SVD requires LAPACK'
+test_tt_svd_controlled_truncation_on_known_singular_spectrum (reference_mithril_numerical.MithrilNumericalReferenceTests.test_tt_svd_controlled_truncation_on_known_singular_spectrum) ... skipped 'low-rank SVD requires LAPACK'
+test_tt_svd_random_truncations_match_independent_residuals (reference_mithril_numerical.MithrilNumericalReferenceTests.test_tt_svd_random_truncations_match_independent_residuals) ... skipped 'low-rank SVD requires LAPACK'
+test_zero_tensor_tt_svd_and_round_have_finite_zero_error (reference_mithril_numerical.MithrilNumericalReferenceTests.test_zero_tensor_tt_svd_and_round_have_finite_zero_error) ... skipped 'low-rank SVD requires LAPACK'
+test_gguf_writer_reference (reference_model_files.ModelWriterReferences.test_gguf_writer_reference) ... skipped 'NumPy and gguf are required'
+test_safetensors_writer_reference (reference_model_files.ModelWriterReferences.test_safetensors_writer_reference) ... skipped 'NumPy and safetensors are required'
+test_randomized_svd_accuracy_and_no_dense_operator_materialization (reference_structured.StructuredReferenceTests.test_randomized_svd_accuracy_and_no_dense_operator_materialization) ... skipped 'requires LAPACK=1'
+test_backward_batched_matmul_and_broadcast (reference_vilya_jax.JaxAutodiffTests.test_backward_batched_matmul_and_broadcast) ... skipped 'optional JAX installation unavailable'
+test_checkpoint_composition_matches_cpu_jax (reference_vilya_jax.JaxAutodiffTests.test_checkpoint_composition_matches_cpu_jax) ... skipped 'optional JAX installation unavailable'
+test_hessian_matches_jax_on_nonlinear_tensor_graph (reference_vilya_jax.JaxAutodiffTests.test_hessian_matches_jax_on_nonlinear_tensor_graph) ... skipped 'optional JAX installation unavailable'
+test_hessian_vector_product_matches_jax_with_spilled_checkpoints (reference_vilya_jax.JaxAutodiffTests.test_hessian_vector_product_matches_jax_with_spilled_checkpoints) ... skipped 'optional JAX installation unavailable'
+test_offload_and_checkpoints_match_cpu_jax (reference_vilya_jax.JaxAutodiffTests.test_offload_and_checkpoints_match_cpu_jax) ... skipped 'optional JAX installation unavailable'
+test_sparse_csr_uses_the_same_gradient_as_jax_bcoo (reference_vilya_jax.JaxAutodiffTests.test_sparse_csr_uses_the_same_gradient_as_jax_bcoo) ... skipped 'optional JAX installation unavailable'
+test_vjp_jvp_and_jacobian_match_jax (reference_vilya_jax.JaxAutodiffTests.test_vjp_jvp_and_jacobian_match_jax) ... skipped 'optional JAX installation unavailable'
+Ran 129 tests in 3.422s
+OK (skipped=21)
+host API, GC roots, buffer leases and foreign bindings passed
+host API, GC roots, buffer leases and foreign bindings passed
+copy, clone, borrow and CSR allocation faults passed
+copy, clone, borrow and CSR allocation faults passed
+Ran 8 tests in 0.150s
+OK
+relocated Arda 0.27.4 CLI, static/shared C consumers and Python adapter passed
+
+sanitize
+test_opencl_transfers_kernels_double_buffering_and_pending_gc (test_ancalagon_device.AncalagonDeviceTests.test_opencl_transfers_kernels_double_buffering_and_pending_gc) ... skipped 'OpenCL CPU provider unavailable'
+test_file_io (test_arda.ArdaTests.test_file_io) ... skipped 'Arnoldi projected eigenproblem requires LAPACK=1'
+test_indentation (test_arda.ArdaTests.test_indentation) ... skipped 'file randomized SVD requires LAPACK=1'
+test_list (test_arda.ArdaTests.test_list) ... skipped 'file right SVD requires LAPACK=1'
+test_nested_module (test_arda.ArdaTests.test_nested_module) ... skipped 'requires LAPACK=1'
+test_no_semicolon (test_arda.ArdaTests.test_no_semicolon) ... skipped 'requires LAPACK=1'
+test_recursion (test_arda.ArdaTests.test_recursion) ... skipped 'requires LAPACK=1'
+test_symmetric_eigenpairs_on_strided_input (reference_linalg.LapackReferenceTests.test_symmetric_eigenpairs_on_strided_input) ... skipped 'requires LAPACK=1'
+test_aot_object_links_against_c_and_preserves_order (test_feanor_backends.FeanorBackendTests.test_aot_object_links_against_c_and_preserves_order) ... skipped 'LLVM=1 required'
+test_round_preserves_error_bound_under_bond_rescaling (reference_mithril_numerical.MithrilNumericalReferenceTests.test_round_preserves_error_bound_under_bond_rescaling) ... skipped 'low-rank SVD requires LAPACK'
+test_tt_svd_controlled_truncation_on_known_singular_spectrum (reference_mithril_numerical.MithrilNumericalReferenceTests.test_tt_svd_controlled_truncation_on_known_singular_spectrum) ... skipped 'low-rank SVD requires LAPACK'
+test_tt_svd_random_truncations_match_independent_residuals (reference_mithril_numerical.MithrilNumericalReferenceTests.test_tt_svd_random_truncations_match_independent_residuals) ... skipped 'low-rank SVD requires LAPACK'
+test_zero_tensor_tt_svd_and_round_have_finite_zero_error (reference_mithril_numerical.MithrilNumericalReferenceTests.test_zero_tensor_tt_svd_and_round_have_finite_zero_error) ... skipped 'low-rank SVD requires LAPACK'
+test_gguf_writer_reference (reference_model_files.ModelWriterReferences.test_gguf_writer_reference) ... skipped 'NumPy and gguf are required'
+test_safetensors_writer_reference (reference_model_files.ModelWriterReferences.test_safetensors_writer_reference) ... skipped 'NumPy and safetensors are required'
+test_native_frontend_uses_no_subprocess (test_imladris.ImladrisTests.test_native_frontend_uses_no_subprocess) ... skipped 'shared frontend loadable by this interpreter required'
+test_randomized_svd_accuracy_and_no_dense_operator_materialization (reference_structured.StructuredReferenceTests.test_randomized_svd_accuracy_and_no_dense_operator_materialization) ... skipped 'requires LAPACK=1'
+test_backward_batched_matmul_and_broadcast (reference_vilya_jax.JaxAutodiffTests.test_backward_batched_matmul_and_broadcast) ... skipped 'optional JAX installation unavailable'
+test_checkpoint_composition_matches_cpu_jax (reference_vilya_jax.JaxAutodiffTests.test_checkpoint_composition_matches_cpu_jax) ... skipped 'optional JAX installation unavailable'
+test_hessian_matches_jax_on_nonlinear_tensor_graph (reference_vilya_jax.JaxAutodiffTests.test_hessian_matches_jax_on_nonlinear_tensor_graph) ... skipped 'optional JAX installation unavailable'
+test_hessian_vector_product_matches_jax_with_spilled_checkpoints (reference_vilya_jax.JaxAutodiffTests.test_hessian_vector_product_matches_jax_with_spilled_checkpoints) ... skipped 'optional JAX installation unavailable'
+test_offload_and_checkpoints_match_cpu_jax (reference_vilya_jax.JaxAutodiffTests.test_offload_and_checkpoints_match_cpu_jax) ... skipped 'optional JAX installation unavailable'
+test_sparse_csr_uses_the_same_gradient_as_jax_bcoo (reference_vilya_jax.JaxAutodiffTests.test_sparse_csr_uses_the_same_gradient_as_jax_bcoo) ... skipped 'optional JAX installation unavailable'
+test_vjp_jvp_and_jacobian_match_jax (reference_vilya_jax.JaxAutodiffTests.test_vjp_jvp_and_jacobian_match_jax) ... skipped 'optional JAX installation unavailable'
+Ran 129 tests in 24.165s
+OK (skipped=21)
+host API, GC roots, buffer leases and foreign bindings passed
+test_limited_simplification_is_display_only (test_mathdoc.MathDocTests.test_limited_simplification_is_display_only) ... host API, GC roots, buffer leases and foreign bindings passed
+Ran 442 tests in 78.802s
+OK (skipped=3)
+copy, clone, borrow and CSR allocation faults passed
+
+blas
+test_opencl_transfers_kernels_double_buffering_and_pending_gc (test_ancalagon_device.AncalagonDeviceTests.test_opencl_transfers_kernels_double_buffering_and_pending_gc) ... skipped 'OpenCL CPU provider unavailable'
+test_aot_object_links_against_c_and_preserves_order (test_feanor_backends.FeanorBackendTests.test_aot_object_links_against_c_and_preserves_order) ... skipped 'LLVM=1 required'
+test_native_frontend_uses_no_subprocess (test_imladris.ImladrisTests.test_native_frontend_uses_no_subprocess) ... skipped 'shared frontend loadable by this interpreter required'
+Ran 442 tests in 12.815s
+OK (skipped=3)
+test_gguf_writer_reference (reference_model_files.ModelWriterReferences.test_gguf_writer_reference) ... skipped 'NumPy and gguf are required'
+test_safetensors_writer_reference (reference_model_files.ModelWriterReferences.test_safetensors_writer_reference) ... skipped 'NumPy and safetensors are required'
+test_backward_batched_matmul_and_broadcast (reference_vilya_jax.JaxAutodiffTests.test_backward_batched_matmul_and_broadcast) ... skipped 'optional JAX installation unavailable'
+test_checkpoint_composition_matches_cpu_jax (reference_vilya_jax.JaxAutodiffTests.test_checkpoint_composition_matches_cpu_jax) ... skipped 'optional JAX installation unavailable'
+test_hessian_matches_jax_on_nonlinear_tensor_graph (reference_vilya_jax.JaxAutodiffTests.test_hessian_matches_jax_on_nonlinear_tensor_graph) ... skipped 'optional JAX installation unavailable'
+test_hessian_vector_product_matches_jax_with_spilled_checkpoints (reference_vilya_jax.JaxAutodiffTests.test_hessian_vector_product_matches_jax_with_spilled_checkpoints) ... skipped 'optional JAX installation unavailable'
+test_offload_and_checkpoints_match_cpu_jax (reference_vilya_jax.JaxAutodiffTests.test_offload_and_checkpoints_match_cpu_jax) ... skipped 'optional JAX installation unavailable'
+test_sparse_csr_uses_the_same_gradient_as_jax_bcoo (reference_vilya_jax.JaxAutodiffTests.test_sparse_csr_uses_the_same_gradient_as_jax_bcoo) ... skipped 'optional JAX installation unavailable'
+test_vjp_jvp_and_jacobian_match_jax (reference_vilya_jax.JaxAutodiffTests.test_vjp_jvp_and_jacobian_match_jax) ... skipped 'optional JAX installation unavailable'
+Ran 129 tests in 3.407s
+OK (skipped=9)
+
+mpi
+Ran 28 tests in 16.729s
+OK

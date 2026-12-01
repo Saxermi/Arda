@@ -1,0 +1,9 @@
+failed runtime_error 8
+retry [6]
+collected 8
+failed nonfinite 0
+retry [6]
+collected 8
+failed nonfinite 8
+retry [6]
+collected 8

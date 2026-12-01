@@ -285,6 +285,115 @@ class VilyaRuntimeTests(unittest.TestCase):
         """, "[4, 0, 15] [2, 2, 3] [2, 5]\n[4, 0, 18]\n[3, 3]\n[2, 0, 13]\n"
              "[2, 2, 3]\nmutation [2, 5]", stress=True)
 
+    def test_csr_vjp_compensation_and_workspace_recovery(self):
+        code = """
+        import ad
+        import compute as c
+        import sparse as sp
+        import tensor as t
+        let large = 1267650600228229401496703205376.0
+        let pattern = sp.csr(3,1,[0,1,2,3],[0,0,0],[large,1,large])
+        let x = ad.variable(t.array([1],"float64"))
+        let weights = ad.variable(t.array([large,1,large],"float64"))
+        let reversed = t.view(t.array([-1,2,1],"float64"),[3],[-1],2)
+        let fixed = sp.matvec(pattern,x)
+        let explicit = sp.matvec(pattern,weights,x)
+        collect()
+        let live = c.memory_stats()["tensor_heap_bytes"]
+        print(t.tolist(ad.vjp(fixed,x,reversed)))
+        let peak = c.memory_stats()["peak_budgeted_bytes"]-live
+        collect()
+        if peak <= 32:
+            raise "missing compensated workspace"
+        c.memory_budget(live+peak-1)
+        try:
+            ad.vjp(explicit,x,reversed)
+            raise "expected workspace admission failure"
+        catch err:
+            print(err["code"],c.memory_stats()["tensor_heap_bytes"]==live)
+        c.memory_budget(live+peak)
+        print(t.tolist(ad.vjp(explicit,x,reversed)))
+        collect()
+        c.memory_budget(live+1024)
+        print(t.tolist(ad.vjp(explicit,weights,reversed)))
+
+        let matrix = sp.csr(2,2,[0,2,4],[0,1,0,1],[3,-1,2,4])
+        let direction = t.array([4,5],"float64")
+        let input = ad.variable(direction)
+        let output = sp.matvec(matrix,input)
+        let seed = t.array([1,2],"float64")
+        let jv = ad.jvp(output,input,direction)
+        let vj = ad.vjp(output,input,seed)
+        print(t.tolist(jv),t.tolist(vj),t.sum(jv*seed)==t.sum(direction*vj))
+        """
+        expected = "[2]\nmemory_budget nae\n[2]\n[1, 2, -1]\n[7, 28] [7, 7] nae"
+        for stress in (False, True):
+            with self.subTest(stress=stress):
+                self.run_code(code, expected, stress=stress)
+
+    def test_retained_csr_backward_budget_recovery_preserves_gradient_and_tape(self):
+        code = """
+        import ad
+        import compute as c
+        import sparse as sp
+        import tensor as t
+        let matrix = sp.csr(3,1,[0,1,2,3],[0,0,0],[2,3,4])
+        let input = t.array([1],"float64")
+        let x = ad.variable(input)
+        let y = sp.matvec(matrix,x)
+        let seed = t.array([1,1,1],"float64")
+        let previous_seed = t.array([2,2,2],"float64")
+        let opts = {"retain":[x]}
+        collect()
+        let start = c.memory_stats()["tensor_heap_bytes"]
+        ad.backward(y,previous_seed,opts)
+        let peak = c.memory_stats()["peak_budgeted_bytes"]-start
+        let previous = ad.grad(x)
+        collect()
+        let live = c.memory_stats()["tensor_heap_bytes"]
+        c.memory_budget(live+peak-1)
+        try:
+            ad.backward(y,seed,{"retain":[x],"consume":true})
+            raise "expected workspace rejection"
+        catch err:
+            print(err["code"],c.memory_stats()["tensor_heap_bytes"]-live,
+                  t.tolist(ad.grad(x)),t.tolist(previous))
+        c.memory_budget(live+peak)
+        ad.backward(y,seed,opts)
+        print(t.tolist(ad.grad(x)),t.tolist(previous),t.tolist(input),
+              t.tolist(ad.value(y)),t.tolist(seed))
+        """
+        expected = "memory_budget 0 [18] [18]\n[9] [18] [1] [2, 3, 4] [1, 1, 1]"
+        for stress in (False, True):
+            with self.subTest(stress=stress):
+                self.run_code(code, expected, stress=stress)
+
+    def test_retained_csr_backward_releases_staging_on_nonfinite_gradient(self):
+        code = """
+        import ad
+        import compute as c
+        import sparse as sp
+        import tensor as t
+        let matrix = sp.csr(1,1,[0,1],[0],[1e308])
+        let x = ad.variable(t.array([1],"float64"))
+        let y = sp.matvec(matrix,x)
+        let one = t.array([1],"float64")
+        let two = t.array([2],"float64")
+        ad.backward(y,one,{"retain":[x]})
+        collect()
+        let live = c.memory_stats()["tensor_heap_bytes"]
+        try:
+            ad.backward(y,two,{"retain":[x],"consume":true})
+            raise "expected gradient overflow"
+        catch err:
+            print(err["code"],c.memory_stats()["tensor_heap_bytes"]-live,t.tolist(ad.grad(x)))
+        ad.backward(y,one,{"retain":[x]})
+        print(t.tolist(ad.grad(x)),t.tolist(ad.value(y)))
+        """
+        for stress in (False, True):
+            with self.subTest(stress=stress):
+                self.run_code(code, "nonfinite 0 [1e+308]\n[1e+308] [1e+308]", stress=stress)
+
     def test_retained_backward_reuses_buffers_and_consumes_only_on_success(self):
         self.run_code("""
         import ad

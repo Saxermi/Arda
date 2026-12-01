@@ -34,9 +34,26 @@ The common result fields include `solution`, `iterations`, `residual`, `normal_r
 `workspace_bytes`. The final relative residual is `||b-Ax||₂ / ||b||₂`, with an absolute
 residual when the denominator is zero. Least-squares methods also report
 `||Aᵀ(b-Ax)||₂ / ||Aᵀb||₂` with the same zero-denominator convention. A least-squares result
-may succeed at the normal-equation tolerance for an inconsistent system. Convergence is
-checked against recomputed products. Reported stops include `converged`, `least_squares`,
+may succeed at the normal-equation tolerance for an inconsistent system. Primal convergence
+requires a recomputed residual whose upper bound meets the requested tolerance.
+Reported stops include `converged`, `least_squares`,
 `max_iterations`, `numerical_breakdown`, `nonpositive_curvature` and `stagnation`.
+Recurrence estimates select when to check and populate iteration traces.
+When convergence cannot be established, the result carries the measured residual and
+a nonconverged stop. A low estimate with an inconclusive bound can report
+`stagnation`. An unattainable tolerance can also exhaust the iterations or break down
+if the recurrence cannot produce a usable new direction.
+
+CG, MINRES, GMRES, BiCGSTAB, mixed refinement, multigrid and structured least
+squares share the primal defect arithmetic used by `solver.verify`. Larger
+explicit solves can first use an ordinary native product with a componentwise
+rounding allowance for the row length, coefficient and solution scales, the
+Float64 store and subtraction. The solver falls back to the two-component
+defect when the interval is wide, near the tolerance or affected by cancellation.
+Each check reuses the solver's residual vector. When an early check establishes
+convergence, the result reuses its measurement. The bound requires
+round-to-nearest. [Primal check](../../src/solver_verify.c) · [Higham, §3.1](https://doi.org/10.1137/1.9780898718027.ch3)
+
 For explicit dense Float64, typed Float64 and CSR, LSQR/LSMR normalize the
 compensated startup direction before narrowing it to Float64. An out-of-range
 raw transpose can retry with an exact power-of-two scaling of the RHS.

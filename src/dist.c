@@ -740,46 +740,77 @@ static long double dot(VM *v, MpiView comm, const double *a, const double *b, in
     return reduce(v, comm, local, MPI_SUM);
 }
 
-static long double residual(VM *v, MpiView comm, const Matrix *a, const double *x, const double *b,
-                            double *r, double *halo) {
-    multiply(v, comm, a, x, r, halo, NULL);
-    for (int i = 0; i < a->rows.length; i++)
-        r[i] = b[i] - r[i];
-    return norm(v, comm, r, (size_t)a->rows.length);
-}
-
-static long double global_row_norm(VM *v, MpiView comm, long double local) {
-    long double max = reduce(v, comm, local, MPI_MAX);
-    if (!max || !isfinite(max))
-        return max;
-    long double scaled = local / max;
-    return max * sqrtl(reduce(v, comm, scaled * scaled, MPI_SUM));
+static ResidualSum checked_row(const Matrix *a, int row, const double *x, const double *halo,
+                               double rhs, long double allowance) {
+    int local = (int)a->domain.length;
+    int first = a->offsets[row], end = a->offsets[row + 1];
+    if (allowance > 0) {
+        long double value = -rhs, magnitude = fabsl(rhs);
+        for (int j = first; j < end; j++) {
+            int column = a->columns[j];
+            long double term =
+                (long double)a->values[j] * (column < local ? x[column] : halo[column - local]);
+            value += term;
+            magnitude += fabsl(term);
+        }
+        long double terms = (long double)(end - first) + 2;
+        long double error = 2 * terms * LDBL_EPSILON * magnitude + 4 * terms * LDBL_MIN;
+        if (isfinite(value) && error <= allowance && error <= fabsl(value) / 64)
+            return (ResidualSum){.high = value, .error = error};
+    }
+    ResidualSum defect = {.high = -rhs};
+    for (int j = first; j < end; j++) {
+        int column = a->columns[j];
+        residual_product(&defect, a->values[j], column < local ? x[column] : halo[column - local],
+                         true);
+    }
+    return defect;
 }
 
 static ResidualNorm checked_residual(VM *v, MpiView comm, const Matrix *a, const double *x,
-                                     const double *b, double *halo) {
+                                     const double *b, double *r, double *halo,
+                                     long double allowance) {
     HaloExchange exchange = {0};
     start_halo(v, comm, a, x, halo, &exchange);
     finish_halo(v, comm, exchange.request, NULL);
-    ResidualNorm error = {0};
+    ResidualL2 measured = {0}, bounded = {0};
     int local = (int)a->domain.length;
     bool invalid = fegetround() != FE_TONEAREST;
     for (int i = 0; i < local; i++)
         invalid |= !isfinite(x[i]);
     for (int i = 0; i < a->rows.length; i++) {
-        ResidualSum row = {.high = -b[i]};
-        for (int j = a->offsets[i]; j < a->offsets[i + 1]; j++) {
-            int column = a->columns[j];
-            residual_product(&row, a->values[j], column < local ? x[column] : halo[column - local],
-                             true);
-        }
-        residual_norm_add(&error, row);
+        ResidualSum row = checked_row(a, i, x, halo, b[i], invalid ? 0 : allowance);
+        long double sum = row.high + row.low;
+        long double magnitude = fabsl(sum);
+        // The final ratio margin also encloses these nonnegative additions.
+        long double rounding = row.low ? fabsl(residual_sum_error(row.high, row.low, sum)) : 0;
+        residual_l2_add(&measured, magnitude);
+        residual_l2_add(&bounded, magnitude + (2 * row.error + rounding));
+        if (r)
+            r[i] = (double)-sum;
     }
-    error.value = global_row_norm(v, comm, error.value);
-    error.upper = global_row_norm(v, comm, error.upper);
-    if (any(v, comm, invalid))
-        error.upper = INFINITY;
-    return error;
+    long double local_norms[] = {residual_l2_value(measured),
+                                 invalid ? INFINITY : residual_l2_value(bounded)};
+    long double maxima[2];
+    mpi_checked(v, MPI_Allreduce(local_norms, maxima, 2, MPI_LONG_DOUBLE, MPI_MAX, comm.comm),
+                "MPI residual maxima");
+    long double squares[2] = {0}, sums[2];
+    for (int i = 0; i < 2; i++)
+        if (maxima[i] && isfinite(maxima[i])) {
+            long double scaled = local_norms[i] / maxima[i];
+            squares[i] = scaled * scaled;
+        }
+    mpi_checked(v, MPI_Allreduce(squares, sums, 2, MPI_LONG_DOUBLE, MPI_SUM, comm.comm),
+                "MPI residual sums");
+    for (int i = 0; i < 2; i++)
+        if (isfinite(maxima[i]))
+            maxima[i] *= sqrtl(sums[i]);
+    return (ResidualNorm){.value = maxima[0], .upper = maxima[1]};
+}
+
+static bool absolute_residual(long double bnorm, double relative, double absolute,
+                              bool has_absolute) {
+    return !bnorm || (has_absolute && absolute > (long double)relative * bnorm);
 }
 
 static Val verify(VM *v, MpiView comm, const Matrix *a, const Shard *rhs, const Shard *solution,
@@ -800,12 +831,12 @@ static Val verify(VM *v, MpiView comm, const Matrix *a, const Shard *rhs, const 
     uint64_t scratch = halo_bytes(a);
     agree(v, comm, VERIFY_STORAGE, 0, 0, 0, 0, fit(v, scratch));
     Obj *work = buffer_new(v, (size_t)scratch);
-    ResidualNorm error =
-        checked_residual(v, comm, a, data(solution->local), b, (double *)work->as.buffer.data);
+    ResidualNorm error = checked_residual(v, comm, a, data(solution->local), b, NULL,
+                                          (double *)work->as.buffer.data, 0);
     tensor_buffer_discard(v, work);
 
-    bool absolute = !bnorm || (options.has_absolute &&
-                               options.absolute > (long double)options.relative * bnorm);
+    bool absolute =
+        absolute_residual(bnorm, options.relative, options.absolute, options.has_absolute);
     long double denominator = absolute ? 1 : bnorm;
     long double measurement = isfinite(bnorm) ? error.value / denominator : INFINITY;
     long double upper =
@@ -813,6 +844,17 @@ static Val verify(VM *v, MpiView comm, const Matrix *a, const Shard *rhs, const 
     return verification_receipt(v, absolute ? VERIFY_ABSOLUTE_L2 : VERIFY_RELATIVE_L2, measurement,
                                 upper, absolute ? options.absolute : options.relative, "mpi",
                                 comm.size);
+}
+
+static bool pcg_certified(VM *v, MpiView comm, const Matrix *a, const double *x, const double *b,
+                          double *r, double *halo, long double scale, double tolerance,
+                          long double *error) {
+    long double allowance = scale * tolerance / (128 * sqrtl((long double)a->rows.total + 1));
+    ResidualNorm measured = checked_residual(v, comm, a, x, b, r, halo, allowance);
+    *error = measured.value;
+    return isfinite(measured.value) && measured.value / scale <= tolerance &&
+           residual_ratio_bound(measured.upper, scale, (size_t)a->rows.total + comm.size) <=
+               tolerance;
 }
 
 static Val solve(VM *v, MpiView comm, const Matrix *a, const Shard *rhs, Val config) {
@@ -833,20 +875,26 @@ static Val solve(VM *v, MpiView comm, const Matrix *a, const Shard *rhs, Val con
     double *blocks = halo + a->ghosts + a->sends;
     memcpy(r, b, (size_t)n * sizeof(double));
     long double bnorm = norm(v, comm, b, (size_t)n), error = bnorm;
-    long double target = fmaxl(options.atol, (long double)options.rtol * bnorm);
+    bool absolute = absolute_residual(bnorm, options.rtol, options.atol, true);
+    long double scale = absolute ? 1 : bnorm;
+    double tolerance = absolute ? options.atol : options.rtol;
+    long double target = scale * tolerance;
     const char *reason = "iteration_limit";
     int iterations = 0;
-    bool converged = false, fresh = true;
+    bool measured = isfinite(bnorm) && error <= target, fresh = true;
+    bool converged = measured && pcg_certified(v, comm, a, x, b, r, halo, scale, tolerance, &error);
     long double previous = 0;
     if (!isfinite(bnorm))
         reason = "nonfinite";
-    else if (error <= target) {
-        converged = true;
+    else if (converged)
         reason = "converged";
-    } else if (options.block && any(v, comm, !factor_blocks(a, blocks, options.block)))
+    else if (!bnorm)
+        reason = "stagnation";
+    else if (options.block && any(v, comm, !factor_blocks(a, blocks, options.block)))
         reason = "preconditioner_not_spd";
     else {
         for (; iterations < options.maxiter;) {
+            bool restarted = fresh;
             precondition(blocks, options.block, r, z, n);
             long double rho = dot(v, comm, r, z, n);
             if (!(rho > 0) || !isfinite(rho)) {
@@ -864,33 +912,43 @@ static Val solve(VM *v, MpiView comm, const Matrix *a, const Shard *rhs, Val con
                 break;
             }
             long double alpha = rho / curvature;
+            bool changed = false;
             for (int i = 0; i < n; i++) {
-                x[i] = (double)(x[i] + alpha * p[i]);
+                double next = (double)(x[i] + alpha * p[i]);
+                changed |= next != x[i];
+                x[i] = next;
                 r[i] = (double)(r[i] - alpha * ap[i]);
             }
             iterations++;
             previous = rho;
+            measured = false;
             error = norm(v, comm, r, (size_t)n);
             if (!isfinite(error)) {
                 reason = "nonfinite";
                 break;
             }
             if (error <= target) {
-                error = residual(v, comm, a, x, b, r, halo);
-                if (error <= target) {
-                    converged = true;
+                measured = true;
+                converged = pcg_certified(v, comm, a, x, b, r, halo, scale, tolerance, &error);
+                if (converged) {
                     reason = "converged";
+                    break;
+                }
+                if (restarted && !any(v, comm, changed)) {
+                    reason = "stagnation";
                     break;
                 }
                 fresh = true;
             }
         }
-        if (!converged) {
-            error = residual(v, comm, a, x, b, r, halo);
-            if (error <= target) {
-                converged = true;
-                reason = "converged";
-            }
+        if (!measured)
+            converged = pcg_certified(v, comm, a, x, b, r, halo, scale, tolerance, &error);
+        if (converged)
+            reason = "converged";
+        else if (!isfinite(error))
+            reason = "nonfinite";
+        else if (error <= target) {
+            reason = "stagnation";
         }
     }
     tensor_buffer_discard(v, work);

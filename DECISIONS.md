@@ -813,4 +813,40 @@ precision when a narrow error interval certifies it. Tracing and uncertain
 cases use the two-component recomputation. This keeps the measured
 workload within the performance target without increasing solver workspace.
 Independent re-review of the measurements and numerical controls is pending.
+
+## Cycle 003 solver certification, CSR differentiation and ownership
+
+Certify primal convergence when the recurrence proposes a stop and
+recompute at final reporting when no certificate is available. Use the
+same residual defect arithmetic as verification for difficult cases.
+For ordinary explicit products, a conservative interval can establish
+or rule out convergence using existing solver buffers. A final-only
+check would catch false success while discarding useful restart
+opportunities. Full compensated recomputation on every check uses more
+time on the measured dense solves. Structured least-squares reports
+continue to expose a normal-residual estimate without certifying
+stationarity. [Solver contracts](research/implemented/aule-solvers.md)
+
+Use one compensated accumulator per input column for a supported CSR
+reverse contraction. The tensor budget admits this temporary together
+with the derivative work vectors. This reuses direct transpose arithmetic
+while preserving sparse structure and explicit coefficient gradients.
+Compensating the entire tape would also cover cancellation between
+distinct nodes and would change gradient storage more broadly.
+[Derivative work and storage](research/implemented/optimization-and-ad.md#derivative-queries)
+
+Scope sparse product cleanup to unpublished native buffers of synchronous
+SpMV and SpMM calls. Waiting for collection makes same-budget retries
+depend on allocation timing. A general VM transaction would broaden the
+ownership and callback rules beyond this product path.
+[Sparse ownership](research/implemented/sparse-matrices.md#sparse-algebra)
 [Operator and solver contracts](research/implemented/aule-solvers.md)
+
+Retained backward uses one native buffer checkpoint for its entire
+unpublished sweep. The CSR contraction preserves that checkpoint when
+it allocates its own scratch. The collector keeps the checkpoint valid
+through forced collection on error. This covers failures after several
+adjoints have been staged and keeps the existing live-buffer admission
+and reuse strategy. Simulating the sweep in a preflight could predict
+budget rejection and would still need cleanup for an error during the
+sweep. [Retained backward contract](docs/VILYA_RUNTIME.md#memory-efficient-backward-and-checkpoints)

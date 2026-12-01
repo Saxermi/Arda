@@ -1,0 +1,19 @@
+import ad
+import compute as c
+import sparse as sp
+import tensor as t
+
+let a = sp.csr(3,1,[0,1,2,3],[0,0,0],[2,3,4])
+let x = ad.variable(t.array([1],"float64"))
+let y = sp.matvec(a,x)
+let seed = t.array([1,1,1],"float64")
+let options = {"retain":[x]}
+collect()
+let live = c.memory_stats()["tensor_heap_bytes"]
+for extra in [64]:
+    c.memory_budget(live+extra)
+    try:
+        ad.backward(y,seed,options)
+        print(extra,t.tolist(ad.grad(x)))
+    catch e:
+        print(extra,e["code"],c.memory_stats()["tensor_heap_bytes"]-live)

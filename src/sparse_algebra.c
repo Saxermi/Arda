@@ -61,7 +61,6 @@ Obj *sparse_typed_product(VM *v, Obj *matrix, const TypedTensor *input) {
     if (!typed_f64_all_finite(input))
         vmerror_kind(v, "nonfinite", "nonfinite sparse product input");
 
-    v->native_buffer_checkpoint = v->objects;
     int rows = (int)s->rows;
     Obj *out = typed_new(v, DT_F64, 1, &rows);
     Obj *csr = sparse_as_csr(v, matrix);
@@ -71,7 +70,6 @@ Obj *sparse_typed_product(VM *v, Obj *matrix, const TypedTensor *input) {
     sparse_drop_temporary(v, csr, matrix);
     if (!typed_f64_all_finite(&out->as.tensor))
         vmerror_kind(v, "nonfinite", "nonfinite sparse product output");
-    v->native_buffer_checkpoint = NULL;
     return out;
 }
 

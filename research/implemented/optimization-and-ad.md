@@ -30,6 +30,14 @@ For a scalar loss, differentiate the reverse recurrence in a chosen direction to
 
 For a CSR entry $a_k$ at row $r$ and column $c$, matvec adds $a_kx_c$ to $y_r$. The adjoints add $x_c\bar y_r$ to $\bar a_k$ and $a_k\bar y_r$ to $\bar x_c$. The pattern remains immutable, and explicit values can be zero. Derivative products use $O(\mathrm{nnz})$ edge work and ordinary dense derivative vectors. The implementation keeps the CSR pattern compressed throughout. [JAX BCOO reference](https://docs.jax.dev/en/latest/_autosummary/jax.experimental.sparse.BCOO.html)
 
+The dense-input CSR VJP accumulates each column with the Neumaier correction
+used by direct CSR transpose. Per node it uses `O(columns)` charged scratch
+and `O(rows + columns + nnz)` work. Each separately supplied coefficient
+still has a single local derivative in canonical order. The compensation
+covers the contraction within a CSR node. Contributions from distinct
+tape nodes still enter ordinary Float64 gradient vectors.
+[Neumaier, 1974](https://doi.org/10.1002/zamm.19740540106)
+
 Local validation uses JAX 0.6.2 on CPU with Float64 enabled. Tests compare backward on a batched matrix product, seeded JVP and VJP, a Jacobian through a signed-stride view, a nonlinear dense Hessian, and derivative results of a fixed sparse pattern against JAX BCOO. The default runtime and test dependencies remain portable. The optional reference tests run when JAX is installed. [JAX suite](../../tests/reference_vilya_jax.py) · [Runtime regressions](../../tests/test_vilya_runtime.py)
 
 ## Checkpointing and gradient liveness

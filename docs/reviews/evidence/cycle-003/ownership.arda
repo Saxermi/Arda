@@ -1,0 +1,23 @@
+import compute as c
+import linalg as l
+import numc as n
+import solver as s
+
+let nonsym = n.array([[3,2],[0,3]])
+let singular = n.array([[1,1],[1,1]])
+let b = n.array([1,1])
+collect()
+let live = c.memory_stats()["tensor_heap_bytes"]
+c.memory_budget(live+64)
+for i in range(3):
+    try:
+        s.solve("cg",nonsym,b)
+    catch err:
+        print(i,err["code"],c.memory_stats()["tensor_heap_bytes"]-live)
+collect()
+print("after collect",c.memory_stats()["tensor_heap_bytes"]-live)
+c.memory_budget(live+1024)
+try:
+    l.lu(singular)
+catch err:
+    print("LU",err["code"],c.memory_stats()["tensor_heap_bytes"]-live)

@@ -1,0 +1,28 @@
+
+baseline-retained-budget-normal
+first [9]
+retry [9]
+after-collect [9]
+
+candidate-retained-budget-normal
+first memory_budget 32 mun
+retry memory_budget 64 mun
+after-collect [9]
+
+candidate-retained-budget-stress
+first memory_budget 32 mun
+retry [9]
+after-collect memory_budget 40
+
+sanitize-retained_budget-normal
+first memory_budget 32 mun
+retry memory_budget 64 mun
+after-collect [9]
+
+blas-retained_budget-normal
+first memory_budget 32 mun
+retry memory_budget 64 mun
+after-collect [9]
+
+candidate fresh exact-cap control (portable, normal GC)
+64 [9]

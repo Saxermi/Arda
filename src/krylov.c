@@ -92,7 +92,8 @@ static void cg(SolverProblem *p, double *r) {
         }
         restart = estimate <= p->options.tolerance;
         if (restart) {
-            if (solver_residual(p) <= p->options.tolerance)
+            solver_check_primal(p);
+            if (p->stop == STOP_CONVERGED)
                 return;
             memcpy(r, p->residual, n * sizeof(double));
         }
@@ -141,8 +142,11 @@ static void minres(SolverProblem *p, double *r1) {
         p->iterations++;
         long double estimate = fabsl(phi_bar) / p->rhs_norm;
         solver_trace(p, estimate);
-        if (estimate <= p->options.tolerance && solver_residual(p) <= p->options.tolerance)
-            return;
+        if (estimate <= p->options.tolerance) {
+            solver_check_primal(p);
+            if (p->stop == STOP_CONVERGED)
+                return;
+        }
     }
     if (p->iterations < p->options.max_iterations)
         p->stop = STOP_BREAKDOWN;
@@ -199,10 +203,9 @@ static void gmres(SolverProblem *p, double *basis) {
         p->stop = STOP_BREAKDOWN;
         return;
     }
-    long double actual = solver_residual(p);
+    memcpy(p->residual, p->b, n * sizeof(double));
+    long double actual = 1;
     while (p->iterations < p->options.max_iterations && isfinite(actual)) {
-        if (actual <= p->options.tolerance)
-            return;
         preconditioner_apply(&p->preconditioner, p->residual, q);
         long double beta = linear_norm(n, q, 1);
         if (!(beta > 0) || !isfinite(beta) || beta > DBL_MAX)
@@ -252,9 +255,10 @@ static void gmres(SolverProblem *p, double *basis) {
             return;
         // In finite precision the updated residual can point outside the
         // nearly invariant basis. Restart only when the update made progress.
-        long double next = solver_residual(p);
-        if (invariant && isfinite(next) && next > p->options.tolerance &&
-            next >= actual * (1 - 8 * DBL_EPSILON)) {
+        long double next = solver_check_primal(p);
+        if (p->stop == STOP_CONVERGED)
+            return;
+        if (invariant && isfinite(next) && next >= actual * (1 - 8 * DBL_EPSILON)) {
             p->stop = STOP_STAGNATION;
             return;
         }
@@ -291,7 +295,8 @@ static void bicgstab(SolverProblem *p, double *r) {
                 break;
             p->iterations++;
             solver_trace(p, estimate);
-            if (solver_residual(p) <= p->options.tolerance)
+            solver_check_primal(p);
+            if (p->stop == STOP_CONVERGED)
                 return;
             // Restart from the recomputed residual when the recursive estimate drifts.
             memcpy(r, p->residual, n * sizeof(double));
@@ -317,8 +322,16 @@ static void bicgstab(SolverProblem *p, double *r) {
         p->iterations++;
         estimate = linear_norm(n, r, 1) / p->rhs_norm;
         solver_trace(p, estimate);
-        if (estimate <= p->options.tolerance && solver_residual(p) <= p->options.tolerance)
-            return;
+        if (estimate <= p->options.tolerance) {
+            solver_check_primal(p);
+            if (p->stop == STOP_CONVERGED)
+                return;
+            memcpy(r, p->residual, n * sizeof(double));
+            memcpy(r0, r, n * sizeof(double));
+            memset(d, 0, 2 * n * sizeof(double));
+            prev = alpha = omega = 1;
+            continue;
+        }
         prev = rho;
     }
     if (p->iterations < p->options.max_iterations)
@@ -554,7 +567,7 @@ void krylov_run(SolverProblem *p, SolverMethod method, double *w) {
         }
         if (!b.alpha)
             return;
-        const Obj *matrix = p->least_context->op;
+        const Obj *matrix = p->context->op;
         b.transpose_roundoff = 2 * (m + 2) * (long double)DBL_EPSILON;
         b.transpose_tolerance = fminl(p->options.tolerance, 1e-10L) / 4;
         if (m >= 16 && n >= 8 && b.transpose_roundoff < b.transpose_tolerance &&
