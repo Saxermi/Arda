@@ -97,10 +97,15 @@ static void check_capacity(VM *v, size_t bytes) {
         vmerror_kind(v, "memory_budget", "tensor memory budget exceeded");
 }
 
+/* Admission already covers the live heap and active workspace. Release
+ * an idle workspace before the admitted payload can become live. */
+void tensor_heap_prepare(VM *v, size_t admitted_bytes) {
+    if (v->tensor_memory.cached > tensor_memory_available(v) - admitted_bytes)
+        tensor_pool_trim(v);
+}
+
 static void charge_heap(VM *v, size_t bytes) {
     TensorMemory *m = &v->tensor_memory;
-    if (m->cached > tensor_memory_available(v) - bytes)
-        tensor_pool_trim(v);
     m->heap += bytes;
     update_peak(m);
 }
@@ -130,6 +135,7 @@ void buffer_init_borrowed(VM *v, Obj *buffer, const void *data, size_t bytes,
 Obj *buffer_new(VM *v, size_t bytes) {
     check_capacity(v, bytes);
     Obj *buffer = newobj(v, O_BUFFER);
+    tensor_heap_prepare(v, bytes);
     buffer_init_owned(v, buffer, mem(bytes), bytes);
     return buffer;
 }

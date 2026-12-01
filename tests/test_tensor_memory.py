@@ -65,7 +65,7 @@ class TensorMemoryTests(unittest.TestCase):
         pedo(m["workspace_cached_bytes"],m["workspace_reserved_bytes"],stats["variance"])
         esta dense = nc.ones(2)
         m = c.memory_stats()
-        pedo(m["tensor_heap_bytes"],m["workspace_cached_bytes"])
+        pedo(m["tensor_heap_bytes"],m["workspace_cached_bytes"],m["peak_budgeted_bytes"])
         try:
             c.memory_budget(15)
         catch error:
@@ -80,7 +80,7 @@ class TensorMemoryTests(unittest.TestCase):
         c.stream_stats("values",2)
         pedo(c.trim_pool(),c.memory_stats()["workspace_cached_bytes"])
         """, "5 2 16 0 law\nunable to reserve streaming workspace within the memory budget\n"
-             "0 0 0\nnae 5 3 2\n16 0 2\n16 0\n"
+             "0 0 0\nnae 5 3 2\n16 0 2\n16 0 40\n"
              "tensor memory budget is below live buffers and reservations\n"
              "tensor memory budget exceeded\n16\n16 0", stress=True)
 

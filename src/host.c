@@ -342,9 +342,16 @@ static int host_tensor_new(ArdaVM *vm, TypedTensor layout, size_t bytes, const v
         return status;
     Obj *tensor = calloc(1, sizeof *tensor);
     Obj *buffer = tensor ? calloc(1, sizeof *buffer) : NULL;
-    void *memory = buffer && !release ? calloc(1, bytes ? bytes : 1) : NULL;
-    if (!buffer || (!release && !memory) || (v->marking && !gc_reserve_gray(v, 2))) {
-        free(memory);
+    void *memory = NULL;
+    bool ready = buffer && (!v->marking || gc_reserve_gray(v, 2));
+    if (ready) {
+        tensor_heap_prepare(v, bytes);
+        if (!release) {
+            memory = calloc(1, bytes ? bytes : 1);
+            ready = memory != NULL;
+        }
+    }
+    if (!ready) {
         free(buffer);
         free(tensor);
         free(handle);

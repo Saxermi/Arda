@@ -739,6 +739,7 @@ void buffer_init_borrowed(VM *v, Obj *buffer, const void *data, size_t bytes,
 void tensor_bump_version(VM *v, Obj *buffer);
 size_t tensor_memory_available(VM *v);
 size_t tensor_pool_trim(VM *v);
+void tensor_heap_prepare(VM *v, size_t admitted_bytes);
 unsigned char *tensor_workspace_acquire(VM *v, size_t bytes);
 void tensor_workspace_release(VM *v, unsigned char *memory);
 size_t tensor_memory_unlimited(void);
