@@ -31,3 +31,5 @@ Acceptance requires zero extra live tensor bytes in the catch handler and a same
 The requested scope is ARCH-0001, ARCH-0002 and ARCH-0004. Leave ARCH-0003, ARCH-0005, FREEZE-0001 and FREEZE-0002 available for the owner's separate decisions. Leave physical laptop qualification for the board. Run local checks only, including the targeted reproductions and relevant suites. Record skips and configuration limits.
 
 Return the exact implementation commit, per-finding changes, reproducible commands and results, compatibility, resource and performance effects, and remaining limitations. Keep the changes easy to review by ID and ready for independent verification. [Baseline reproductions](../../evidence/cycle-003/README.md)
+
+[Implementation results and independent re-review evidence](IMPLEMENTATION_RESULTS.md)

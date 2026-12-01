@@ -21,6 +21,7 @@ class SparseTests(unittest.TestCase):
         let track = ad.variable(typed)
         let weights = ad.variable(t.array([1e308],"float64"))
         let column = n.array([[2]])
+        let published = sp.matvec(good,typed)
         collect()
         let live = c.memory_stats()["tensor_heap_bytes"]
         for mode in range(5):
@@ -38,10 +39,10 @@ class SparseTests(unittest.TestCase):
                 print(err["code"],c.memory_stats()["tensor_heap_bytes"]-live)
             print(t.tolist(sp.matvec(good,typed)))
             collect()
-        print(t.tolist(ad.detach(track)),t.tolist(ad.detach(weights)))
+        print(t.tolist(ad.detach(track)),t.tolist(ad.detach(weights)),t.tolist(published))
         """
         expected = ("runtime_error 0\n[6]\n" + "nonfinite 0\n[6]\n" * 3
-                    + "runtime_error 0\n[6]\n[2] [1e+308]")
+                    + "runtime_error 0\n[6]\n[2] [1e+308] [6]")
         for stress in (False, True):
             with self.subTest(stress=stress):
                 self.run_code(code, expected, stress=stress)
