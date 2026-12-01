@@ -46,6 +46,7 @@ typedef struct {
     const double *b;
     double *x, *residual, *normal;
     long double rhs_norm, normal_rhs_norm, normal_rhs_lower, normal_rhs_upper;
+    long double least_alpha;
     long double checked_residual, checked_normal;
     const LinopContext *least_context;
     void *least_columns;

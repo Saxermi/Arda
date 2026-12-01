@@ -449,15 +449,21 @@ void krylov_run(SolverProblem *p, SolverMethod method, double *w) {
         Bidiagonal b = {.u = w, .v = w + m, .work_m = w + m + n, .work_n = w + 2 * m + n};
         b.beta = p->rhs_norm;
         scale_copy(m, p->b, b.beta, b.u);
-        long double normal_norm = linear_norm(n, p->normal, 1);
-        b.alpha = normal_norm / b.beta;
+        b.alpha = p->least_alpha;
+        if (isnan(b.alpha)) {
+            transpose(p, b.u, b.work_n);
+            b.alpha = linear_norm(n, b.work_n, 1);
+            if (b.alpha > 0 && isfinite(b.alpha))
+                scale_copy(n, b.work_n, b.alpha, b.v);
+        } else {
+            memcpy(b.v, p->normal, n * sizeof(double));
+        }
         if (!isfinite(b.alpha)) {
             p->stop = STOP_BREAKDOWN;
             return;
         }
         if (!b.alpha)
             return;
-        scale_copy(n, p->normal, normal_norm, b.v);
         if (method == SOLVER_LSQR)
             lsqr(p, &b, b.work_n + n);
         else

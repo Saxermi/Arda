@@ -181,6 +181,26 @@ catch err:
 """, "nae jacobi nae\nnae block_jacobi nae\nnae ic0 nae\nnae 1\nnae 1\ndomain\nsolver_breakdown nae",
                       stress=True)
 
+    def test_least_squares_start_is_normalized_before_narrowing(self):
+        self.run_code(IMPORTS + """
+let passed = true
+for magnitude in [1e-200,1,1e200]:
+    let square = n.array([[magnitude]])
+    let rectangular = n.array([[magnitude,0],[0,magnitude],[magnitude,magnitude]])
+    for method in ["lsqr","lsmr"]:
+        for matrix in [square,t.array([magnitude],"float64",[1,1]),sp.to_csr(sp.from_dense(square))]:
+            let result = s.solve(method,matrix,n.array([magnitude]),{"tol":1e-10})
+            passed = passed and result["converged"] and result["iterations"]==1 and result["solution"][0]==1
+            passed = passed and result["residual"]==0 and result["normal_residual"]==0
+        let typed = t.array([magnitude,0,0,magnitude,magnitude,magnitude],"float64",[3,2])
+        for matrix in [rectangular,typed,sp.to_csr(sp.from_dense(rectangular))]:
+            let result = s.solve(method,matrix,n.array([magnitude,-magnitude,0]),{"tol":1e-10})
+            passed = passed and result["converged"] and result["iterations"]>0
+            passed = passed and abs(result["solution"][0]-1)<1e-12 and abs(result["solution"][1]+1)<1e-12
+            passed = passed and result["residual"]<1e-10 and result["normal_residual"]<1e-10
+print(passed)
+""", "nae", stress=True)
+
     def test_explicit_transpose_preserves_small_terms(self):
         self.run_code(IMPORTS + """
 let a = n.array([[1],[1],[1]])

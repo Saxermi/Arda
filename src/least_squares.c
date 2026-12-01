@@ -9,8 +9,8 @@ static double coefficient(const LinopContext *ctx, size_t row, size_t index) {
     return ctx->csr ? ctx->csr->as.sparse.values[index] : linop_dense_at(ctx->op, row, index);
 }
 
-static void residual_row(const LinopContext *ctx, size_t i, size_t n, const double *x, double b,
-                         ResidualNorm *primal, ResidualSum *normal, bool precise) {
+static void residual_row(const LinopContext *ctx, size_t i, size_t n, const double *x,
+                         long double b, ResidualNorm *primal, ResidualSum *normal, bool precise) {
     const Sparse *s = ctx->csr ? &ctx->csr->as.sparse : NULL;
     size_t first = s ? s->offset[i] : 0, end = s ? s->offset[i + 1] : n;
     ResidualSum row = {.high = b};
@@ -50,20 +50,20 @@ static bool within(long double upper, long double lower, double tolerance) {
     return nextafterl(relative, INFINITY) <= tolerance;
 }
 
-static ResidualNorm evaluate(SolverProblem *p, bool initial, bool precise, ResidualNorm *r) {
+static ResidualNorm evaluate(SolverProblem *p, bool initial, bool precise, int shift,
+                             ResidualNorm *r) {
     size_t m = p->op.rows, n = p->op.cols;
     ResidualSum *columns = p->least_columns;
     memset(columns, 0, n * sizeof(*columns));
     ResidualNorm g = {0};
     *r = (ResidualNorm){0};
-    for (size_t i = 0; i < m; i++)
-        residual_row(p->least_context, i, n, initial ? NULL : p->x, p->b[i], initial ? NULL : r,
+    for (size_t i = 0; i < m; i++) {
+        long double rhs = shift ? scalbnl(p->b[i], shift) : p->b[i];
+        residual_row(p->least_context, i, n, initial ? NULL : p->x, rhs, initial ? NULL : r,
                      columns, precise);
-    for (size_t j = 0; j < n; j++) {
-        residual_norm_add(&g, columns[j]);
-        if (initial)
-            p->normal[j] = (double)(columns[j].high + columns[j].low);
     }
+    for (size_t j = 0; j < n; j++)
+        residual_norm_add(&g, columns[j]);
     return g;
 }
 
@@ -82,6 +82,38 @@ static bool checked_stop(SolverProblem *p, ResidualNorm r, ResidualNorm g) {
     return false;
 }
 
+/* Keep the direction in the scale of the compensated product until it
+ * is normalized. Retry with an exactly scaled RHS when its raw product
+ * falls outside the range of the accumulator. */
+static void initialize_direction(SolverProblem *p, ResidualNorm g) {
+    p->least_alpha = 0;
+    if (!p->rhs_norm || (!g.upper && isfinite(g.value)))
+        return;
+
+    int shift = 0;
+    if (!(g.value > 0) || !isfinite(g.value)) {
+        shift = -ilogbl(p->rhs_norm);
+        for (size_t i = 0; i < p->op.rows; i++)
+            if (scalbnl(scalbnl(p->b[i], shift), -shift) != p->b[i]) {
+                p->least_alpha = INFINITY;
+                return;
+            }
+        ResidualNorm unused;
+        g = evaluate(p, true, true, shift, &unused);
+    }
+    long double scale = scalbnl(p->rhs_norm, shift);
+    if (!(g.value > 0) || !isfinite(g.value) || !isfinite(scale)) {
+        p->least_alpha = INFINITY;
+        return;
+    }
+    p->least_alpha = g.value / scale;
+    if (!p->least_alpha)
+        p->least_alpha = INFINITY;
+    const ResidualSum *columns = p->least_columns;
+    for (size_t j = 0; j < p->op.cols; j++)
+        p->normal[j] = (double)((columns[j].high + columns[j].low) / g.value);
+}
+
 bool solver_least_check(SolverProblem *p, bool initial, long double *residual,
                         long double *normal) {
     size_t m = p->op.rows, n = p->op.cols;
@@ -89,6 +121,7 @@ bool solver_least_check(SolverProblem *p, bool initial, long double *residual,
         if (initial) {
             p->op.apply_transpose(p->op.context, p->b, 1, p->normal, 1);
             p->normal_rhs_norm = linear_norm(n, p->normal, 1);
+            p->least_alpha = NAN;
             return false;
         }
         *residual = solver_residual(p);
@@ -103,14 +136,15 @@ bool solver_least_check(SolverProblem *p, bool initial, long double *residual,
         return false;
     }
 
-    ResidualNorm r, g = evaluate(p, initial, false, &r);
+    ResidualNorm r, g = evaluate(p, initial, false, 0, &r);
     if (initial) {
         if (g.upper - g.lower > g.value * (p->options.tolerance / 16))
-            g = evaluate(p, true, true, &r);
+            g = evaluate(p, true, true, 0, &r);
         p->normal_rhs_norm = g.value;
         p->normal_rhs_lower = g.lower * (1 - residual_norm_margin(n));
         p->normal_rhs_upper = g.upper * (1 + residual_norm_margin(n));
         p->normal_rhs_zero = g.upper == 0;
+        initialize_direction(p, g);
         return false;
     }
 
@@ -122,7 +156,7 @@ bool solver_least_check(SolverProblem *p, bool initial, long double *residual,
         (within(r.lower * (1 - residual_norm_margin(m)),
                 p->rhs_norm * (1 + residual_norm_margin(m)), tolerance) ||
          within(g.lower * (1 - residual_norm_margin(n)), p->normal_rhs_upper, tolerance))) {
-        g = evaluate(p, false, true, &r);
+        g = evaluate(p, false, true, 0, &r);
         established = checked_stop(p, r, g);
     }
     *residual = ratio(r.value, p->rhs_norm);
