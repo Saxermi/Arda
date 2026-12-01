@@ -285,6 +285,52 @@ class VilyaRuntimeTests(unittest.TestCase):
         """, "[4, 0, 15] [2, 2, 3] [2, 5]\n[4, 0, 18]\n[3, 3]\n[2, 0, 13]\n"
              "[2, 2, 3]\nmutation [2, 5]", stress=True)
 
+    def test_csr_vjp_compensation_and_workspace_recovery(self):
+        code = """
+        import ad
+        import compute as c
+        import sparse as sp
+        import tensor as t
+        let large = 1267650600228229401496703205376.0
+        let pattern = sp.csr(3,1,[0,1,2,3],[0,0,0],[large,1,large])
+        let x = ad.variable(t.array([1],"float64"))
+        let weights = ad.variable(t.array([large,1,large],"float64"))
+        let reversed = t.view(t.array([-1,2,1],"float64"),[3],[-1],2)
+        let fixed = sp.matvec(pattern,x)
+        let explicit = sp.matvec(pattern,weights,x)
+        collect()
+        let live = c.memory_stats()["tensor_heap_bytes"]
+        print(t.tolist(ad.vjp(fixed,x,reversed)))
+        let peak = c.memory_stats()["peak_budgeted_bytes"]-live
+        collect()
+        if peak <= 32:
+            raise "missing compensated workspace"
+        c.memory_budget(live+peak-1)
+        try:
+            ad.vjp(explicit,x,reversed)
+            raise "expected workspace admission failure"
+        catch err:
+            print(err["code"],c.memory_stats()["tensor_heap_bytes"]==live)
+        c.memory_budget(live+peak)
+        print(t.tolist(ad.vjp(explicit,x,reversed)))
+        collect()
+        c.memory_budget(live+1024)
+        print(t.tolist(ad.vjp(explicit,weights,reversed)))
+
+        let matrix = sp.csr(2,2,[0,2,4],[0,1,0,1],[3,-1,2,4])
+        let direction = t.array([4,5],"float64")
+        let input = ad.variable(direction)
+        let output = sp.matvec(matrix,input)
+        let seed = t.array([1,2],"float64")
+        let jv = ad.jvp(output,input,direction)
+        let vj = ad.vjp(output,input,seed)
+        print(t.tolist(jv),t.tolist(vj),t.sum(jv*seed)==t.sum(direction*vj))
+        """
+        expected = "[2]\nmemory_budget nae\n[2]\n[1, 2, -1]\n[7, 28] [7, 7] nae"
+        for stress in (False, True):
+            with self.subTest(stress=stress):
+                self.run_code(code, expected, stress=stress)
+
     def test_retained_backward_reuses_buffers_and_consumes_only_on_success(self):
         self.run_code("""
         import ad
