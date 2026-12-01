@@ -12,7 +12,7 @@ from urllib.parse import unquote, urlsplit
 
 from arda_front_tools import (STRUCTURAL, documentation_markdown, format_source, front,
                               source_doc)
-from arda_project import discover, read
+from arda_project import ProjectError, discover, read
 
 
 KEYWORDS = (
@@ -260,23 +260,26 @@ class Server:
             if kind == b"embedded":
                 path = Path(__file__).resolve().parents[1] / "lib" / f"{standard}.arda"
                 if path.is_file() and read(path, MAX_MESSAGE) == source:
-                    open_document = self.documents.get(path.as_uri())
-                    if open_document is None or open_document.data == source:
-                        return path
+                    return path, source
                 return None
             if explicit_standard or kind != b"absent":
                 return None
         if name.startswith("pkg:"):
-            project = discover(document.path)
-            if not project or not project.root.is_relative_to(root):
+            try:
+                project = discover(document.path)
+                if not project or not project.root.is_relative_to(root):
+                    return None
+                project.verify()
+            except ProjectError:
                 return None
-            project.verify()
             item = project.packages.get(name[4:])
-            path = (project.root / item.location / "main.arda") if item else None
-        else:
-            target = name if name.endswith(".arda") else name + ".arda"
-            path = (document.path.parent / target).resolve()
-        return path if path and path.is_relative_to(root) and path.is_file() else None
+            if item is None:
+                return None
+            path = project.root / item.location / "main.arda"
+            return path, item.files["main.arda"]
+        target = name if name.endswith(".arda") else name + ".arda"
+        path = (document.path.parent / target).resolve()
+        return (path, None) if path.is_relative_to(root) and path.is_file() else None
 
     def definition(self, document, uri, offset):
         previous = []
@@ -286,15 +289,24 @@ class Server:
                 chosen = visible.get(token["text"])
                 if len(previous) == 2 and previous[1]["kind"] == ".":
                     alias = visible.get(previous[0]["text"])
-                    path = self.module(document, alias.module) if alias and alias.module else None
-                    if not path:
+                    resolved = self.module(document, alias.module) if alias and alias.module else None
+                    if resolved is None:
                         return None
+                    path, verified_bytes = resolved
                     uri = path.as_uri()
-                    document = self.documents.get(uri) or self.from_disk(uri)
+                    target = self.documents.get(uri)
+                    if verified_bytes is not None:
+                        if target is not None and target.data != verified_bytes:
+                            return None
+                        document = target or Document(verified_bytes.decode("utf-8"), self.binary, uri)
+                    else:
+                        document = target or self.from_disk(uri)
                     chosen = next((item for item in document.bindings
                                    if not item.scope and item.token["text"] == token["text"]), None)
                 if chosen:
-                    return {"uri": uri, "range": document.span(chosen.token["start"], chosen.token["end"])}
+                    location = {"uri": uri,
+                                "range": document.span(chosen.token["start"], chosen.token["end"])}
+                    return location, document
                 return None
             if token["start"] > offset:
                 break
@@ -333,14 +345,14 @@ class Server:
         if method == "textDocument/semanticTokens/full":
             return doc.semantic()
         offset = doc.offset(params["position"])
-        if method == "textDocument/definition":
-            return self.definition(doc, uri, offset)
-        if method == "textDocument/hover":
-            location = self.definition(doc, uri, offset)
-            if not location:
+        if method in {"textDocument/definition", "textDocument/hover"}:
+            resolved = self.definition(doc, uri, offset)
+            if resolved is None:
                 return None
+            location, target = resolved
+            if method == "textDocument/definition":
+                return location
             target_uri = location["uri"]
-            target = self.documents.get(target_uri) or self.from_disk(target_uri)
             position = location["range"]["start"]
             start = target.offset(position)
             binding = next((item for item in target.bindings

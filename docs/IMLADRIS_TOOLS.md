@@ -231,7 +231,11 @@ workspace and remaining budget where applicable.
   native range bindings as assumptions. Use
   `mathdoc.getCost(f, specification)` for parameter-dependent counts.
 - Hover over a function or its call in an LSP client to see the source
-  summary. In Jupyter, start a cell with `%%doc` and place the definitions
+  summary. For imported locked packages, the server resolves definitions
+  and formulas from the source bytes approved by the current lock.
+  A differing open draft or a changed file with a stale lock suspends
+  imported definitions and hover. Drafts remain indexed within their own
+  documents. In Jupyter, start a cell with `%%doc` and place the definitions
   on the following lines. The kernel publishes native MathML and a plain
   text alternative. These three documentation views compile the source and
   leave program state untouched.

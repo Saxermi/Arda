@@ -361,6 +361,45 @@ catch problem:
         self.file("vendor/base/arda.toml", '[package]\nname="base"\nversion="0.1.0"\n')
         return self.file("vendor/base/main.arda", "def double(x):\n    return 2*x\n")
 
+    def test_locked_package_hover_uses_verified_source_bytes(self):
+        self.project()
+        self.arda("lock")
+        main = self.root / "main.arda"
+        package = self.root / "vendor/scale/main.arda"
+        uri = package.as_uri()
+        changed = "def apply(x):\n    return 77\n"
+
+        def inspect(extra=b""):
+            packets = (message("initialize", {"rootUri": self.root.as_uri()}, 1) + extra +
+                       message("textDocument/definition", {
+                           "textDocument": {"uri": main.as_uri()},
+                           "position": {"line": 1, "character": 9}}, 2) +
+                       message("textDocument/hover", {"textDocument": {"uri": main.as_uri()},
+                                                      "position": {"line": 1, "character": 9}}, 3) +
+                       message("shutdown", identifier=4) + message("exit"))
+            replies = self.arda("lsp", text=packets.decode()).stdout
+            return {item["id"]: item["result"] for item in messages(replies) if "id" in item}
+
+        original = inspect()
+        self.assertEqual(original[2]["uri"], uri)
+        self.assertIsNotNone(original[3])
+        draft = inspect(message("textDocument/didOpen", {"textDocument": {
+            "uri": uri, "text": changed, "languageId": "arda", "version": 1}}))
+        self.assertIsNone(draft[2])
+        self.assertIsNone(draft[3])
+        self.assertEqual(self.arda("run").stdout, b"7\n")
+
+        package.write_text(changed, encoding="utf-8")
+        drift = inspect()
+        self.assertIsNone(drift[2])
+        self.assertIsNone(drift[3])
+        self.arda("run", status=1)
+        self.arda("lock")
+        approved = inspect()
+        self.assertEqual(approved[2]["uri"], uri)
+        self.assertIn("77", approved[3]["contents"]["value"])
+        self.assertEqual(self.arda("run").stdout, b"77\n")
+
     def test_project_lock_reproducibility_and_portable_bundle(self):
         package = self.project()
         self.assertIn(b"missing arda.lock", self.arda("run", ".", status=1).stderr)
