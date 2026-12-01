@@ -57,6 +57,13 @@ For derivative queries, `output` and `input` are tracked nodes. An intermediate 
 
 `sparse.matvec(A,x)` differentiates a tracked dense Float64 vector with a fixed sparse matrix. `sparse.matvec(A,values,x)` accepts replacement Float64 values in canonical CSR storage order. It can differentiate the values, the dense vector, or both. CSR offsets and column indices remain fixed. A supplied zero retains its structural position and its gradient. The operation traverses CSR rows and keeps the matrix compressed.
 
+The reverse contraction into the dense input uses compensated summation
+for either source of coefficients. It charges one pair of C `long double`
+accumulators per input column to the tensor budget while the contraction
+runs. Signed-stride seeds are read in logical order. Products that fail
+before publishing a result release their private output before the
+exception handler runs.
+
 [Runnable 0.17.1 example](../examples/gradient_queries.arda) · [Numerical validation](../research/implemented/optimization-and-ad.md#derivative-queries)
 
 ## Memory-efficient backward and checkpoints

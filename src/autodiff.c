@@ -812,7 +812,8 @@ static void sparse_edges(const Sweep *s, const TypedTensor *values, const TypedT
             for (size_t i = pattern->offset[row]; i < pattern->offset[row + 1]; i++) {
                 uint32_t col = pattern->col[i];
                 if (s->parents[0])
-                    edge(s, 0, i, row, saved_item(s->vm, input, col), tangent_at(s->tangents[1], col));
+                    edge(s, 0, i, row, saved_item(s->vm, input, col),
+                         tangent_at(s->tangents[1], col));
                 if (!contract && s->parents[1]) {
                     double value = values->rank ? saved_item(s->vm, values, i) : pattern->values[i];
                     edge(s, 1, col, row, value, tangent_at(s->tangents[0], i));
@@ -957,7 +958,8 @@ static bool connected(const Obj *order, const Obj *node) {
     return slot >= 0 && slot < order->as.list.n && order->as.list.a[slot].o == node;
 }
 
-static Obj *prepare(VM *v, Obj *root, Obj *stop, size_t buffers, size_t output_bytes, bool forward) {
+static Obj *prepare(VM *v, Obj *root, Obj *stop, size_t buffers, size_t output_bytes,
+                    bool forward) {
     size_t available = tensor_memory_available(v), scratch_peak = 0;
     if (output_bytes > available)
         vmerror_kind(v, "memory_budget", "autodiff result exceeds the tensor memory budget");
@@ -1217,8 +1219,8 @@ static Val retained_backward(VM *v, Obj *root, Val seed, Val options_value) {
             if (parent && work[parent->as.ad->slot].t == V_NIL)
                 work[parent->as.ad->slot] = live_gradient(v, parent->as.ad->value, &cache);
         }
-        if (cache && (node->checkpoint || v->tensor_memory.mapped ||
-                      node->operation == AD_SPARSE_MATVEC)) {
+        if (cache &&
+            (node->checkpoint || v->tensor_memory.mapped || node->operation == AD_SPARSE_MATVEC)) {
             TypedTensor primal = layout(v, node->value);
             unsigned mask =
                 saved_values(node->operation, node->parents[0] != NULL, node->parents[1] != NULL);
