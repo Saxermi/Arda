@@ -1,8 +1,8 @@
 # Cycle 002 implementation handoff
 
 The fix branch incorporates the published review commit `b3864fe`
-and the Cycle 001 implementation at `2dedb67`. The executable changes
-below are pinned at `62ce33c`. All four blocker fixes are ready for
+and the Cycle 001 implementation at `2dedb67`. The latest executable
+changes are pinned at `a158238`. All four blocker fixes are ready for
 independent re-review. The board's historical verdicts and release gates
 remain authoritative until it reviews the new candidate.
 [Published review](SUMMARY.md) · [Original verdicts](VERDICTS.md) · [Release gate](../../RELEASE_GATE.md)
@@ -13,20 +13,60 @@ remain authoritative until it reviews the new candidate.
 | NUM-0005 | `30b99e0` | Both solvers returned exact scalar solution 1 in one iteration with zero primal and normal residuals at `1e-200`, 1 and `1e200` for NumC, typed Float64 and CSR. Scaled rectangular controls passed. The raw public transpose can still exceed Float64 range. Startup normalizes the expanded result before narrowing. |
 | SAFE-0005 | `eb43f31` | The saved allocator observer measured 524,288 bytes at the allocation on both NumC and C copy, matching the high-water counter. The cache was evicted before allocating the new payload. Static and shared controlled allocation failure and callback checks passed on the scoped ABI operations. |
 | HPC-0005 | `b6c4014` | The saved two-rank asymmetric fixture returned `[8,-8]` within a 15-second deadline. Local regressions pass direct and planned SpMV and verified receipts with two and four ranks, empty ranks and packed, boxed and mixed ingress. The entire 27-case single-host MPI suite passed. Physical multi-node qualification remains deferred and nonblocking under DEC-009. |
-| NUM-0002 | `30b99e0`, `61f1da2` | All 72 original `1/3` cases reproduced the exact transpose and met the independent primal and normal residual checks. All six three-scale controls remained nonconverged. The matched-tolerance performance gate is still open under HPC-0006. |
+| NUM-0002 | `30b99e0`, `61f1da2`, `d48c246`, `a158238` | All 72 original `1/3` cases reproduced the exact transpose and matched both independent residual checks. All six three-scale controls remained nonconverged. Two larger packed fixtures compare the optimized results with the full checks and exercise cancellation. The numerical and performance evidence awaits independent verification. |
 | QA-0001 | `b1a9c8a`, `2f076de` | The prior three-format eigen witness rejected wrong results and preserved the valid report byte-for-byte. The Cycle 002 spectral script kept true null, complex, subnormal and structured-inconclusive controls. |
 | COH-0002 | `b1a9c8a` | Valid local and two-rank nonzero and explicit zero-RHS receipts export with a residual upper bound. The cancellation receipt fails. Legacy caller-supplied provenance remains distinguishable. The implementation awaits independent verification. |
 | NUM-0004 | `36f9aa2`, `62ce33c` | Both binary64 inverse FFT APIs retain the least subnormal DC bin in both saved mixed-scale orders. Existing finite extreme controls and SciPy comparisons passed. The signed IEEE infinity policy under DEC-010 passed both signs and both APIs. Other bins remain subject to cancellation. |
 | DX-0001 | `d081aae` | The quickstart documents the complete relocatable prefix and Python 3.11 minimum for tools. Clean archive installation and relocated CLI, static/shared C and Python consumers passed on Debian x86-64. Primary Ubuntu and native ARM64 release qualification remain open. |
 | DX-0002 | `351597f` | Checkout LSP regression covers a pristine lock, unsaved package edits, saved drift and relocking. Imported definition and hover use verified package bytes. Normal local and embedded lookup controls passed. The board's full installed editor probe withheld the unsaved formula. |
 | DX-0004 | `b1a9c8a` | Fresh bounded reference and live receipts are required for numerical replay. Legacy records remain readable and their input and identity checks remain available. Local known-solution and cancellation falsification controls passed. Independent replay on a second qualified system remains open. |
-| HPC-0006 | `61f1da2` | The bounded packed NumC recurrence reuses workspace. Initial and final certificates remain compensated. The 160×64 board workload improved by roughly 2× versus the prior implementation at the requested tolerance. It still exceeds the baseline performance target. |
+| HPC-0006 | `61f1da2`, `d48c246`, `a158238` | The 160×64 packed NumC board workload measured 7.50 ms versus 8.13 ms at the original baseline and 7.31 ms versus 20.88 ms at the previous Cycle 002 candidate. The latter retained the same iteration count, accepted criterion, independent errors and workspace. The 10% target is met locally and awaits independent verification. |
 | DX-0005 | `d081aae` | The portable reproducible build recipe produced matching CLI, static archive and shared-library bytes from two clean source paths using GCC 14.2.0 and GNU binutils 2.44 on Debian x86-64. Each additional toolchain and platform needs its own evidence. |
 | HPC-0007 | `d081aae` | The guide now matches observed nonempty packed GEMM telemetry. Empty products preserve the previous observation. Native and CBLAS controls cover empty-first and empty-after sequences. |
 | LANG-0004 | `0f56bb7`, `62ce33c` | DEC-011 selects nearest-even decoding for source Float64 literals with host state restoration. Static and shared C host tests cover halfway and adjacent literals, the subnormal boundary, existing flags, a frontend error and three directed rounding modes. The machine text controls continue to pass. |
 | Stable API and public ABI | Inventory update in this handoff | The draft records the tested surface and approved numeric policies and the remaining qualification work. The public C header and the versioned dynamic export set match the published review production tree. Final inventory sign-off, wider platform qualification and external replay remain open. |
 
-## Benchmark and reproducibility
+## NUM-0002 and HPC-0006 follow-up at `a158238`
+
+The portable build used GCC 14.2.0 with `-O2`, BLAS and LAPACK disabled,
+on Debian 13 x86-64 with glibc 2.41 and an Intel Xeon Platinum 8573C.
+The cloud container had a two-CPU quota. The board runner pinned each
+solver to logical CPU 0 and used one thread. Each of 12 alternating pairs
+timed eight solves after one warmup, using the seeded 160×64 instance
+(`κ₂ ≈ 4.29`, `tol=1e-11`). NumPy 2.3.5 recomputed both residuals and
+the maximum absolute solution error for every sample.
+[Runner](../../evidence/cycle-002/benchmark_lsqr.py) · [Raw samples and runtime configuration](../../evidence/cycle-002/lsqr-followup-benchmark.json)
+
+| Build | Median for eight solves | Iterations | Solver workspace | Max absolute solution error | Primal residual | Normal residual |
+| --- | --- | --- | --- | --- | --- | --- |
+| Published Cycle 001 baseline `8b93b21` | 8.13 ms | 40 | 5,888 B | `8.20e-11` | `1.07e-11` | `7.81e-12` |
+| Follow-up `a158238` | 7.50 ms | 39 | 8,960 B | `1.11e-10` | `1.49e-11` | `9.35e-12` |
+| Prior Cycle 002 `3a69294` | 20.88 ms | 39 | 8,960 B | `1.11e-10` | `1.49e-11` | `9.35e-12` |
+| Follow-up `a158238`, paired with `3a69294` | 7.31 ms | 39 | 8,960 B | `1.11e-10` | `1.49e-11` | `9.35e-12` |
+
+All samples stopped on the normal residual. Linux `wait4` reported a
+3,296 KiB peak process RSS for each build across the samples. This coarse
+process measure includes runtime overhead. The performance result applies
+to this packed NumC case and host. The optimizations use narrower error
+intervals as available and keep the full compensated calculation active
+for tracing, other layouts and ambiguous checks.
+
+The exact-arithmetic Cycle 002 oracle passed 72/72 permutation cases with
+zero false certificates and zero difference on both reported residuals.
+All six inconclusive controls stayed nonconverged, the scalar-startup
+oracle passed and the original Cycle 001 checks passed. The focused
+regressions also compare packed optimized and traced stops and exercise
+a padded cancellation witness. Independent re-review is pending.
+
+| Local configuration at `a158238` | Result |
+| --- | --- |
+| Portable | 438 core cases with 2 skips, 129 numerical reference cases with 21 skips, and 8 Python embedding cases. Static and shared C host and allocation-fault tests passed. The saved spectral oracle, format check, generated source and MathML checks passed. |
+| ASan and UBSan | 438 core cases with 3 skips and 129 numerical reference cases with 21 skips. Static and shared C host tests also passed with leak detection and sanitizer failures fatal. |
+| CBLAS and LAPACK | 438 core cases with 3 skips and 129 numerical reference cases with 9 skips. |
+| OpenMP build | 48 solver, CPU kernel and compute planner cases with one LAPACK-only skip. The environment capped OpenMP at two threads. |
+| Open MPI 5.0.7 | 27 cases passed across one host with 1, 2 or 4 ranks. The saved two-rank asymmetric halo returned `[8,-8]` within the 15-second deadline. |
+
+## Historical benchmark at `62ce33c`
 
 The board's [LSQR benchmark](../../evidence/cycle-002/benchmark_lsqr.py)
 checked twelve alternating samples on CPU 0 of an Intel Xeon Platinum
@@ -38,8 +78,8 @@ independent normal residual `9.36e-12`. The prior corrective build used
 Their paired medians were 21.4 ms and 45.6 ms. In a separate alternating
 comparison the board baseline used 40 iterations and 5,888 workspace
 bytes. The optimized and review baselines measured 22.6 ms and 8.1 ms
-respectively. These local results support a scoped optimization.
-The 10% regression investigation remains open.
+respectively. This historical baseline comparison exceeded the 10%
+investigation threshold.
 
 ## Local validation of `62ce33c`
 

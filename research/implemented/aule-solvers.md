@@ -86,7 +86,15 @@ both the measured norm and the stopping threshold. The solver tests the
 upper endpoint against the established stopping rule. Uncertain intervals,
 failed tests, ambiguous primal decisions, tracing and other input layouts
 use the two-component recomputation. Both routes reuse solver workspace.
-[Accuracy and Stability of Numerical Algorithms, 2nd edition, §3.1](https://doi.org/10.1137/1.9780898718027)
+Both paths take `O(mn)` work and reuse an `O(n)` column buffer. The bounds
+assume round-to-nearest. The usual dot-product bound uses `γₖ = ku/(1−ku)`
+with `u = LDBL_EPSILON/2`. The dimension cap keeps products of the operation
+count and `u` small. The implementation uses `2(k+2) LDBL_EPSILON` for a
+length-`k` sum of products, plus a normal-range floor for each group of
+roundings. The extra factor accommodates the bound's own arithmetic. The
+recent narrow-range matrix multiplication analysis treats underflow as a
+separate additive error under its own arithmetic assumptions.
+[Higham, §3.1](https://doi.org/10.1137/1.9780898718027.ch3) · [Mary and Mikaitis, 2025](https://doi.org/10.1137/24M1685109)
 
 
 ## Solver API migration
