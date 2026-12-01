@@ -68,7 +68,12 @@ tolerance. Otherwise it recomputes the transpose with compensation.
 The startup direction, public `linop.apply_transpose` and both stopping
 checks keep the compensated arithmetic. The recurrence reuses its
 startup vector as scratch after copying the initial direction, so this
-path adds no tensor workspace. The forward-error bound uses the number
+path adds no tensor workspace. Outside trace mode, a periodic check first
+bounds each component of the primal and normal residuals using a packed
+product and conservative rounding allowances. An individual component can
+rule out its L2 test. The solver bypasses the full periodic check only
+when it can rule out both stopping criteria. The full check still
+confirms every successful stop and recomputes exposed final measurements. The forward-error bound uses the number
 of product and sum roundings and an allowance for subnormal operations.
 [Accuracy and Stability of Numerical Algorithms, 2nd edition, §3.1](https://doi.org/10.1137/1.9780898718027)
 

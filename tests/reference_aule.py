@@ -119,6 +119,32 @@ t.save("x.atn",r["solution"])
 """, ("x",))
                 np.testing.assert_array_equal(recovered, la.solve(matrix, rhs))
 
+    def test_dense_least_squares_periodic_screen_matches_full_checks(self):
+        rng = np.random.default_rng(61359)
+        matrix = rng.integers(-4, 5, (160, 64)).astype(float) / 8
+        matrix[:64] += 2 * np.eye(64)
+        expected = rng.integers(-64, 65, 64) / 16
+        rhs = matrix @ expected
+        solutions = self.run_problem({"a": matrix, "b": rhs}, """
+let a = t.to_numc(t.mmap("a.atn"))
+let b = t.to_numc(t.mmap("b.atn"))
+for method in ["lsqr","lsmr"]:
+    let fast = s.solve(method,a,b,{"tol":1e-11})
+    let full = s.solve(method,a,b,{"tol":1e-11,"trace":1})
+    if fast["iterations"] < 16 or fast["iterations"] != full["iterations"] or fast["reason"] != full["reason"] or fast["residual"] != full["residual"] or fast["normal_residual"] != full["normal_residual"]:
+        raise "periodic screen changed the checked result"
+    print(fast["reason"])
+    t.save(method+".atn",fast["solution"])
+    t.save(method+"-full.atn",full["solution"])
+""", ("lsqr", "lsqr-full", "lsmr", "lsmr-full"))
+        for screened, full in zip(solutions[::2], solutions[1::2]):
+            np.testing.assert_array_equal(screened, full)
+            np.testing.assert_allclose(screened, expected, atol=1e-8, rtol=0)
+            residual = rhs - matrix @ screened
+            primal = la.norm(residual) / la.norm(rhs)
+            normal = la.norm(matrix.T @ residual) / la.norm(matrix.T @ rhs)
+            self.assertLessEqual(min(primal, normal), 1e-11)
+
     def test_least_squares_cancellation_against_exact_binary_inputs(self):
         for large in (2**33, 2**53):
             rows = list(permutations((float(large), 1.0, -float(large))))

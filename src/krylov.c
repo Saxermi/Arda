@@ -1,4 +1,5 @@
 #include "solver.h"
+#include "residual.h"
 #include <fenv.h>
 #include <float.h>
 
@@ -330,33 +331,39 @@ typedef struct {
     const double *packed;
     double *magnitudes;
     long double transpose_roundoff, transpose_tolerance;
+    double coefficient_max;
 } Bidiagonal;
 
-static bool recurrence_transpose(const SolverProblem *p, Bidiagonal *s) {
-    if (!s->packed)
-        return false;
+static void packed_transpose(const SolverProblem *p, const Bidiagonal *s, const double *input) {
     size_t m = p->op.rows, n = p->op.cols;
     double *sums = s->work_n, *magnitudes = s->magnitudes;
     memset(sums, 0, n * sizeof(*sums));
     memset(magnitudes, 0, n * sizeof(*magnitudes));
     for (size_t i = 0; i < m; i++) {
         const double *row = s->packed + i * n;
-        double weight = s->u[i];
+        double weight = input[i];
         for (size_t j = 0; j < n; j++) {
             double term = row[j] * weight;
             sums[j] += term;
             magnitudes[j] += fabs(term);
         }
     }
+}
+
+static bool recurrence_transpose(const SolverProblem *p, const Bidiagonal *s) {
+    if (!s->packed)
+        return false;
+    packed_transpose(p, s, s->u);
 
     /* Enclose Float64 product and summation error componentwise, using
      * headroom for rounding of the absolute sum itself and underflow.
      * Only the recurrence uses this product. The exact-scale initial
      * transpose and both stopping certificates remain compensated. */
-    long double scale = linear_norm(n, magnitudes, 1);
+    size_t m = p->op.rows, n = p->op.cols;
+    long double scale = linear_norm(n, s->magnitudes, 1);
     long double uncertainty =
         s->transpose_roundoff * scale + (4 * (long double)m * DBL_MIN) * sqrtl(n);
-    long double actual = linear_norm(n, sums, 1);
+    long double actual = linear_norm(n, s->work_n, 1);
     return isfinite(actual) && uncertainty <= s->transpose_tolerance * actual;
 }
 
@@ -388,15 +395,65 @@ static Rotation rotate(long double a, long double b) {
     return rho ? (Rotation){rho, a / rho, b / rho} : (Rotation){0, 1, 0};
 }
 
-static bool least_stop(SolverProblem *p, long double residual, long double normal_estimate) {
+/* A single residual component can rule out its L2 stopping test.
+ * Use generous rounding bounds here. Every accepted candidate and each
+ * returned measurement still use the full compensated checks. */
+static bool outside_tolerance(SolverProblem *p, const Bidiagonal *s) {
+    if (!s->packed || p->trace || !isfinite(p->normal_rhs_upper))
+        return false;
+
+    size_t m = p->op.rows, n = p->op.cols;
+    double xmax = 0, rmax = 0;
+    for (size_t j = 0; j < n; j++)
+        xmax = fmax(xmax, fabs(p->x[j]));
+    apply(p, p->x, p->residual);
+    for (size_t i = 0; i < m; i++) {
+        double r = p->b[i] - p->residual[i];
+        if (!isfinite(r))
+            return false;
+        p->residual[i] = r;
+        rmax = fmax(rmax, fabs(r));
+    }
+
+    long double amax = s->coefficient_max, tolerance = p->options.tolerance;
+    long double rhs = p->rhs_norm * (1 + residual_norm_margin(m));
+    /* The forward product uses four partial sums, then rounds the result
+     * to Float64 before subtraction. Bound each exact residual component
+     * by a termwise rounding allowance and a subnormal floor. */
+    long double forward_scale = rhs + (long double)n * amax * xmax;
+    long double forward_error =
+        2 * (n + 8) * (long double)DBL_EPSILON * forward_scale + 4 * (n + 8) * (long double)DBL_MIN;
+    if (!(rmax > 2 * (forward_error + tolerance * rhs)))
+        return false;
+
+    packed_transpose(p, s, p->residual);
+    double gmax = 0, scale = 0;
+    for (size_t j = 0; j < n; j++) {
+        if (!isfinite(s->work_n[j]) || !isfinite(s->magnitudes[j]))
+            return false;
+        gmax = fmax(gmax, fabs(s->work_n[j]));
+        scale = fmax(scale, s->magnitudes[j]);
+    }
+    /* The transpose adds its own roundoff and propagates at most
+     * m*amax times the forward uncertainty into each component. */
+    long double normal_error =
+        s->transpose_roundoff * scale + 4 * (long double)m * DBL_MIN + m * amax * forward_error;
+    long double normal_rhs = p->normal_rhs_upper ? p->normal_rhs_upper : 1;
+    return gmax > 2 * (normal_error + tolerance * normal_rhs);
+}
+
+static bool least_stop(SolverProblem *p, const Bidiagonal *b, long double residual,
+                       long double normal_estimate) {
     long double normal;
     if (p->normal_rhs_norm)
         normal_estimate /= p->normal_rhs_norm;
     /* Recurrence estimates select candidates. Check periodically as well,
      * and check the first step when the initial transposed RHS is small. */
     bool first = p->iterations == 1 && p->normal_rhs_norm / p->rhs_norm < 1e-8L;
-    bool candidate = first || p->iterations % 16 == 0 || residual <= p->options.tolerance ||
-                     normal_estimate <= p->options.tolerance;
+    bool candidate =
+        first || residual <= p->options.tolerance || normal_estimate <= p->options.tolerance;
+    if (!candidate && p->iterations % 16 == 0)
+        candidate = !outside_tolerance(p, b);
     bool done = candidate && solver_least_check(p, false, &residual, &normal);
     if (done) {
         p->checked_residual = residual;
@@ -423,7 +480,7 @@ static void lsqr(SolverProblem *p, Bidiagonal *b, double *w) {
         for (size_t i = 0; i < n; i++)
             w[i] = b->v[i] - (double)(theta / q.rho) * w[i];
         p->iterations++;
-        if (least_stop(p, fabsl(phi_bar) / p->rhs_norm, fabsl(b->alpha * q.s * phi)))
+        if (least_stop(p, b, fabsl(phi_bar) / p->rhs_norm, fabsl(b->alpha * q.s * phi)))
             return;
     }
     if (p->iterations < p->options.max_iterations)
@@ -455,7 +512,7 @@ static void lsmr(SolverProblem *p, Bidiagonal *b, double *h) {
         for (size_t i = 0; i < n; i++)
             h[i] = b->v[i] - (double)(theta / q.rho) * h[i];
         p->iterations++;
-        if (least_stop(p, solver_residual(p), fabsl(zeta_bar)))
+        if (least_stop(p, b, solver_residual(p), fabsl(zeta_bar)))
             return;
     }
     if (p->iterations < p->options.max_iterations)
@@ -505,6 +562,9 @@ void krylov_run(SolverProblem *p, SolverMethod method, double *w) {
             fegetround() == FE_TONEAREST) {
             b.packed = matrix->as.array.data;
             b.magnitudes = p->normal; // Startup direction has already been copied.
+            if (!p->trace)
+                for (size_t i = 0; i < m * n; i++)
+                    b.coefficient_max = fmax(b.coefficient_max, fabs(b.packed[i]));
         }
         if (method == SOLVER_LSQR)
             lsqr(p, &b, b.work_n + n);
