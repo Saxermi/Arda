@@ -447,10 +447,10 @@ static Val compare_known(Val left, Val right) {
 
 static bool passed(Val receipt) {
     Val residual = field(receipt, "residual"), tolerance = field(receipt, "tolerance");
-    Val verified = field(receipt, "verified");
+    Val bound = field(receipt, "residual_upper_bound"), verified = field(receipt, "verified");
     return verified.t == V_BOOL && verified.n && residual.t == V_NUM && tolerance.t == V_NUM &&
-           isfinite(residual.n) && isfinite(tolerance.n) && residual.n >= 0 &&
-           residual.n <= tolerance.n;
+           bound.t == V_NUM && isfinite(residual.n) && isfinite(tolerance.n) && isfinite(bound.n) &&
+           residual.n >= 0 && residual.n <= bound.n && bound.n <= tolerance.n;
 }
 
 static Val check_replay(VM *v, Val reference, Val paths, Val verification, Val config) {

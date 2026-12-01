@@ -3,7 +3,6 @@
 #include "pde.h"
 #include "typed_tensor.h"
 #include <float.h>
-#include <limits.h>
 
 #define A(o) ((o)->as.array)
 #define L(o) ((o)->as.linop)
@@ -244,66 +243,6 @@ double linop_dense_at(const Obj *input, size_t i, size_t j) {
     const TypedTensor *t = &input->as.tensor;
     ptrdiff_t at = (ptrdiff_t)t->offset + (ptrdiff_t)i * t->stride[0] + (ptrdiff_t)j * t->stride[1];
     return *(const double *)typed_element(t, at);
-}
-
-static int extend_quantum(int quantum, double value) {
-    if (value) {
-        int exponent = ilogb(fabs(value)) - (DBL_MANT_DIG - 1);
-        if (exponent < quantum)
-            return exponent;
-    }
-    return quantum;
-}
-
-static int vector_quantum(size_t n, const double *values) {
-    int quantum = INT_MAX;
-    for (size_t i = 0; i < n; i++)
-        quantum = extend_quantum(quantum, values[i]);
-    return quantum;
-}
-
-static bool product_in_range(int x, int a, int b) {
-    if (a == INT_MAX || b == INT_MAX)
-        return true;
-    const int smallest = DBL_MIN_EXP - DBL_MANT_DIG;
-    return x + a >= smallest && x + b >= smallest && x + a + b >= smallest;
-}
-
-/* A rounded all-zero image is ambiguous if a nonzero exact term could fall
- * below Float64 range. Bound the common binary quantum of stored products,
- * including the intermediate stage of the two-factor operators. */
-bool linop_zero_product_in_range(const LinopContext *ctx, const LinearOperator *shape,
-                                 const double *x, const double *y, bool transpose) {
-    size_t n = transpose ? shape->rows : shape->cols;
-    int vector = vector_quantum(n, x), imaginary = y ? vector_quantum(n, y) : INT_MAX;
-    if (imaginary < vector)
-        vector = imaginary;
-    if (vector == INT_MAX)
-        return true;
-    const Obj *op = ctx->op;
-    int first = INT_MAX, second = 0;
-    if (ctx->csr) {
-        const Sparse *s = &ctx->csr->as.sparse;
-        first = vector_quantum(s->nnz, s->values);
-    } else if (op->type == O_ARRAY || op->type == O_TYPED_TENSOR) {
-        for (size_t i = 0; i < shape->rows; i++)
-            for (size_t j = 0; j < shape->cols; j++)
-                first = extend_quantum(first, linop_dense_at(op, i, j));
-    } else if (L(op).kind == LINOP_POISSON || L(op).kind == LINOP_CARTESIAN) {
-        first = vector_quantum((size_t)L(op).grid_rank, L(op).weights);
-    } else {
-        const Obj *a = L(op).first, *b = L(op).second;
-        first = vector_quantum(A(a).n, A(a).data);
-        if (b) {
-            int other = vector_quantum(A(b).n, A(b).data);
-            if (L(op).kind == LINOP_TOEPLITZ) {
-                if (other < first)
-                    first = other;
-            } else
-                second = other;
-        }
-    }
-    return product_in_range(vector, first, second);
 }
 
 size_t linop_workspace(VM *v, Obj *input, bool adjoint) {

@@ -13,7 +13,7 @@ typedef enum {
 } VerificationCriterion;
 
 Val verification_receipt(VM *v, VerificationCriterion criterion, long double residual,
-                         long double tolerance, const char *backend, int ranks);
+                         long double upper, long double tolerance, const char *backend, int ranks);
 bool verification_is_native(Val value);
 
 #endif

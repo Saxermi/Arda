@@ -413,7 +413,7 @@ for r in [failed,{"kind":"arda.verification","residual":0,"tolerance":1,"verifie
             self.assertEqual(observed["verification_source"], "native_receipt")
             self.assertEqual(observed["verification"], {
                 "kind": "arda.verification", "schema": 1, "criterion": "relative_l2",
-                "units": "1", "residual": 0, "tolerance": 1e-08,
+                "units": "1", "residual": 0, "residual_upper_bound": 0, "tolerance": 1e-08,
                 "source": "recomputed_residual", "backend": "portable", "precision": "float64",
                 "ranks": 1, "verified": True,
             })

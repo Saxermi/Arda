@@ -3,6 +3,8 @@
 #include "compute_topology.h"
 #include "typed_tensor.h"
 #include "verification.h"
+#include "residual.h"
+#include <fenv.h>
 
 enum {
     AVAILABLE,
@@ -467,8 +469,7 @@ static Val make_matrix(VM *v, MpiView comm, int method, Val *a) {
     return objval(object);
 }
 
-static void multiply(VM *v, MpiView comm, const Matrix *a, const double *x, double *y, double *halo,
-                     double *wait) {
+static MPI_Request start_halo(VM *v, MpiView comm, const Matrix *a, const double *x, double *halo) {
     double *send = halo + a->ghosts;
     for (int i = 0; i < a->sends; i++)
         send[i] = x[a->send_index[i]];
@@ -482,6 +483,25 @@ static void multiply(VM *v, MpiView comm, const Matrix *a, const double *x, doub
         _Exit(1);
     }
     mpi_checked(v, status, "MPI halo values");
+    return request;
+}
+
+static void finish_halo(VM *v, MpiView comm, MPI_Request request, double *wait) {
+    double before_wait = wait ? MPI_Wtime() : 0;
+    int status = MPI_Wait(&request, MPI_STATUS_IGNORE);
+    if (wait)
+        *wait = MPI_Wtime() - before_wait;
+    if (status != MPI_SUCCESS && request != MPI_REQUEST_NULL) {
+        // A live collective cannot be cancelled or have its scratch freed.
+        MPI_Abort(comm.comm, status);
+        _Exit(1);
+    }
+    mpi_checked(v, status, "MPI halo completion");
+}
+
+static void multiply(VM *v, MpiView comm, const Matrix *a, const double *x, double *y, double *halo,
+                     double *wait) {
+    MPI_Request request = start_halo(v, comm, a, x, halo);
     int local = (int)a->domain.length;
     for (int i = 0; i < a->rows.length; i++) {
         long double value = 0;
@@ -496,16 +516,7 @@ static void multiply(VM *v, MpiView comm, const Matrix *a, const double *x, doub
         }
         y[i] = remote ? NAN : (double)value;
     }
-    double before_wait = wait ? MPI_Wtime() : 0;
-    status = MPI_Wait(&request, MPI_STATUS_IGNORE);
-    if (wait)
-        *wait = MPI_Wtime() - before_wait;
-    if (status != MPI_SUCCESS && request != MPI_REQUEST_NULL) {
-        // A live collective cannot be cancelled or have its scratch freed.
-        MPI_Abort(comm.comm, status);
-        _Exit(1);
-    }
-    mpi_checked(v, status, "MPI halo completion");
+    finish_halo(v, comm, request, wait);
     for (int i = 0; i < a->rows.length; i++) {
         if (!isnan(y[i]))
             continue;
@@ -729,6 +740,38 @@ static long double residual(VM *v, MpiView comm, const Matrix *a, const double *
     return norm(v, comm, r, (size_t)a->rows.length);
 }
 
+static long double global_row_norm(VM *v, MpiView comm, long double local) {
+    long double max = reduce(v, comm, local, MPI_MAX);
+    if (!max || !isfinite(max))
+        return max;
+    long double scaled = local / max;
+    return max * sqrtl(reduce(v, comm, scaled * scaled, MPI_SUM));
+}
+
+static ResidualNorm checked_residual(VM *v, MpiView comm, const Matrix *a, const double *x,
+                                     const double *b, double *halo) {
+    finish_halo(v, comm, start_halo(v, comm, a, x, halo), NULL);
+    ResidualNorm error = {0};
+    int local = (int)a->domain.length;
+    bool invalid = fegetround() != FE_TONEAREST;
+    for (int i = 0; i < local; i++)
+        invalid |= !isfinite(x[i]);
+    for (int i = 0; i < a->rows.length; i++) {
+        ResidualSum row = {.high = -b[i]};
+        for (int j = a->offsets[i]; j < a->offsets[i + 1]; j++) {
+            int column = a->columns[j];
+            residual_product(&row, a->values[j], column < local ? x[column] : halo[column - local],
+                             true);
+        }
+        residual_norm_add(&error, row);
+    }
+    error.value = global_row_norm(v, comm, error.value);
+    error.upper = global_row_norm(v, comm, error.upper);
+    if (any(v, comm, invalid))
+        error.upper = INFINITY;
+    return error;
+}
+
 static Val verify(VM *v, MpiView comm, const Matrix *a, const Shard *rhs, const Shard *solution,
                   Val config) {
     VerifyOptions options;
@@ -744,18 +787,22 @@ static Val verify(VM *v, MpiView comm, const Matrix *a, const Shard *rhs, const 
     if (!bnorm && !options.has_absolute)
         vmerror_kind(v, "verification", "zero right-hand side requires explicit atol");
 
-    uint64_t scratch = halo_bytes(a) + n * sizeof(double);
+    uint64_t scratch = halo_bytes(a);
     agree(v, comm, VERIFY_STORAGE, 0, 0, 0, 0, fit(v, scratch));
     Obj *work = buffer_new(v, (size_t)scratch);
-    double *r = (double *)work->as.buffer.data;
-    long double error = residual(v, comm, a, data(solution->local), b, r, r + n);
+    ResidualNorm error =
+        checked_residual(v, comm, a, data(solution->local), b, (double *)work->as.buffer.data);
     tensor_buffer_discard(v, work);
 
     bool absolute = !bnorm || (options.has_absolute &&
                                options.absolute > (long double)options.relative * bnorm);
-    long double measurement = !isfinite(bnorm) ? INFINITY : absolute ? error : error / bnorm;
+    long double denominator = absolute ? 1 : bnorm;
+    long double measurement = isfinite(bnorm) ? error.value / denominator : INFINITY;
+    long double upper =
+        residual_ratio_bound(error.upper, denominator, (size_t)a->rows.total + comm.size);
     return verification_receipt(v, absolute ? VERIFY_ABSOLUTE_L2 : VERIFY_RELATIVE_L2, measurement,
-                                absolute ? options.absolute : options.relative, "mpi", comm.size);
+                                upper, absolute ? options.absolute : options.relative, "mpi",
+                                comm.size);
 }
 
 static Val solve(VM *v, MpiView comm, const Matrix *a, const Shard *rhs, Val config) {

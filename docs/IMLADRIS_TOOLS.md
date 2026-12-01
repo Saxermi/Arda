@@ -338,7 +338,10 @@ with a fresh native verification receipt. The function rechecks the input
 contents under the caller's approved paths and budgets. It reports
 executable, build, runtime configuration and observed-worker comparisons
 separately from whether the recorded and new residuals both meet the
-same criterion and tolerance. Unknown executable and team comparisons
+same criterion and tolerance, with an explicit residual upper bound.
+Earlier records remain readable and their identity can still be compared.
+A fresh bounded reference is needed for numerical replay of records
+saved before that field was introduced. Unknown executable and team comparisons
 are `mun`. The comparison covers the recorded measurement. The caller
 must run the intended workflow, associate the result with its input
 manifest and select a criterion that can distinguish incorrect outputs.

@@ -10,7 +10,7 @@ static Val finite_measurement(long double value) {
 }
 
 Val verification_receipt(VM *v, VerificationCriterion criterion, long double residual,
-                         long double tolerance, const char *backend, int ranks) {
+                         long double upper, long double tolerance, const char *backend, int ranks) {
     static const char *const criteria[] = {
         "relative_l2",    "absolute_l2",          "eigen_product_relative",
         "eigen_normwise", "svd_product_relative", "svd_normwise"};
@@ -21,13 +21,18 @@ Val verification_receipt(VM *v, VerificationCriterion criterion, long double res
     field(v, map, "criterion", objval(string(v, criteria[criterion])));
     field(v, map, "units", objval(string(v, criterion == VERIFY_ABSOLUTE_L2 ? "rhs" : "1")));
     field(v, map, "residual", measured);
+    Val bound = finite_measurement(upper);
+    if (bound.t == V_NUM && bound.n < upper)
+        bound.n = nextafter(bound.n, INFINITY);
+    field(v, map, "residual_upper_bound", bound);
     field(v, map, "tolerance", threshold);
     field(v, map, "source", objval(string(v, "recomputed_residual")));
     field(v, map, "backend", objval(string(v, backend)));
     field(v, map, "precision", objval(string(v, "float64")));
     field(v, map, "ranks", integer(ranks));
     field(v, map, "verified",
-          boolean(measured.t != V_NIL && threshold.t != V_NIL && residual <= tolerance));
+          boolean(measured.t != V_NIL && threshold.t != V_NIL && upper <= tolerance &&
+                  residual <= tolerance));
     map->as.map.verification_receipt = true;
     return objval(map);
 }

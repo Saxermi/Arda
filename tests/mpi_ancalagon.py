@@ -1,5 +1,6 @@
 """Local multi-rank checks for collective agreement, halo exchange and distributed PCG."""
 
+from pathlib import Path
 import unittest
 
 import mpi_local
@@ -127,6 +128,15 @@ class AncalagonMPITests(unittest.TestCase):
                 ("[4]", "[9]", "[4]", "[]"))] +
             [f"{rank} mpi_argument" for rank in range(4) for _ in range(2)]
         ))
+
+    def test_distributed_verification_encloses_cancellation(self):
+        fixture = (Path(__file__).resolve().parents[1] /
+                   "docs/reviews/evidence/reproductions/coherence-cycle002-distributed.arda")
+        lines = self.run_world(fixture.read_text(encoding="utf-8"), ranks=2)
+        self.assertIn("nonzero published", lines)
+        self.assertIn("zero published", lines)
+        self.assertIn("cancellation absolute_l2 1 0.5 law", lines)
+        self.assertIn("cancellation export verification", lines)
 
     def test_collective_verification_recomputes_and_exports_its_criterion(self):
         actual = self.run_world("""

@@ -216,6 +216,42 @@ catch err:
         self.assertEqual(result[2:], ["law nae", "nae law", "law law", "input_mismatch",
                                       "verification"])
 
+    def test_cancellation_cannot_pass_native_verified_export_or_replay(self):
+        self.file("witness.arda", """import compute as c
+import experiment as e
+import mathdoc as m
+import numc as n
+import solver as s
+import tensor as t
+import sparse as sp
+def zero(x):
+    return 0
+let large = 1267650600228229401496703205376.0
+let a = n.array([[large,2,-large,0]])
+let typed = t.array([large,2,-large,0],"float64",[1,4])
+let csr = sp.to_csr(sp.from_dense(a))
+let reverse = t.view(typed,[1,4],[4,-1],3)
+let zero_rhs = n.array([0])
+let options = {"atol":1e-10}
+let good = s.verify(a,zero_rhs,n.zeros(4),options)["verification"]
+m.export(zero,"report.json","json",{"verification":good,"require_verified":true})
+let inputs = {"witness":{"path":"witness.arda","max_bytes":8192}}
+let reference = e.replay_record(c.manifest(inputs),good)
+for op in [a,typed,csr,reverse]:
+    let bad = s.verify(op,zero_rhs,n.ones(4),options)["verification"]
+    let replay = e.check_replay(reference,inputs,bad)
+    print(bad["residual"],bad["verified"],replay["same_criterion"],replay["numerically_verified"])
+    try:
+        m.export(zero,"report.json","json",{"verification":bad,"require_verified":true})
+    catch problem:
+        print(problem["code"])
+print(e.check_replay(reference,inputs,good)["numerically_verified"])
+""")
+        output = self.arda("run", "witness.arda", "--gc-stress").stdout.decode().splitlines()
+        self.assertEqual(output, ["2 law nae law", "verification"] * 4 + ["nae"])
+        report = json.loads((self.root / "report.json").read_bytes())
+        self.assertEqual(report["observed"]["verification"]["residual"], 0)
+
     def test_static_mathematical_documentation_and_dialect_modes(self):
         path = self.file("math.arda", """# units: x in m and result in m^2
 caro area(x: Float64) -> Float64:

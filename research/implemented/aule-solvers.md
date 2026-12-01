@@ -197,14 +197,20 @@ bounds are normalized diagnostics. They can be smaller than the value
 obtained using the exact spectral norm. Other structured operators report
 `unavailable` for this option. The historical `residual` and SVD side
 metrics keep their product-relative formula. With the option enabled,
-`verified` uses `normwise_residual`. Singular-vector products are
-rescaled by a common exact power of two when useful. A rounded zero
-product that could hide a term outside Float64 range is inconclusive.
+`verified` uses `normwise_residual`. The spectral checks can use exact power-of-two vector scaling. The
+Cycle 002 verifier accumulates explicit products and residual terms
+together in a two-component expansion with a rounding bound. The
+reported estimate and conservative upper bound are separate. CSR SVD
+uses one expansion per transpose output column, charged as workspace.
+Structured stencils and factored operators carry a conservative error
+bound for the arithmetic of their existing application. If arithmetic
+cannot establish the tolerance, the receipt fails.
 
 The local verifiers report a read-only `verification` map for the selected
 criterion. Its schema is `arda.verification` version 1. It contains the
 criterion, units (`"1"` for relative measurements and `"rhs"` for absolute
-linear residuals), residual, tolerance, source, backend, precision, rank
+linear residuals), residual estimate, `residual_upper_bound`, tolerance,
+source, backend, precision, rank
 count and verdict. The verifier recomputes a residual in its own operator
 application. The measurement describes that arithmetic and tolerance.
 Inconclusive measurements fail the check. Linear verification uses

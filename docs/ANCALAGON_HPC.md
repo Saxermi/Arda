@@ -171,8 +171,9 @@ partition, with lengths matching the range and domain respectively.
 All ranks agree on the matrix plan and tolerances before computing.
 The verifier uses `rtol` (default `1e-10`) or `atol` when the absolute
 threshold is larger. Explicit `atol` is required when the RHS is zero.
-Temporary storage per rank is one local residual vector plus the existing
-halo send and receive counts, all at eight bytes per entry. The immutable
+Temporary tensor storage per rank is eight bytes per halo send and receive
+entry. The verifier encloses each row residual before global reduction and
+tests the resulting upper bound against the threshold. The immutable
 receipt can be passed to MathDoc by a single writer. It carries the
 criterion, threshold, precision and rank count for this measurement.
 
