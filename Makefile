@@ -16,6 +16,7 @@ OPENCL ?= 0
 OPENCL_LDLIBS ?= -lOpenCL
 LLVM ?= 0
 LLVM_CONFIG ?= llvm-config
+REPRODUCIBLE ?= 0
 MPICC ?= mpicc
 MPIEXEC ?= mpirun
 FUZZ_SEED ?= 20261129
@@ -71,7 +72,11 @@ override CFLAGS += -O1 -fsanitize=address,undefined -fno-omit-frame-pointer -fno
 override LDFLAGS += -fsanitize=address,undefined -no-pie
 endif
 
-BUILD := build/blas$(BLAS)-lapack$(LAPACK)-sanitize$(SANITIZE)$(if $(filter 1,$(LTO)),-lto)$(if $(filter 1,$(VECMATH)),-vecmath)$(if $(filter 1,$(OPENMP)),-openmp)$(if $(filter 1,$(HWLOC)),-hwloc)$(if $(filter 1,$(FFI)),-ffi)$(if $(filter 1,$(MPI)),-mpi)$(if $(filter 1,$(LLVM)),-llvm)$(if $(filter 1,$(OPENCL)),-opencl)
+ifeq ($(REPRODUCIBLE),1)
+override CFLAGS += "-ffile-prefix-map=$(CURDIR)=."
+endif
+
+BUILD := build/blas$(BLAS)-lapack$(LAPACK)-sanitize$(SANITIZE)$(if $(filter 1,$(LTO)),-lto)$(if $(filter 1,$(VECMATH)),-vecmath)$(if $(filter 1,$(OPENMP)),-openmp)$(if $(filter 1,$(HWLOC)),-hwloc)$(if $(filter 1,$(FFI)),-ffi)$(if $(filter 1,$(MPI)),-mpi)$(if $(filter 1,$(LLVM)),-llvm)$(if $(filter 1,$(OPENCL)),-opencl)$(if $(filter 1,$(REPRODUCIBLE)),-repro)
 override CFLAGS += -fPIC
 SRC := $(wildcard src/*.c)
 OBJ := $(patsubst src/%.c,$(BUILD)/%.o,$(SRC))

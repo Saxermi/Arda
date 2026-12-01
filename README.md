@@ -245,7 +245,7 @@ make -j
 ./arda examples/science.arda
 ```
 
-Python 3.10 or newer is required for the regression suite. Python is used by development tools, tests and embedded-library generators; it is not required to run compiled Arda programs through the runtime. The default build requires no external numerical libraries. Optional BLAS/LAPACK:
+Use Python 3.11 or newer for the developer tools, regression suite and embedded-library generators. The standalone runtime can execute an Arda source file without Python. The default build requires no external numerical libraries. Optional BLAS/LAPACK:
 
 ```sh
 sudo apt install libblas-dev liblapack-dev
@@ -253,7 +253,20 @@ make BLAS=1 LAPACK=1
 ./arda examples/highdim.arda
 ```
 
-Switching build configurations does not require `make clean`. The `arda` symlink selects the most recently built configuration. To install the selected executable system-wide: `sudo install -m 755 arda /usr/local/bin/arda`.
+The `arda` symlink selects the most recently built configuration.
+For the complete CLI, editor tools and embedding libraries, install the
+matching prefix. Pass the same build options to `make install` that you
+used to build.
+
+```sh
+make install PREFIX="$HOME/.local"
+"$HOME/.local/bin/arda" test
+```
+
+A standalone binary supports direct script execution and native runtime
+commands such as `check`. Developer commands such as `test`, project
+bundling and `lsp` use the complete prefix.
+[Installation and relocation](docs/IMLADRIS_TOOLS.md#install-and-relocate-a-release-build)
 
 ## A taste of Arda
 

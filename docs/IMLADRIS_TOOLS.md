@@ -37,6 +37,26 @@ records absolute paths, so register it again after moving the prefix.
 Use `make test-install` to run the portable installation and relocation
 smoke test.
 
+### Reproducible portable build on Linux
+
+Use the same clean Git archive, compiler, binutils, linker, system headers,
+architecture and explicit feature flags in both builds. Set
+`SOURCE_DATE_EPOCH` to the commit timestamp from
+`git show -s --format=%ct REVISION`. In each clean extraction, run
+
+```sh
+LC_ALL=C make -j2 CC=gcc AR=ar REPRODUCIBLE=1 all
+sha256sum build/blas0-lapack0-sanitize0-repro/{arda,libarda.a,libarda.so}
+```
+
+Use GNU binutils with deterministic archives and a GCC or Clang release
+that supports `-ffile-prefix-map`. The option normalizes the source
+directory in compiler output while keeping debug information. Record
+the toolchain versions and compare the hashes. Install from the same
+configuration with `REPRODUCIBLE=1`. Different toolchains, platform
+libraries, backend options or architectures need their own qualification.
+
+
 ## 0.27.0 — CLI and diagnostics
 
 | Command | Behavior |
@@ -252,7 +272,8 @@ workspace and remaining budget where applicable.
 - `compute.cpu()` distinguishes the last packed matmul's selected backend,
   Arda-requested threads and observed workers. When CBLAS controls the
   team, the two worker fields are `mun`. They are also `mun` before any
-  packed matmul runs.
+  nonempty packed matmul runs. An empty matmul preserves the latest
+  observation.
 - Supply `compute.manifest` a map from logical names to
   `{"path": ..., "max_bytes": ...}` specifications. Save the result with
   `experiment.save`. Later, `compute.reproduce(manifest, approved_inputs)`
