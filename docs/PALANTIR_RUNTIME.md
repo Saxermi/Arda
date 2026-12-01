@@ -43,6 +43,15 @@ consume the generator with a `for` or comprehension first. Formatted strings
 use expression fields without a separate format-specification language.
 [Runnable example](../examples/palantir_runtime.arda) · [Regression tests](../tests/test_palantir_runtime.py)
 
+### Float64 source literals
+
+Decimal Float64 literals are decoded in the C numeric locale using
+round-to-nearest, ties-to-even. The lexer restores the calling thread's
+rounding mode, exception flags and trap configuration after decoding.
+This rule covers literal conversion in the CLI, frontend and embedding
+APIs. Subsequent numerical operations retain their own rounding rules.
+[Owner decision](reviews/DECISION_REGISTER.md#owner-approvals-for-cycle-002)
+
 ## Float64 machine text
 
 Use `text.format_float64(value)` to write a Float64 scalar, and

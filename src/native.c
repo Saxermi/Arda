@@ -347,12 +347,9 @@ static Val parse_float64(VM *v, Val value) {
     bool nonzero;
     if (!decimal_float64(text, &nonzero))
         vmerror_kind(v, "domain", "invalid Float64 text");
-    fenv_t saved;
-    begin_float64_text_conversion(v, &saved);
     char *end;
-    double result = numeric_strtod(text, &end);
-    restore_float64_text_environment(v, &saved);
-    if (end == text || *end)
+    double result;
+    if (!numeric_nearest_strtod(text, &end, &result) || end == text || *end)
         vmerror_kind(v, "numeric_environment", "cannot parse Float64");
     if (!isfinite(result) || (nonzero && result == 0))
         vmerror_kind(v, "range", "Float64 text is out of range");

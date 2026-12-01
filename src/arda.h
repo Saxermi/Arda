@@ -20,6 +20,7 @@ _Noreturn void die(const char *fmt, ...);
 void *mem(size_t n);
 void *resize(void *p, size_t n);
 double numeric_strtod(const char *text, char **end);
+bool numeric_nearest_strtod(const char *text, char **end, double *value);
 int numeric_snprintf(char *dest, size_t size, const char *format, ...);
 int numeric_vsnprintf(char *dest, size_t size, const char *format, va_list args);
 int numeric_vfprintf(FILE *dest, const char *format, va_list args);

@@ -1,5 +1,6 @@
 #include "arda.h"
 
+#include <fenv.h>
 #include <locale.h>
 #include <pthread.h>
 
@@ -39,6 +40,19 @@ double numeric_strtod(const char *text, char **end) {
     double value = strtod(text, end);
     leave_numeric_locale(previous);
     return value;
+}
+
+bool numeric_nearest_strtod(const char *text, char **end, double *value) {
+    fenv_t previous;
+    if (feholdexcept(&previous))
+        return false;
+    bool nearest = fesetround(FE_TONEAREST) == 0;
+    if (nearest)
+        *value = numeric_strtod(text, end);
+    int saved = errno;
+    bool restored = fesetenv(&previous) == 0;
+    errno = saved;
+    return nearest && restored;
 }
 
 int numeric_vsnprintf(char *dest, size_t size, const char *format, va_list args) {

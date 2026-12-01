@@ -293,7 +293,8 @@ static Tokens tokenize_at(const char *src, const char *path, int line, int nesti
             t.t = T_NUM;
             if (floating) {
                 char *end;
-                t.num = numeric_strtod(t.lex, &end);
+                if (!numeric_nearest_strtod(t.lex, &end, &t.num))
+                    ERR("cannot establish nearest rounding for numeric literal");
                 if (end == t.lex || *end)
                     ERR("invalid numeric literal");
             } else {
