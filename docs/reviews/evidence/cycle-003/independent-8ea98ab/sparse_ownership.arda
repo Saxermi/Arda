@@ -1,0 +1,39 @@
+import ad
+import compute as c
+import numc as n
+import sparse as sp
+import tensor as t
+
+let bad = sp.csr(1,1,[0,1],[0],[1e308])
+let good = sp.csr(1,1,[0,1],[0],[3])
+let a = n.array([2])
+let b = t.array([2],"float64")
+let x = ad.variable(b)
+let w = ad.variable(t.array([1e308],"float64"))
+let matrix = n.array([[2]])
+let kept = sp.matvec(good,b)
+for i in range(5):
+    collect()
+    let live = c.memory_stats()["tensor_heap_bytes"]
+    c.memory_budget(live+8)
+    try:
+        if i == 0:
+            sp.matvec(bad,a)
+        elif i == 1:
+            sp.matvec(bad,b)
+        elif i == 2:
+            sp.matvec(bad,x)
+        elif i == 3:
+            sp.matvec(good,w,x)
+        else:
+            sp.spmm(bad,matrix)
+        print("unexpected",i)
+    catch e:
+        print(i,e["code"],c.memory_stats()["tensor_heap_bytes"]-live)
+    try:
+        print(i,"retry",t.tolist(sp.matvec(good,b)))
+    catch e:
+        print(i,"retry",e["code"])
+    c.memory_budget(live+1024)
+print(t.tolist(a),t.tolist(b),t.tolist(ad.detach(x)),t.tolist(ad.detach(w)),
+      t.tolist(matrix),t.tolist(kept))

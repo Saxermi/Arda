@@ -1,0 +1,48 @@
+import ad
+import compute as c
+import sparse as sp
+import tensor as t
+
+let big = 1267650600228229401496703205376.0
+let a = sp.csr(3,1,[0,1,2,3],[0,0,0],[big,2,-big])
+let w = ad.variable(t.array([big,2,-big],"float64"))
+let x = ad.variable(t.array([1],"float64"))
+let plain = t.array([1,1,1],"float64")
+let backing = t.array([1,12,1,34,1],"float64")
+let reversed = t.view(backing,[3],[-2],4)
+let y = sp.matvec(a,x)
+let yw = sp.matvec(a,w,x)
+collect()
+let live = c.memory_stats()["tensor_heap_bytes"]
+print("fixed",t.tolist(ad.vjp(y,x,plain)))
+let measured = c.memory_stats()["peak_budgeted_bytes"]-live
+print("peak",measured)
+collect()
+print("explicit",t.tolist(ad.vjp(yw,x,reversed)))
+collect()
+c.memory_budget(live+63)
+try:
+    print("below-return",t.tolist(ad.vjp(yw,x,reversed)))
+catch e:
+    print("below",e["code"],c.memory_stats()["tensor_heap_bytes"]-live)
+c.memory_budget(live+64)
+print("at",t.tolist(ad.vjp(yw,x,reversed)))
+collect()
+c.memory_budget(live+1024)
+let pos = sp.csr(3,1,[0,1,2,3],[0,0,0],[big,1,big])
+let posw = ad.variable(t.array([big,1,big],"float64"))
+let neg = t.view(t.array([-1,2,1],"float64"),[3],[-1],2)
+let asym_fixed = sp.matvec(pos,x)
+let asym_explicit = sp.matvec(pos,posw,x)
+print("ordered",t.tolist(ad.vjp(asym_fixed,x,neg)),t.tolist(ad.vjp(asym_explicit,x,neg)),
+      t.tolist(ad.vjp(asym_explicit,posw,neg)))
+let m = sp.csr(2,2,[0,2,4],[0,1,0,1],[3,-1,2,4])
+let d = t.array([4,5],"float64")
+let z = ad.variable(d)
+let u = t.array([1,2],"float64")
+let v = sp.matvec(m,z)
+let jv = ad.jvp(v,z,d)
+let vj = ad.vjp(v,z,u)
+print("adjoint",t.tolist(jv),t.tolist(vj),t.sum(jv*u),t.sum(d*vj))
+ad.backward(asym_explicit,neg,{"retain":[x,posw]})
+print("retained",t.tolist(ad.grad(x)),t.tolist(ad.grad(posw)))

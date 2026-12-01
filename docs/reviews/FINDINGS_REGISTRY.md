@@ -34,11 +34,12 @@ Generated from [findings.json](findings.json). Record changes in the structured 
 | [HPC-0007](#hpc-0007) · Empty GEMM leaves previous worker observation despite a stale documentation promise | Low | No | Resolved and independently verified |
 | [LANG-0004](#lang-0004) · Host-directed rounding changes inexact source literal values | Medium | No for default-nearest qualification; document or decide before freeze | Resolved and independently verified |
 | [DX-0005](#dx-0005) · Default clean build embeds the checkout path in release binary identity | Medium | Yes for the reproducible-build release gate; no independent merge blocker | Resolved and independently verified |
-| [ARCH-0001](#arch-0001) · Solver convergence can contradict bounded verification | High | Yes for the documented 1.0 workflow | Open |
-| [ARCH-0002](#arch-0002) · Fixed-CSR VJP loses an exactly representable gradient | High | Yes for the documented 1.0 workflow | Open |
+| [ARCH-0001](#arch-0001) · Solver convergence can contradict bounded verification | High | Yes for the documented 1.0 workflow | Resolved and independently verified |
+| [ARCH-0002](#arch-0002) · Fixed-CSR VJP loses an exactly representable gradient | High | Yes for the documented 1.0 workflow | Partially resolved |
 | [ARCH-0003](#arch-0003) · Replay can accept a receipt for a different problem | High | Owner decision before the replay claim freezes | Awaiting owner decision |
-| [ARCH-0004](#arch-0004) · Failed sparse output can consume the fallback tensor budget | High | Yes for the documented 1.0 workflow | Open |
+| [ARCH-0004](#arch-0004) · Failed sparse output can consume the fallback tensor budget | High | Yes for the documented 1.0 workflow | Resolved and independently verified |
 | [ARCH-0005](#arch-0005) · Operator capability and verifier dispatch can drift across paths | Medium | Owner decision on planner scope before freeze | Awaiting owner decision |
+| [ARCH-0006](#arch-0006) · Retained CSR backward leaves staged gradients charged on budget rejection | High | Yes for merge and the 1.0 retained backward workflow | Open |
 | [FREEZE-0001](#freeze-0001) · Approve the exact public ABI and ingress contracts | Medium | Owner sign-off before the public API and ABI freeze | Awaiting owner decision |
 | [FREEZE-0002](#freeze-0002) · Pin backend policy and worker observation semantics | Medium | Contract coverage for named providers. Broader consolidation is post-1.0 | Open |
 
@@ -1289,7 +1290,7 @@ Numerical correctness defect · High severity · High confidence · Medium imple
 
 **Impact** A scientific caller can accept an inaccurate iterate as converged.
 
-**Evidence** Experimentally reproduced and traced to source. [SUMMARY](cycles/003/SUMMARY.md) · [README](evidence/cycle-003/README.md) · [convergence](evidence/cycle-003/convergence.arda)
+**Evidence** Experimentally reproduced and traced to source. [SUMMARY](cycles/003/SUMMARY.md) · [README](evidence/cycle-003/README.md) · [convergence](evidence/cycle-003/convergence.arda) · [INDEPENDENT_REREVIEW](cycles/003/INDEPENDENT_REREVIEW.md) · [README](evidence/cycle-003/independent-8ea98ab/README.md)
 
 **Source locations** src/solver.c:197, src/least_squares.c:200, src/solver_verify.c:307, src/dist.c:873.
 
@@ -1305,11 +1306,14 @@ Numerical correctness defect · High severity · High confidence · Medium imple
 
 **Acceptance** Strict false successes are refused and attainable controls pass. Relevant prior regressions and matched-accuracy checks pass.
 
-**Release effect** Yes for the documented 1.0 workflow. **Owner approval** Routine corrective work within contract. **Status** Open.
+**Release effect** Yes for the documented 1.0 workflow. **Owner approval** Routine corrective work within contract. **Status** Resolved and independently verified.
 
 **Related findings** QA-0002, NUM-0005.
 
 - Cycle 003, 2026-12-01, `4b0abe58d07e3c8293bcfee7cb15c772aa253a2b`. Recorded in the independent post-merge review.
+- Cycle 003, 2026-12-01, `8ea98abaf06c1b7cbad92488668bb328ddce45b6`. Verified all 24 strict cases, 72 controls, exact refinement, the single-host two-rank deadline and earlier numerical and verification regressions.
+- Implementation. edd1785
+- Independent verification. Cycle 003 re-review at 8ea98abaf06c1b7cbad92488668bb328ddce45b6. Verified all 24 strict cases, 72 controls, exact refinement, the single-host two-rank deadline and earlier numerical and verification regressions.
 
 ## ARCH-0002
 
@@ -1327,7 +1331,7 @@ Numerical correctness defect · High severity · High confidence · Medium imple
 
 **Impact** A supported sparse scientific derivative can discard a nonzero sensitivity.
 
-**Evidence** Experimentally reproduced and traced to source. [SUMMARY](cycles/003/SUMMARY.md) · [README](evidence/cycle-003/README.md) · [grad](evidence/cycle-003/grad.arda)
+**Evidence** Experimentally reproduced and traced to source. [SUMMARY](cycles/003/SUMMARY.md) · [README](evidence/cycle-003/README.md) · [grad](evidence/cycle-003/grad.arda) · [INDEPENDENT_REREVIEW](cycles/003/INDEPENDENT_REREVIEW.md) · [README](evidence/cycle-003/independent-8ea98ab/README.md)
 
 **Source locations** src/autodiff.c:804, src/linop.c:306.
 
@@ -1343,11 +1347,14 @@ Numerical correctness defect · High severity · High confidence · Medium imple
 
 **Acceptance** The exact witness returns two and the supported VJP and budget controls pass.
 
-**Release effect** Yes for the documented 1.0 workflow. **Owner approval** Routine corrective work within contract. **Status** Open.
+**Release effect** Yes for the documented 1.0 workflow. **Owner approval** Routine corrective work within contract. **Status** Partially resolved.
 
 **Related findings** COH-0001.
 
 - Cycle 003, 2026-12-01, `4b0abe58d07e3c8293bcfee7cb15c772aa253a2b`. Recorded in the independent post-merge review.
+- Cycle 003, 2026-12-01, `8ea98abaf06c1b7cbad92488668bb328ddce45b6`. Direct fixed and explicit CSR VJP verified, with signed strides and immediate 63/64-byte recovery. Retained backward introduced ARCH-0006, which must pass before closure.
+- Implementation. ee08513 · 3937cab
+- Independent verification. Cycle 003 re-review at 8ea98abaf06c1b7cbad92488668bb328ddce45b6. Direct fixed and explicit CSR VJP verified, with signed strides and immediate 63/64-byte recovery. Retained backward introduced ARCH-0006, which must pass before closure.
 
 ## ARCH-0003
 
@@ -1403,7 +1410,7 @@ Runtime ownership defect · High severity · High confidence · Medium implement
 
 **Impact** A sparse workflow under a deliberate cap can lose the space needed for a valid fallback.
 
-**Evidence** Experimentally reproduced and traced to source. [SUMMARY](cycles/003/SUMMARY.md) · [README](evidence/cycle-003/README.md) · [sparse_failure](evidence/cycle-003/sparse_failure.arda)
+**Evidence** Experimentally reproduced and traced to source. [SUMMARY](cycles/003/SUMMARY.md) · [README](evidence/cycle-003/README.md) · [sparse_failure](evidence/cycle-003/sparse_failure.arda) · [INDEPENDENT_REREVIEW](cycles/003/INDEPENDENT_REREVIEW.md) · [README](evidence/cycle-003/independent-8ea98ab/README.md)
 
 **Source locations** src/sparse_algebra.c:28, src/autodiff.c:1393, src/vm.c:19.
 
@@ -1419,11 +1426,14 @@ Runtime ownership defect · High severity · High confidence · Medium implement
 
 **Acceptance** The handler sees the entry charge and the valid retry returns [6] immediately at the same cap without explicit collection.
 
-**Release effect** Yes for the documented 1.0 workflow. **Owner approval** Routine corrective work within contract. **Status** Open.
+**Release effect** Yes for the documented 1.0 workflow. **Owner approval** Routine corrective work within contract. **Status** Resolved and independently verified.
 
 **Related findings** SAFE-0005.
 
 - Cycle 003, 2026-12-01, `4b0abe58d07e3c8293bcfee7cb15c772aa253a2b`. Recorded in the independent post-merge review.
+- Cycle 003, 2026-12-01, `8ea98abaf06c1b7cbad92488668bb328ddce45b6`. Five failure paths returned to the entry charge at catch under normal and stress GC, including sanitizers. The same-cap retry and input and published-output controls passed.
+- Implementation. 4b9bca3
+- Independent verification. Cycle 003 re-review at 8ea98abaf06c1b7cbad92488668bb328ddce45b6. Five failure paths returned to the entry charge at catch under normal and stress GC, including sanitizers. The same-cap retry and input and published-output controls passed.
 
 ## ARCH-0005
 
@@ -1462,6 +1472,44 @@ Architecture and integration scope · Medium severity · High confidence · Medi
 **Related findings** COH-0001.
 
 - Cycle 003, 2026-12-01, `4b0abe58d07e3c8293bcfee7cb15c772aa253a2b`. Recorded in the independent post-merge review.
+
+## ARCH-0006
+
+### Retained CSR backward leaves staged gradients charged on budget rejection
+
+Runtime ownership regression · High severity · High confidence · Medium implementation complexity.
+
+**Origin** Independent Cycle 003 re-review.
+**First recorded** 2026-12-01, cycle 003, `8ea98abaf06c1b7cbad92488668bb328ddce45b6`.
+**Components** retained backward, CSR VJP workspace, tensor budget, VM unwind.
+
+**Expected** The failed call leaves the tensor budget at its entry charge, preserves any prior gradient and retains tape usability.
+
+**Observed** With 63 bytes available, the candidate rejects and retains 32 bytes. An immediate retry at 64 bytes fails, although a fresh 64-byte call returns the exact retained gradient [9]. Explicit collection lets the retry succeed.
+
+**Impact** A caught error in a budgeted differentiation workflow can deprive a valid retry of required workspace until GC.
+
+**Evidence** Reproduced on portable, ASan/UBSan and CBLAS/LAPACK and traced to source. [INDEPENDENT_REREVIEW](cycles/003/INDEPENDENT_REREVIEW.md) · [arch-0006-retained-budget](evidence/cycle-003/independent-8ea98ab/arch-0006-retained-budget.arda) · [retained-budget-controls](evidence/cycle-003/independent-8ea98ab/retained-budget-controls.log)
+
+**Source locations** src/autodiff.c:827 compensation allocation, src/autodiff.c:1201 retained backward staging.
+
+**Recommended work** Ensure admission or failure cleanup covers all staged gradient storage during the compensated retained sweep.
+
+**Alternatives** Preflight the live gradient and scratch requirement before staging · Unwind all unpublished sweep buffers at the owning call boundary.
+
+**Trade-offs** Admission must account for retained sweep liveness and cache reuse. Unwind must preserve inputs, old gradients and any valid published storage.
+
+**Architecture** Keep the compensated sparse contraction and place the failure guarantee at the synchronous retained backward boundary. **Compatibility** Preserve public APIs, result layouts, prior gradient ownership and the error code for insufficient memory. **Migration** No user migration expected.
+
+**Proposed validation** Run the one-byte-short and exact-cap cases under normal and stress GC and focused sanitizers. Add an existing gradient and rejected consume:true control. Retain direct VJP and sparse-product recovery coverage.
+
+**Acceptance** The catch handler sees zero added live bytes, and the retry at the measured threshold returns [9] immediately without explicit collection. Prior gradients and the tape survive rejection.
+
+**Release effect** Yes for merge and the 1.0 retained backward workflow. **Owner approval** Routine corrective work within contract. **Status** Open.
+
+**Related findings** ARCH-0002.
+
+- Cycle 003, 2026-12-01, `8ea98abaf06c1b7cbad92488668bb328ddce45b6`. New blocker reproduced during independent re-review. The production baseline succeeds at both caps.
 
 ## FREEZE-0001
 

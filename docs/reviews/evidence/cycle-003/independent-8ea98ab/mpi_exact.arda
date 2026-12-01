@@ -1,0 +1,17 @@
+import dist as d
+import mpi as m
+import tensor as t
+
+let w = m.init()
+let rank = m.rank(w)
+let local = [4,-1]
+if rank == 1:
+    local = [-1,4]
+let a = d.csr(w,2,2,[0,2],[0,1],local)
+let b = d.vector(w,2,t.array([1],"float64"))
+for epsilon in [1e-18,1e-12]:
+    let r = d.pcg(w,a,b,{"block":0,"rtol":epsilon})
+    let v = d.verify(w,a,b,r["x"],{"rtol":epsilon})
+    if rank == 0:
+        print(epsilon,r["converged"],r["relative_residual"],v["verified"],v["residual"])
+    t.save(f"x{rank}-{epsilon}.atn", d.local(r["x"]))

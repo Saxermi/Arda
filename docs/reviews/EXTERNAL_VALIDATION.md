@@ -36,3 +36,9 @@ cancellation residual of 2, and retain the valid cancellation control.
 Record the executable and build comparisons separately from the
 numerical result. Keep the test pending until the laptop run passes.
 [Replay commands](evidence/results/dx-followup-002.md#repeat-the-transferred-replay) · [Hardware matrix](../../ROADMAP.md#physische-laptop-tests-vor-10)
+
+## Cycle 003 matched-accuracy timing on the laptop
+
+Under EXT-01, repeat the Cycle 003 CSR CG and single-host two-rank CG timing comparison on the physical laptop after the correctness blocker is independently verified. Use the pinned release candidate and production baseline `4b0abe58d07e3c8293bcfee7cb15c772aa253a2b`, matched builds, fixed CPU affinity and one thread per worker. On supported Linux configurations use the saved Krylov runner with 11 alternating pairs. Record raw timings and spread, independent residuals, solution errors, iterations, workspace, peak budgeted bytes and process RSS where measured. Investigate reproducible median regressions above 10%. This covers local MPI on the one physical machine.
+
+Rerun the corrected ARCH-0006 retained-backward budget boundary as a release smoke check. Local correction and independent correctness verification remain prerequisites for merge. [Cycle 003 timings](cycles/003/INDEPENDENT_REREVIEW.md#matched-accuracy-performance-and-the-physical-campaign) · [Benchmark runner and commands](evidence/cycle-003/independent-8ea98ab/README.md#benchmark)

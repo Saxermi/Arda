@@ -46,3 +46,5 @@ Set `evidence` to the absolute path of this directory and `arda` to the tested e
 | Cloud replay | Record the workflow with the relocated portable CLI using the [transfer procedure](../results/dx-followup-002.md#repeat-the-transferred-replay). | The [reference summary](replay-cloud.json) records solution `[1,2,3]`, exact zero independent residual and reference digests. Generate a fresh bundle for the eventual laptop candidate. |
 
 The previous validation matrix carries forward for unchanged source and configurations. Physical laptop testing, full-size file cases and final artifact qualification remain pending.
+
+[Independent re-review evidence at 8ea98ab](independent-8ea98ab/README.md)

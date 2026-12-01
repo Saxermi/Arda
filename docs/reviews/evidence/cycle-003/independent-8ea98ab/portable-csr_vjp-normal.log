@@ -1,0 +1,8 @@
+fixed [2]
+peak 64
+explicit [2]
+below memory_budget 0
+at [2]
+ordered [2] [2] [1, 2, -1]
+adjoint [7, 28] [7, 7] 63 63
+retained [2] [1, 2, -1]

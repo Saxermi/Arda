@@ -2247,7 +2247,9 @@
       "evidence": [
         "cycles/003/SUMMARY.md",
         "evidence/cycle-003/README.md",
-        "evidence/cycle-003/convergence.arda"
+        "evidence/cycle-003/convergence.arda",
+        "cycles/003/INDEPENDENT_REREVIEW.md",
+        "evidence/cycle-003/independent-8ea98ab/README.md"
       ],
       "reproduction": "Use the linked baseline fixture and commands.",
       "consequences": "A scientific caller can accept an inaccurate iterate as converged.",
@@ -2271,17 +2273,27 @@
       "proposed_validation": "Use exact and achievable-tolerance controls across the affected methods, layouts and single-host PCG.",
       "acceptance_criteria": "Strict false successes are refused and attainable controls pass. Relevant prior regressions and matched-accuracy checks pass.",
       "owner_approval_required": false,
-      "status": "Open",
+      "status": "Resolved and independently verified",
       "history": [
         {
           "cycle": "003",
           "date": "2026-12-01",
           "revision": "4b0abe58d07e3c8293bcfee7cb15c772aa253a2b",
           "event": "Recorded in the independent post-merge review."
+        },
+        {
+          "cycle": "003",
+          "date": "2026-12-01",
+          "revision": "8ea98abaf06c1b7cbad92488668bb328ddce45b6",
+          "event": "Verified all 24 strict cases, 72 controls, exact refinement, the single-host two-rank deadline and earlier numerical and verification regressions."
         }
       ],
-      "implementation_references": [],
-      "independent_verification": []
+      "implementation_references": [
+        "edd1785"
+      ],
+      "independent_verification": [
+        "Cycle 003 re-review at 8ea98abaf06c1b7cbad92488668bb328ddce45b6. Verified all 24 strict cases, 72 controls, exact refinement, the single-host two-rank deadline and earlier numerical and verification regressions."
+      ]
     },
     {
       "id": "ARCH-0002",
@@ -2308,7 +2320,9 @@
       "evidence": [
         "cycles/003/SUMMARY.md",
         "evidence/cycle-003/README.md",
-        "evidence/cycle-003/grad.arda"
+        "evidence/cycle-003/grad.arda",
+        "cycles/003/INDEPENDENT_REREVIEW.md",
+        "evidence/cycle-003/independent-8ea98ab/README.md"
       ],
       "reproduction": "Use the linked baseline fixture and commands.",
       "consequences": "A supported sparse scientific derivative can discard a nonzero sensitivity.",
@@ -2331,17 +2345,28 @@
       "proposed_validation": "Run exact cancellation, analytic and adjoint checks, signed-stride seeds and budget-edge tests.",
       "acceptance_criteria": "The exact witness returns two and the supported VJP and budget controls pass.",
       "owner_approval_required": false,
-      "status": "Open",
+      "status": "Partially resolved",
       "history": [
         {
           "cycle": "003",
           "date": "2026-12-01",
           "revision": "4b0abe58d07e3c8293bcfee7cb15c772aa253a2b",
           "event": "Recorded in the independent post-merge review."
+        },
+        {
+          "cycle": "003",
+          "date": "2026-12-01",
+          "revision": "8ea98abaf06c1b7cbad92488668bb328ddce45b6",
+          "event": "Direct fixed and explicit CSR VJP verified, with signed strides and immediate 63/64-byte recovery. Retained backward introduced ARCH-0006, which must pass before closure."
         }
       ],
-      "implementation_references": [],
-      "independent_verification": []
+      "implementation_references": [
+        "ee08513",
+        "3937cab"
+      ],
+      "independent_verification": [
+        "Cycle 003 re-review at 8ea98abaf06c1b7cbad92488668bb328ddce45b6. Direct fixed and explicit CSR VJP verified, with signed strides and immediate 63/64-byte recovery. Retained backward introduced ARCH-0006, which must pass before closure."
+      ]
     },
     {
       "id": "ARCH-0003",
@@ -2432,7 +2457,9 @@
       "evidence": [
         "cycles/003/SUMMARY.md",
         "evidence/cycle-003/README.md",
-        "evidence/cycle-003/sparse_failure.arda"
+        "evidence/cycle-003/sparse_failure.arda",
+        "cycles/003/INDEPENDENT_REREVIEW.md",
+        "evidence/cycle-003/independent-8ea98ab/README.md"
       ],
       "reproduction": "Use the linked baseline fixture and commands.",
       "consequences": "A sparse workflow under a deliberate cap can lose the space needed for a valid fallback.",
@@ -2455,17 +2482,27 @@
       "proposed_validation": "Run NumC, typed Float64 and tracked controls under normal and stress GC and focused sanitizers.",
       "acceptance_criteria": "The handler sees the entry charge and the valid retry returns [6] immediately at the same cap without explicit collection.",
       "owner_approval_required": false,
-      "status": "Open",
+      "status": "Resolved and independently verified",
       "history": [
         {
           "cycle": "003",
           "date": "2026-12-01",
           "revision": "4b0abe58d07e3c8293bcfee7cb15c772aa253a2b",
           "event": "Recorded in the independent post-merge review."
+        },
+        {
+          "cycle": "003",
+          "date": "2026-12-01",
+          "revision": "8ea98abaf06c1b7cbad92488668bb328ddce45b6",
+          "event": "Five failure paths returned to the entry charge at catch under normal and stress GC, including sanitizers. The same-cap retry and input and published-output controls passed."
         }
       ],
-      "implementation_references": [],
-      "independent_verification": []
+      "implementation_references": [
+        "4b9bca3"
+      ],
+      "independent_verification": [
+        "Cycle 003 re-review at 8ea98abaf06c1b7cbad92488668bb328ddce45b6. Five failure paths returned to the entry charge at catch under normal and stress GC, including sanitizers. The same-cap retry and input and published-output controls passed."
+      ]
     },
     {
       "id": "ARCH-0005",
@@ -2523,6 +2560,67 @@
           "date": "2026-12-01",
           "revision": "4b0abe58d07e3c8293bcfee7cb15c772aa253a2b",
           "event": "Recorded in the independent post-merge review."
+        }
+      ],
+      "implementation_references": [],
+      "independent_verification": []
+    },
+    {
+      "id": "ARCH-0006",
+      "title": "Retained CSR backward leaves staged gradients charged on budget rejection",
+      "category": "Runtime ownership regression",
+      "origin": "Independent Cycle 003 re-review",
+      "contributors": [],
+      "date_first_identified": "2026-12-01",
+      "first_cycle": "003",
+      "revision": "8ea98abaf06c1b7cbad92488668bb328ddce45b6",
+      "affected_components": [
+        "retained backward",
+        "CSR VJP workspace",
+        "tensor budget",
+        "VM unwind"
+      ],
+      "source_locations": [
+        "src/autodiff.c:827 compensation allocation",
+        "src/autodiff.c:1201 retained backward staging"
+      ],
+      "description": "A new CSR compensation workspace can reject after retained backward stages unpublished gradients. The catch handler sees that charge and a valid retry can fail.",
+      "expected": "The failed call leaves the tensor budget at its entry charge, preserves any prior gradient and retains tape usability.",
+      "observed": "With 63 bytes available, the candidate rejects and retains 32 bytes. An immediate retry at 64 bytes fails, although a fresh 64-byte call returns the exact retained gradient [9]. Explicit collection lets the retry succeed.",
+      "evidence_classification": "Reproduced on portable, ASan/UBSan and CBLAS/LAPACK and traced to source.",
+      "evidence": [
+        "cycles/003/INDEPENDENT_REREVIEW.md",
+        "evidence/cycle-003/independent-8ea98ab/arch-0006-retained-budget.arda",
+        "evidence/cycle-003/independent-8ea98ab/retained-budget-controls.log"
+      ],
+      "reproduction": "Run the minimal Arda fixture under normal GC and repeat under stress GC. Use the fresh exact-cap control to establish the threshold for the tested configuration.",
+      "consequences": "A caught error in a budgeted differentiation workflow can deprive a valid retry of required workspace until GC.",
+      "severity": "High",
+      "confidence": "High",
+      "release_blocking": "Yes for merge and the 1.0 retained backward workflow",
+      "recommendation": "Ensure admission or failure cleanup covers all staged gradient storage during the compensated retained sweep.",
+      "alternatives": [
+        "Preflight the live gradient and scratch requirement before staging",
+        "Unwind all unpublished sweep buffers at the owning call boundary"
+      ],
+      "tradeoffs": "Admission must account for retained sweep liveness and cache reuse. Unwind must preserve inputs, old gradients and any valid published storage.",
+      "implementation_complexity": "Medium",
+      "dependencies": [
+        "ARCH-0002"
+      ],
+      "architecture": "Keep the compensated sparse contraction and place the failure guarantee at the synchronous retained backward boundary.",
+      "compatibility": "Preserve public APIs, result layouts, prior gradient ownership and the error code for insufficient memory.",
+      "migration": "No user migration expected.",
+      "proposed_validation": "Run the one-byte-short and exact-cap cases under normal and stress GC and focused sanitizers. Add an existing gradient and rejected consume:true control. Retain direct VJP and sparse-product recovery coverage.",
+      "acceptance_criteria": "The catch handler sees zero added live bytes, and the retry at the measured threshold returns [9] immediately without explicit collection. Prior gradients and the tape survive rejection.",
+      "owner_approval_required": false,
+      "status": "Open",
+      "history": [
+        {
+          "cycle": "003",
+          "date": "2026-12-01",
+          "revision": "8ea98abaf06c1b7cbad92488668bb328ddce45b6",
+          "event": "New blocker reproduced during independent re-review. The production baseline succeeds at both caps."
         }
       ],
       "implementation_references": [],

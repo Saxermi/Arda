@@ -33,3 +33,5 @@ The requested scope is ARCH-0001, ARCH-0002 and ARCH-0004. Leave ARCH-0003, ARCH
 Return the exact implementation commit, per-finding changes, reproducible commands and results, compatibility, resource and performance effects, and remaining limitations. Keep the changes easy to review by ID and ready for independent verification. [Baseline reproductions](../../evidence/cycle-003/README.md)
 
 [Implementation results and independent re-review evidence](IMPLEMENTATION_RESULTS.md)
+
+[Independent re-review and ARCH-0006 corrective handoff](RETURN_TO_IMPLEMENTATION.md)

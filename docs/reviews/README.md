@@ -6,6 +6,7 @@ The board reviews Arda's language, numerical methods, implementation and usabili
 
 | File | Use |
 | --- | --- |
+| [Cycle 003 independent re-review](cycles/003/INDEPENDENT_REREVIEW.md) | HOLD at `8ea98ab`, ARCH-0006 reproduction and remaining 1.0 gates |
 | [Cycle 003 post-merge review](cycles/003/SUMMARY.md) | Architecture, maintainability and 1.0 recommendation at the PR #17 merge |
 | [Cycle 002 independent re-review](cycles/002/INDEPENDENT_REREVIEW.md) | Merge clearance for `bb42a11`, per-finding evidence and remaining 1.0 gates |
 | [Cycle 002](cycles/002/SUMMARY.md) | Independent verification of the Cycle 001 fix branch, 22 verdicts and return to implementation |

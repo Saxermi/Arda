@@ -1,0 +1,11 @@
+0 runtime_error 0
+0 retry [6]
+1 nonfinite 0
+1 retry [6]
+2 nonfinite 0
+2 retry [6]
+3 nonfinite 0
+3 retry [6]
+4 runtime_error 0
+4 retry [6]
+[2] [2] [2] [1e+308] [[2]] [6]
