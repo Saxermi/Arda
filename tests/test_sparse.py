@@ -7,6 +7,45 @@ import test_arda
 class SparseTests(unittest.TestCase):
     run_code = test_arda.ArdaTests.run_code
 
+    def test_failed_products_release_unpublished_output_before_catch(self):
+        code = """
+        import ad
+        import compute as c
+        import numc as n
+        import sparse as sp
+        import tensor as t
+        let bad = sp.csr(1,1,[0,1],[0],[1e308])
+        let good = sp.csr(1,1,[0,1],[0],[3])
+        let plain = n.array([2])
+        let typed = t.array([2],"float64")
+        let track = ad.variable(typed)
+        let weights = ad.variable(t.array([1e308],"float64"))
+        let column = n.array([[2]])
+        collect()
+        let live = c.memory_stats()["tensor_heap_bytes"]
+        for mode in range(5):
+            c.memory_budget(live+8)
+            try:
+                if mode < 3:
+                    sp.matvec(bad,[plain,typed,track][mode])
+                else:
+                    if mode == 3:
+                        sp.matvec(good,weights,track)
+                    else:
+                        sp.spmm(bad,column)
+                raise "expected nonfinite product"
+            catch err:
+                print(err["code"],c.memory_stats()["tensor_heap_bytes"]-live)
+            print(t.tolist(sp.matvec(good,typed)))
+            collect()
+        print(t.tolist(ad.detach(track)),t.tolist(ad.detach(weights)))
+        """
+        expected = ("runtime_error 0\n[6]\n" + "nonfinite 0\n[6]\n" * 3
+                    + "runtime_error 0\n[6]\n[2] [1e+308]")
+        for stress in (False, True):
+            with self.subTest(stress=stress):
+                self.run_code(code, expected, stress=stress)
+
     def test_canonical_roundtrip(self):
         self.run_code('''
         tol sparse as sp

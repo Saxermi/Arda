@@ -812,7 +812,13 @@ static Val sparse_dispatch(VM *v, int id, int argc, Val *a) {
 
 Val sparse_call(VM *v, int id, int argc, Val *a) {
     sparse_begin(v);
+    int op = id - SPARSE_BASE;
+    bool product = op == SP_MATVEC || op == SP_SPMM;
+    if (product)
+        v->native_buffer_checkpoint = v->objects;
     Val result = sparse_dispatch(v, id, argc, a);
+    if (product)
+        v->native_buffer_checkpoint = NULL;
     sparse_finish(v);
     return result;
 }
