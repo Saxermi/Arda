@@ -1,0 +1,7 @@
+import numc as n
+import solver as s
+import tensor as t
+let a = n.array([[3]])
+let b = n.array([1])
+let r = s.solve("cg",a,b,{"tol":1e-18})
+t.save("scalar.atn",r["solution"])

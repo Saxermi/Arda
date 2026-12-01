@@ -1,0 +1,13 @@
+mapped direct [5, 4]
+mapped plan [5, 4] 0
+reversed direct [7, 2]
+reversed plan shape
+zero-stride direct [4, 2]
+zero-stride plan shape
+dense direct [5, 4]
+dense plan type
+COO direct [5, 4]
+COO plan type
+VJP [3, 3]
+tracked direct ad_capability
+tracked plan runtime_error

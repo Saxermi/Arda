@@ -1,0 +1,23 @@
+import compute as c
+import experiment as e
+import mathdoc as m
+import numc as n
+import solver as s
+
+let files = {"problem":{"path":"certificate.arda","max_bytes":4096}}
+let a = n.array([[3]])
+let b = n.array([3])
+let wrong = n.array([2])
+let options = {"tol":1e-12}
+let right_receipt = s.verify(a,b,n.array([1]),options)["verification"]
+let wrong_receipt = s.verify(a,b,wrong,options)["verification"]
+let unrelated_receipt = s.verify(n.array([[1]]),n.array([2]),wrong,options)["verification"]
+let reference = e.replay_record(c.manifest(files),right_receipt)
+let mismatch = e.check_replay(reference,files,unrelated_receipt)
+print(mismatch["inputs_checked"],mismatch["same_criterion"],mismatch["numerically_verified"],
+      wrong_receipt["verified"],e.check_replay(reference,files,wrong_receipt)["numerically_verified"])
+
+def reported_value():
+    return 2
+
+m.export(reported_value,"unrelated.json","json",{"verification":unrelated_receipt,"require_verified":true})

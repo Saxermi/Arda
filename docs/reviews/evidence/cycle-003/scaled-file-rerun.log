@@ -1,0 +1,2 @@
+fixture: 402653312 bytes, 402657280 allocated, address-space limit: 134217728 bytes
+{"relative_error": 1.0099624430461997e-13, "work_bytes": 524288.0, "peak_budgeted_bytes": 524288.0, "blocks": 768.0, "trace": 2.0, "child_peak_rss_kib": 14208, "child_block_inputs": 786440}

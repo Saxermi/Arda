@@ -2218,6 +2218,439 @@
       "independent_verification": [
         "Follow-up at `bb42a118d8e89ea8667ecbfa870ea2fed19fa10b`. Verified for the tested toolchains. On Debian GCC 14.2 and Ubuntu GCC 13.3/binutils 2.42, two clean `REPRODUCIBLE=1` builds per environment produce byte-identical CLI, static archive, and shared library, including a source path with spaces. Toolchains have distinct binary hashes."
       ]
+    },
+    {
+      "id": "ARCH-0001",
+      "title": "Solver convergence can contradict bounded verification",
+      "category": "Numerical correctness defect",
+      "origin": "Independent post-merge architecture review",
+      "contributors": [],
+      "date_first_identified": "2026-12-01",
+      "first_cycle": "003",
+      "revision": "4b0abe58d07e3c8293bcfee7cb15c772aa253a2b",
+      "affected_components": [
+        "Krylov",
+        "structured least squares",
+        "single-host PCG",
+        "verification"
+      ],
+      "source_locations": [
+        "src/solver.c:197",
+        "src/least_squares.c:200",
+        "src/solver_verify.c:307",
+        "src/dist.c:873"
+      ],
+      "description": "A scientific caller can accept an inaccurate iterate as converged.",
+      "expected": "Reported convergence is justified at the documented stopping tolerance.",
+      "observed": "Local and two-rank witnesses report zero and convergence at 1e-18. The exact residual is 2^-54 and the bounded verifier refuses success.",
+      "evidence_classification": "Experimentally reproduced and traced to source.",
+      "evidence": [
+        "cycles/003/SUMMARY.md",
+        "evidence/cycle-003/README.md",
+        "evidence/cycle-003/convergence.arda"
+      ],
+      "reproduction": "Use the linked baseline fixture and commands.",
+      "consequences": "A scientific caller can accept an inaccurate iterate as converged.",
+      "severity": "High",
+      "confidence": "High",
+      "release_blocking": "Yes for the documented 1.0 workflow",
+      "recommendation": "Share a bounded primal residual at candidate stops and in final reporting. Keep recurrence estimates for iteration.",
+      "alternatives": [
+        "Check only at publication and document premature stops",
+        "Retain separate solvers with a shared tested numerical criterion"
+      ],
+      "tradeoffs": "Bounded evaluation can add an operator pass, workspace or MPI reductions. Charge and measure these costs.",
+      "implementation_complexity": "Medium",
+      "dependencies": [
+        "QA-0002",
+        "NUM-0005"
+      ],
+      "architecture": "Preserve the existing execution and ownership boundaries while establishing the named contract.",
+      "compatibility": "Preserve existing API shapes and scoped formats, subject to the documented corrective or owner-approved behavior.",
+      "migration": "Callers relying on a false success will receive nonconvergence and should inspect the stop reason.",
+      "proposed_validation": "Use exact and achievable-tolerance controls across the affected methods, layouts and single-host PCG.",
+      "acceptance_criteria": "Strict false successes are refused and attainable controls pass. Relevant prior regressions and matched-accuracy checks pass.",
+      "owner_approval_required": false,
+      "status": "Open",
+      "history": [
+        {
+          "cycle": "003",
+          "date": "2026-12-01",
+          "revision": "4b0abe58d07e3c8293bcfee7cb15c772aa253a2b",
+          "event": "Recorded in the independent post-merge review."
+        }
+      ],
+      "implementation_references": [],
+      "independent_verification": []
+    },
+    {
+      "id": "ARCH-0002",
+      "title": "Fixed-CSR VJP loses an exactly representable gradient",
+      "category": "Numerical correctness defect",
+      "origin": "Independent post-merge architecture review",
+      "contributors": [],
+      "date_first_identified": "2026-12-01",
+      "first_cycle": "003",
+      "revision": "4b0abe58d07e3c8293bcfee7cb15c772aa253a2b",
+      "affected_components": [
+        "CSR",
+        "autodiff",
+        "transpose"
+      ],
+      "source_locations": [
+        "src/autodiff.c:804",
+        "src/linop.c:306"
+      ],
+      "description": "A supported sparse scientific derivative can discard a nonzero sensitivity.",
+      "expected": "The supported sparse VJP preserves the compensated transpose result on the exact cancellation witness.",
+      "observed": "The VJP returns zero for the all-ones seed and sparse column [2^100,2,-2^100]. Exact arithmetic and direct transpose return two.",
+      "evidence_classification": "Experimentally reproduced and traced to source.",
+      "evidence": [
+        "cycles/003/SUMMARY.md",
+        "evidence/cycle-003/README.md",
+        "evidence/cycle-003/grad.arda"
+      ],
+      "reproduction": "Use the linked baseline fixture and commands.",
+      "consequences": "A supported sparse scientific derivative can discard a nonzero sensitivity.",
+      "severity": "High",
+      "confidence": "High",
+      "release_blocking": "Yes for the documented 1.0 workflow",
+      "recommendation": "Reuse compensated sparse transpose accumulation in the supported fixed and explicit coefficient VJPs.",
+      "alternatives": [
+        "Correct only the fixed-coefficient case",
+        "Develop a generic differentiable operator interface after stabilization"
+      ],
+      "tradeoffs": "Compensation can add per-column workspace. Preserve sparse storage and make admission predictable.",
+      "implementation_complexity": "Medium",
+      "dependencies": [
+        "COH-0001"
+      ],
+      "architecture": "Preserve the existing execution and ownership boundaries while establishing the named contract.",
+      "compatibility": "Preserve existing API shapes and scoped formats, subject to the documented corrective or owner-approved behavior.",
+      "migration": "No mandatory user migration expected.",
+      "proposed_validation": "Run exact cancellation, analytic and adjoint checks, signed-stride seeds and budget-edge tests.",
+      "acceptance_criteria": "The exact witness returns two and the supported VJP and budget controls pass.",
+      "owner_approval_required": false,
+      "status": "Open",
+      "history": [
+        {
+          "cycle": "003",
+          "date": "2026-12-01",
+          "revision": "4b0abe58d07e3c8293bcfee7cb15c772aa253a2b",
+          "event": "Recorded in the independent post-merge review."
+        }
+      ],
+      "implementation_references": [],
+      "independent_verification": []
+    },
+    {
+      "id": "ARCH-0003",
+      "title": "Replay can accept a receipt for a different problem",
+      "category": "Scientific provenance scope",
+      "origin": "Independent post-merge architecture review",
+      "contributors": [],
+      "date_first_identified": "2026-12-01",
+      "first_cycle": "003",
+      "revision": "4b0abe58d07e3c8293bcfee7cb15c772aa253a2b",
+      "affected_components": [
+        "replay",
+        "MathDoc",
+        "verification receipts"
+      ],
+      "source_locations": [
+        "src/verification.c:12",
+        "src/experiment.c:456",
+        "src/mathdoc_report.c:248"
+      ],
+      "description": "Callers can read measurement verification as a stronger same-problem claim.",
+      "expected": "The release states whether numerical replay associates a receipt with the checked problem and result.",
+      "observed": "The existing comparator accepts a valid receipt for 1x=2 when replaying a reference for 3x=3. It rejects the wrong vector measured against 3x=3.",
+      "evidence_classification": "Experimentally reproduced and traced to source.",
+      "evidence": [
+        "cycles/003/SUMMARY.md",
+        "evidence/cycle-003/README.md",
+        "evidence/cycle-003/certificate.arda"
+      ],
+      "reproduction": "Use the linked baseline fixture and commands.",
+      "consequences": "Callers can read measurement verification as a stronger same-problem claim.",
+      "severity": "High",
+      "confidence": "High",
+      "release_blocking": "Owner decision before the replay claim freezes",
+      "recommendation": "Decide the 1.0 claim. For a bound claim, add an opt-in versioned association with problem inputs and the result verified on each run.",
+      "alternatives": [
+        "Publish the current caller-associated measurement scope and use an independent solution oracle",
+        "Add a versioned bound mode with legacy readers"
+      ],
+      "tradeoffs": "Explicit association can require hashing operands and results. Legacy callers keep their documented measurement semantics.",
+      "implementation_complexity": "Medium",
+      "dependencies": [
+        "DX-0004",
+        "COH-0002"
+      ],
+      "architecture": "Preserve the existing execution and ownership boundaries while establishing the named contract.",
+      "compatibility": "Preserve existing API shapes and scoped formats, subject to the documented corrective or owner-approved behavior.",
+      "migration": "No mandatory user migration expected.",
+      "proposed_validation": "Exercise receipt substitution, correct cross-build replay and distinct MathDoc provenance.",
+      "acceptance_criteria": "The owner approves the release claim. A bound mode rejects substitution while genuine equivalent results pass.",
+      "owner_approval_required": true,
+      "status": "Awaiting owner decision",
+      "history": [
+        {
+          "cycle": "003",
+          "date": "2026-12-01",
+          "revision": "4b0abe58d07e3c8293bcfee7cb15c772aa253a2b",
+          "event": "Recorded in the independent post-merge review."
+        }
+      ],
+      "implementation_references": [],
+      "independent_verification": []
+    },
+    {
+      "id": "ARCH-0004",
+      "title": "Failed sparse output can consume the fallback tensor budget",
+      "category": "Runtime ownership defect",
+      "origin": "Independent post-merge architecture review",
+      "contributors": [],
+      "date_first_identified": "2026-12-01",
+      "first_cycle": "003",
+      "revision": "4b0abe58d07e3c8293bcfee7cb15c772aa253a2b",
+      "affected_components": [
+        "CSR matvec",
+        "autodiff",
+        "VM unwind",
+        "tensor budget"
+      ],
+      "source_locations": [
+        "src/sparse_algebra.c:28",
+        "src/autodiff.c:1393",
+        "src/vm.c:19"
+      ],
+      "description": "A sparse workflow under a deliberate cap can lose the space needed for a valid fallback.",
+      "expected": "A synchronous failed multiply releases unpublished output before the exception handler.",
+      "observed": "NumC and tracked Float64 retain an eight-byte charge on a nonfinite product. The immediate retry fails under normal GC at the same cap.",
+      "evidence_classification": "Experimentally reproduced and traced to source.",
+      "evidence": [
+        "cycles/003/SUMMARY.md",
+        "evidence/cycle-003/README.md",
+        "evidence/cycle-003/sparse_failure.arda"
+      ],
+      "reproduction": "Use the linked baseline fixture and commands.",
+      "consequences": "A sparse workflow under a deliberate cap can lose the space needed for a valid fallback.",
+      "severity": "High",
+      "confidence": "High",
+      "release_blocking": "Yes for the documented 1.0 workflow",
+      "recommendation": "Apply the synchronous unpublished-buffer cleanup rule to affected sparse paths.",
+      "alternatives": [
+        "Discard private outputs explicitly at their failure sites",
+        "Consider a more general ownership mechanism after stabilization"
+      ],
+      "tradeoffs": "Cleanup must preserve input and published-output ownership and avoid success-path allocation.",
+      "implementation_complexity": "Medium",
+      "dependencies": [
+        "SAFE-0005"
+      ],
+      "architecture": "Preserve the existing execution and ownership boundaries while establishing the named contract.",
+      "compatibility": "Preserve existing API shapes and scoped formats, subject to the documented corrective or owner-approved behavior.",
+      "migration": "No mandatory user migration expected.",
+      "proposed_validation": "Run NumC, typed Float64 and tracked controls under normal and stress GC and focused sanitizers.",
+      "acceptance_criteria": "The handler sees the entry charge and the valid retry returns [6] immediately at the same cap without explicit collection.",
+      "owner_approval_required": false,
+      "status": "Open",
+      "history": [
+        {
+          "cycle": "003",
+          "date": "2026-12-01",
+          "revision": "4b0abe58d07e3c8293bcfee7cb15c772aa253a2b",
+          "event": "Recorded in the independent post-merge review."
+        }
+      ],
+      "implementation_references": [],
+      "independent_verification": []
+    },
+    {
+      "id": "ARCH-0005",
+      "title": "Operator capability and verifier dispatch can drift across paths",
+      "category": "Architecture and integration scope",
+      "origin": "Independent post-merge architecture review",
+      "contributors": [],
+      "date_first_identified": "2026-12-01",
+      "first_cycle": "003",
+      "revision": "4b0abe58d07e3c8293bcfee7cb15c772aa253a2b",
+      "affected_components": [
+        "linop",
+        "structured planner",
+        "solver verification"
+      ],
+      "source_locations": [
+        "src/linear_operator.h:18",
+        "src/compute_structured.c:33",
+        "src/solver_verify.c:233"
+      ],
+      "description": "A zero-copy workflow can lose plan inspection and an operator extension can silently inherit the wrong verification rule.",
+      "expected": "The release lists which operator and layout combinations can execute, plan and verify. Unsupported verification is refused explicitly.",
+      "observed": "The planner rejects layouts and operators accepted by direct apply. A newly added structured kind can fall into Toeplitz row evaluation in verification.",
+      "evidence_classification": "Experimentally reproduced and traced to source.",
+      "evidence": [
+        "cycles/003/SUMMARY.md",
+        "evidence/cycle-003/README.md",
+        "evidence/cycle-003/composition.arda"
+      ],
+      "reproduction": "Use the linked baseline fixture and commands.",
+      "consequences": "A zero-copy workflow can lose plan inspection and an operator extension can silently inherit the wrong verification rule.",
+      "severity": "Medium",
+      "confidence": "High",
+      "release_blocking": "Owner decision on planner scope before freeze",
+      "recommendation": "Make unhandled verification refuse explicitly and publish a capability table. Reuse the signed-stride reader if the owner includes planned strided CSR.",
+      "alternatives": [
+        "Freeze the current narrower planner scope",
+        "Incrementally centralize capabilities after stabilization"
+      ],
+      "tradeoffs": "A planner extension must retain version checks, output types and budget admission.",
+      "implementation_complexity": "Medium",
+      "dependencies": [
+        "COH-0001"
+      ],
+      "architecture": "Preserve the existing execution and ownership boundaries while establishing the named contract.",
+      "compatibility": "Preserve existing API shapes and scoped formats, subject to the documented corrective or owner-approved behavior.",
+      "migration": "No mandatory user migration expected.",
+      "proposed_validation": "Check positive and negative layout cases, mutation, exact budgets and unsupported verification.",
+      "acceptance_criteria": "The approved capabilities and refusal behavior match observed execution and documentation.",
+      "owner_approval_required": true,
+      "status": "Awaiting owner decision",
+      "history": [
+        {
+          "cycle": "003",
+          "date": "2026-12-01",
+          "revision": "4b0abe58d07e3c8293bcfee7cb15c772aa253a2b",
+          "event": "Recorded in the independent post-merge review."
+        }
+      ],
+      "implementation_references": [],
+      "independent_verification": []
+    },
+    {
+      "id": "FREEZE-0001",
+      "title": "Approve the exact public ABI and ingress contracts",
+      "category": "API and ABI freeze",
+      "origin": "Independent post-merge architecture review",
+      "contributors": [],
+      "date_first_identified": "2026-12-01",
+      "first_cycle": "003",
+      "revision": "4b0abe58d07e3c8293bcfee7cb15c772aa253a2b",
+      "affected_components": [
+        "C ABI",
+        "Python adapter",
+        "CSR ingress",
+        "release packaging"
+      ],
+      "source_locations": [
+        "include/arda.h",
+        "include/libarda.map",
+        "src/host.c:479"
+      ],
+      "description": "An ingress or dtype change can diverge across representations or alter the effective ABI.",
+      "expected": "The approved release manifest fixes exact entry points, layouts, numeric IDs and ownership/error contracts.",
+      "observed": "The clean relocated build passes, and the dynamic manifest has the same 36 entries. The inventory still awaits final approval and contains stale evidence wording.",
+      "evidence_classification": "Clean archive and relocated consumer checks, dynamic export comparison, and source review.",
+      "evidence": [
+        "cycles/003/SUMMARY.md",
+        "evidence/cycle-003/README.md",
+        "evidence/cycle-003/candidate.exports"
+      ],
+      "reproduction": "Use the linked baseline fixture and commands.",
+      "consequences": "An ingress or dtype change can diverge across representations or alter the effective ABI.",
+      "severity": "Medium",
+      "confidence": "High",
+      "release_blocking": "Owner sign-off before the public API and ABI freeze",
+      "recommendation": "Approve the exact stable manifest including optional FFI scope. Verify exports, layouts, status values and relocated old-header consumers.",
+      "alternatives": [
+        "Keep the reviewed wildcard map with a manifest check",
+        "Use a reviewed explicit linker allowlist"
+      ],
+      "tradeoffs": "An explicit list requires updating intentionally for new exports. An independent contract test catches accidental drift.",
+      "implementation_complexity": "Medium",
+      "dependencies": [
+        "DX-0001",
+        "SAFE-0003"
+      ],
+      "architecture": "Preserve the existing execution and ownership boundaries while establishing the named contract.",
+      "compatibility": "Preserve existing API shapes and scoped formats, subject to the documented corrective or owner-approved behavior.",
+      "migration": "No mandatory user migration expected.",
+      "proposed_validation": "Verify old-header consumers, native and C/Python ingress controls and the published layout and export manifest.",
+      "acceptance_criteria": "The owner approves the inventory and exact release artifacts pass the contract checks.",
+      "owner_approval_required": true,
+      "status": "Awaiting owner decision",
+      "history": [
+        {
+          "cycle": "003",
+          "date": "2026-12-01",
+          "revision": "4b0abe58d07e3c8293bcfee7cb15c772aa253a2b",
+          "event": "Recorded in the independent post-merge review."
+        }
+      ],
+      "implementation_references": [],
+      "independent_verification": []
+    },
+    {
+      "id": "FREEZE-0002",
+      "title": "Pin backend policy and worker observation semantics",
+      "category": "Backend maintainability",
+      "origin": "Independent post-merge architecture review",
+      "contributors": [],
+      "date_first_identified": "2026-12-01",
+      "first_cycle": "003",
+      "revision": "4b0abe58d07e3c8293bcfee7cb15c772aa253a2b",
+      "affected_components": [
+        "GEMM",
+        "planning",
+        "runtime telemetry",
+        "replay"
+      ],
+      "source_locations": [
+        "src/dense_gemm.c:319",
+        "src/compute_plan.c:325",
+        "src/experiment.c:358"
+      ],
+      "description": "A provider change can silently alter an arithmetic choice or the meaning of a reported worker count.",
+      "expected": "Named backend configurations publish consistent arithmetic and actual-or-unknown observation contracts.",
+      "observed": "Packed GEMM shares the execution kernel. Eager selection, planned fallback and observation reporting are maintained in separate paths.",
+      "evidence_classification": "Established from source and earlier independently verified provider controls.",
+      "evidence": [
+        "cycles/003/SUMMARY.md"
+      ],
+      "reproduction": "See the source and maintenance scenario in the cycle review.",
+      "consequences": "A provider change can silently alter an arithmetic choice or the meaning of a reported worker count.",
+      "severity": "Medium",
+      "confidence": "High",
+      "release_blocking": "Contract coverage for named providers. Broader consolidation is post-1.0",
+      "recommendation": "Freeze the documented contracts for named configurations and reuse common observation fields when adding providers.",
+      "alternatives": [
+        "Keep the scoped paths with parity tests",
+        "Consolidate observation and dispatch incrementally after 1.0"
+      ],
+      "tradeoffs": "Provider telemetry can be opaque. Explicit unknowns preserve provenance without extra instrumentation.",
+      "implementation_complexity": "Medium",
+      "dependencies": [
+        "HPC-0001",
+        "HPC-0007"
+      ],
+      "architecture": "Preserve the existing execution and ownership boundaries while establishing the named contract.",
+      "compatibility": "Preserve existing API shapes and scoped formats, subject to the documented corrective or owner-approved behavior.",
+      "migration": "No mandatory user migration expected.",
+      "proposed_validation": "Check empty, small, packed and strided cases with matched results and observed, unknown or explicitly unavailable fields.",
+      "acceptance_criteria": "Qualification documents only tested configurations, with matching arithmetic, budget and fallback controls.",
+      "owner_approval_required": false,
+      "status": "Open",
+      "history": [
+        {
+          "cycle": "003",
+          "date": "2026-12-01",
+          "revision": "4b0abe58d07e3c8293bcfee7cb15c772aa253a2b",
+          "event": "Recorded in the independent post-merge review."
+        }
+      ],
+      "implementation_references": [],
+      "independent_verification": []
     }
   ]
 }

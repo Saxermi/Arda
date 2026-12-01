@@ -1,0 +1,11 @@
+import tensor as t
+import sparse as sp
+import linop as l
+import ad
+
+let B=1267650600228229401496703205376.0
+let A=sp.csr(3,1,[0,1,2,3],[0,0,0],[B,2,-B])
+let x=ad.variable(t.array([1],"float64"))
+let u=t.array([1,1,1],"float64")
+let y=sp.matvec(A,x)
+print(t.tolist(l.apply_transpose(A,u)),t.tolist(ad.vjp(y,x,u)))
