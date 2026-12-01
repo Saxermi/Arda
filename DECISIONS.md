@@ -807,9 +807,10 @@ in addition to the verified flag. Its existing input and identity checks
 remain available for older records.
 
 Packed NumC least squares screens a faster recurrence transpose with a
-magnitude bound. It reuses scratch and leaves final certificates on the
-compensated path. Applying the compensated transpose at every iteration
-provides the simpler reference and costs more on the measured workload.
-The release performance gate still needs an approved exception or a
-further measured optimization.
+magnitude bound. An untraced periodic check can rule out both residual
+criteria from component bounds. A successful packed stop can use extended
+precision when a narrow error interval certifies it. Tracing and uncertain
+cases use the two-component recomputation. This keeps the measured
+workload within the performance target without increasing solver workspace.
+Independent re-review of the measurements and numerical controls is pending.
 [Operator and solver contracts](research/implemented/aule-solvers.md)

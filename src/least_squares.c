@@ -82,6 +82,84 @@ static bool checked_stop(SolverProblem *p, ResidualNorm r, ResidualNorm g) {
     return false;
 }
 
+static ResidualNorm enclose_norm(long double value, long double error) {
+    long double lower = fmaxl(0, nextafterl(value - error, 0));
+    return (ResidualNorm){value, lower, residual_upward_add(value, error)};
+}
+
+/* Try a cheaper certificate for well-resolved packed input. A standard
+ * dot-product error bound encloses each row, and the transpose propagates
+ * that uncertainty. A wide interval or a failed check falls through to
+ * the two-term accumulator. */
+static bool packed_stop(SolverProblem *p, long double *residual, long double *normal) {
+    const Obj *matrix = p->least_context->op;
+    size_t m = p->op.rows, n = p->op.cols;
+    if (LDBL_MANT_DIG <= DBL_MANT_DIG || p->trace || matrix->type != O_ARRAY ||
+        matrix->as.array.stride[1] != 1 || m < 16 || n < 8 || !(p->rhs_norm > 0) ||
+        !(p->normal_rhs_lower > 0) || !isfinite(p->normal_rhs_lower))
+        return false;
+
+    const double *data = matrix->as.array.data;
+    size_t stride = matrix->as.array.stride[0];
+    double amax = 0, xmax = 0;
+    for (size_t i = 0; i < m; i++)
+        for (size_t j = 0; j < n; j++)
+            amax = fmax(amax, fabs(data[i * stride + j]));
+    for (size_t j = 0; j < n; j++)
+        xmax = fmax(xmax, fabs(p->x[j]));
+
+    long double r_limit = p->rhs_norm * p->options.tolerance / 64;
+    long double g_limit = p->normal_rhs_lower * p->options.tolerance / 64;
+    long double m_root = sqrtl(m), n_root = sqrtl(n);
+    long double rhs_upper = p->rhs_norm * (1 + residual_norm_margin(m));
+    long double row_scale = rhs_upper + (long double)n * amax * xmax;
+    long double row_error = 2 * (n + 2) * LDBL_EPSILON * row_scale + 4 * (n + 2) * LDBL_MIN;
+    long double propagated = (long double)m * amax * row_error;
+    if (!(row_error * m_root <= r_limit) || !(propagated * n_root <= g_limit))
+        return false;
+
+    ResidualSum *columns = p->least_columns;
+    memset(columns, 0, n * sizeof(*columns));
+    long double rnorm = 0, rmax = 0;
+    for (size_t i = 0; i < m; i++) {
+        const double *row = data + i * stride;
+        long double value = p->b[i];
+        for (size_t j = 0; j < n; j++)
+            value -= (long double)row[j] * p->x[j];
+        if (!isfinite(value))
+            return false;
+        long double magnitude = fabsl(value);
+        rnorm = hypotl(rnorm, magnitude);
+        rmax = fmaxl(rmax, magnitude);
+        for (size_t j = 0; j < n; j++)
+            columns[j].high += (long double)row[j] * value;
+    }
+    long double gnorm = 0;
+    for (size_t j = 0; j < n; j++)
+        gnorm = hypotl(gnorm, columns[j].high);
+    long double column_scale = (long double)m * amax * rmax;
+    long double column_error =
+        propagated + 2 * (m + 2) * LDBL_EPSILON * column_scale + 4 * (m + 2) * LDBL_MIN;
+    long double r_error = row_error * m_root, g_error = column_error * n_root;
+    if (!isfinite(rnorm) || !isfinite(gnorm) || !(r_error <= rnorm / 64) ||
+        !(g_error <= fminl(g_limit, gnorm / 64)))
+        return false;
+    ResidualNorm r = enclose_norm(rnorm, r_error);
+    ResidualNorm g = enclose_norm(gnorm, g_error);
+    double tolerance = p->options.tolerance;
+    /* Resolve the primal criterion first when the interval crosses its
+     * threshold. Keep the same preference for the converged reason. */
+    if (!within(r.upper * (1 + residual_norm_margin(m)),
+                p->rhs_norm * (1 - residual_norm_margin(m)), tolerance) &&
+        within(r.lower * (1 - residual_norm_margin(m)), rhs_upper, tolerance))
+        return false;
+    if (!checked_stop(p, r, g))
+        return false;
+    *residual = ratio(r.value, p->rhs_norm);
+    *normal = ratio(g.value, p->normal_rhs_norm);
+    return true;
+}
+
 /* Keep the direction in the scale of the compensated product until it
  * is normalized. Retry with an exactly scaled RHS when its raw product
  * falls outside the range of the accumulator. */
@@ -135,6 +213,9 @@ bool solver_least_check(SolverProblem *p, bool initial, long double *residual,
         }
         return false;
     }
+
+    if (!initial && packed_stop(p, residual, normal))
+        return true;
 
     ResidualNorm r, g = evaluate(p, initial, false, 0, &r);
     if (initial) {

@@ -65,16 +65,27 @@ For packed NumC, the least-squares recurrence can use an ordinary
 Float64 transpose when a componentwise magnitude bound shows that the
 rounding uncertainty is small relative to the result and the requested
 tolerance. Otherwise it recomputes the transpose with compensation.
-The startup direction, public `linop.apply_transpose` and both stopping
-checks keep the compensated arithmetic. The recurrence reuses its
+The startup direction and public `linop.apply_transpose` keep the
+compensated arithmetic. The recurrence reuses its
 startup vector as scratch after copying the initial direction, so this
 path adds no tensor workspace. Outside trace mode, a periodic check first
 bounds each component of the primal and normal residuals using a packed
 product and conservative rounding allowances. An individual component can
 rule out its L2 test. The solver bypasses the full periodic check only
-when it can rule out both stopping criteria. The full check still
-confirms every successful stop and recomputes exposed final measurements. The forward-error bound uses the number
-of product and sum roundings and an allowance for subnormal operations.
+when it can rule out both stopping criteria.
+
+A packed NumC stop can also be certified using extended-precision row and
+column sums when tracing is off and C `long double` has more precision than
+Float64. The row error bound uses the magnitude of the RHS and the largest
+matrix and solution entries to bound the sum of absolute products. The
+transpose propagates that error across its rows and adds its own rounding
+allowance. Both component bounds include a floor for subnormal operations.
+Multiplying each bound by the square root of its vector length encloses the
+L2 error. For each residual, the error allowance must be at most 1/64 of
+both the measured norm and the stopping threshold. The solver tests the
+upper endpoint against the established stopping rule. Uncertain intervals,
+failed tests, ambiguous primal decisions, tracing and other input layouts
+use the two-component recomputation. Both routes reuse solver workspace.
 [Accuracy and Stability of Numerical Algorithms, 2nd edition, §3.1](https://doi.org/10.1137/1.9780898718027)
 
 

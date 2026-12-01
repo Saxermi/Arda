@@ -119,7 +119,7 @@ t.save("x.atn",r["solution"])
 """, ("x",))
                 np.testing.assert_array_equal(recovered, la.solve(matrix, rhs))
 
-    def test_dense_least_squares_periodic_screen_matches_full_checks(self):
+    def test_dense_least_squares_fast_checks_match_full_checks(self):
         rng = np.random.default_rng(61359)
         matrix = rng.integers(-4, 5, (160, 64)).astype(float) / 8
         matrix[:64] += 2 * np.eye(64)
@@ -131,8 +131,10 @@ let b = t.to_numc(t.mmap("b.atn"))
 for method in ["lsqr","lsmr"]:
     let fast = s.solve(method,a,b,{"tol":1e-11})
     let full = s.solve(method,a,b,{"tol":1e-11,"trace":1})
-    if fast["iterations"] < 16 or fast["iterations"] != full["iterations"] or fast["reason"] != full["reason"] or fast["residual"] != full["residual"] or fast["normal_residual"] != full["normal_residual"]:
-        raise "periodic screen changed the checked result"
+    if fast["iterations"] < 16 or fast["iterations"] != full["iterations"] or fast["reason"] != full["reason"]:
+        raise "fast checks changed the stop"
+    if abs(fast["residual"]-full["residual"])>1e-11/64 or abs(fast["normal_residual"]-full["normal_residual"])>1e-11/64:
+        raise "fast checks changed the measured residual beyond the error allowance"
     print(fast["reason"])
     t.save(method+".atn",fast["solution"])
     t.save(method+"-full.atn",full["solution"])
@@ -144,6 +146,29 @@ for method in ["lsqr","lsmr"]:
             primal = la.norm(residual) / la.norm(rhs)
             normal = la.norm(matrix.T @ residual) / la.norm(matrix.T @ rhs)
             self.assertLessEqual(min(primal, normal), 1e-11)
+
+    def test_packed_least_squares_fast_checks_preserve_cancellation_guard(self):
+        matrix = np.zeros((16, 8))
+        matrix[:5, 0] = 1
+        matrix[5:12, 1:] = np.eye(7)
+        valid = np.r_[2**53, 1, -2**53, np.zeros(13)]
+        ambiguous = np.r_[float(2**1000), float(2**600), 1, -float(2**600),
+                          -float(2**1000), np.zeros(11)]
+        outputs = self.run_problem({"a": matrix, "valid": valid, "ambiguous": ambiguous}, """
+let a = t.to_numc(t.mmap("a.atn"))
+let y = t.mmap("valid.atn")
+let z = t.mmap("ambiguous.atn")
+for method in ["lsqr","lsmr"]:
+    let good = s.solve(method,a,y,{"tol":1e-10})
+    let uncertain = s.solve(method,a,z,{"tol":1e-10})
+    if good["reason"] != "least_squares" or good["normal_residual"]>1e-10 or uncertain["converged"]:
+        raise "packed cancellation check disagreed with the reference"
+    print(good["reason"])
+    t.save(method+".atn",good["solution"])
+""", ("lsqr", "lsmr"))
+        # All five nonzero entries of the first column are ones.
+        for solution in outputs:
+            np.testing.assert_allclose(solution, [1 / 5] + [0] * 7, atol=1e-12, rtol=0)
 
     def test_least_squares_cancellation_against_exact_binary_inputs(self):
         for large in (2**33, 2**53):
