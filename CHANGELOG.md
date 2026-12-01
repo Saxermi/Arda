@@ -4,6 +4,13 @@ All notable changes to Arda are recorded here. Planned features are documented i
 
 ## Unreleased
 
+- Enclose checked residuals for native local and MPI verification, and require bounded numerical evidence in replay.
+- Normalize the least-squares startup vector before narrowing and use a bounded faster transpose for eligible packed recurrence steps.
+- Evict idle tensor workspace before allocating payload and keep asymmetric MPI halo buffers distinct.
+- Recover the DC mean of wide inverse FFTs where the compensated sum can establish it, and specify signed infinity for final binary64 output overflow.
+- Decode decimal source literals using nearest-even while restoring the embedding thread's floating-point environment.
+- Bind locked package editor information to approved source bytes and add a reproducible portable build option.
+
 - Add explicit Float64 machine text formatting and typed parsing with locale-independent round trips.
 
 - Batch file CSR reads and writes and cache two vector blocks within the existing workspace limit.
