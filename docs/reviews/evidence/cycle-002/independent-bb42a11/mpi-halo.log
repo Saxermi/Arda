@@ -1,0 +1,8 @@
+1 halo 0 1
+0 halo 1 0
+0 product [8]
+1 product [-8]
+
+real	0m0.364s
+user	0m0.112s
+sys	0m0.080s

@@ -1,0 +1,22 @@
+test_fused_multiply_add_requires_explicit_selection (test_cpu_kernels.CpuKernelTests.test_fused_multiply_add_requires_explicit_selection) ... ok
+test_matmul_dispatch_and_unaligned_rectangular_tails (test_cpu_kernels.CpuKernelTests.test_matmul_dispatch_and_unaligned_rectangular_tails) ... ok
+test_opt_in_threads_preserve_results_and_keep_small_calls_serial (test_cpu_kernels.CpuKernelTests.test_opt_in_threads_preserve_results_and_keep_small_calls_serial) ... ok
+test_packed_team_is_observed_or_unknown (test_cpu_kernels.CpuKernelTests.test_packed_team_is_observed_or_unknown) ... ok
+test_vector_math_is_opt_in_and_preserves_tracked_path (test_cpu_kernels.CpuKernelTests.test_vector_math_is_opt_in_and_preserves_tracked_path) ... ok
+test_affinity_changes_scope_cache_to_the_exact_mask (test_compute_plan.ComputePlanTests.test_affinity_changes_scope_cache_to_the_exact_mask) ... ok
+test_candidate_budget_classes_and_comparison (test_compute_plan.ComputePlanTests.test_candidate_budget_classes_and_comparison) ... ok
+test_effective_thread_limit_and_independent_backend_control (test_compute_plan.ComputePlanTests.test_effective_thread_limit_and_independent_backend_control) ... ok
+test_explain_calibration_execution_and_compatible_reuse (test_compute_plan.ComputePlanTests.test_explain_calibration_execution_and_compatible_reuse) ... ok
+test_mapped_file_tier_and_empty_reference (test_compute_plan.ComputePlanTests.test_mapped_file_tier_and_empty_reference) ... ok
+test_tuning_cache_budget_and_unvalidated_options (test_compute_plan.ComputePlanTests.test_tuning_cache_budget_and_unvalidated_options) ... ok
+test_folding_elimination_and_workspace (test_numeric_ir.NumericIrTests.test_folding_elimination_and_workspace) ... ok
+test_fusion_preserves_operation_order (test_numeric_ir.NumericIrTests.test_fusion_preserves_operation_order) ... ok
+test_guards_and_collecting_plans (test_numeric_ir.NumericIrTests.test_guards_and_collecting_plans) ... ok
+test_interruptible_plan_reports_serial_execution_policy (test_numeric_ir.NumericIrTests.test_interruptible_plan_reports_serial_execution_policy) ... ok
+test_matrix_layout_caps_and_binding (test_numeric_ir.NumericIrTests.test_matrix_layout_caps_and_binding) ... ok
+test_rejects_effects_shapes_and_unsupported_types (test_numeric_ir.NumericIrTests.test_rejects_effects_shapes_and_unsupported_types) ... ok
+
+----------------------------------------------------------------------
+Ran 17 tests in 0.203s
+
+OK

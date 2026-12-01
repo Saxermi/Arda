@@ -1,0 +1,6 @@
+before 0 524288 524288
+C copy payload plus idle workspace on allocation 524288 bytes
+after 524288 0 524288
+before 0 524288 524288
+Arda NumC payload plus idle workspace on allocation 524288 bytes
+after 524288 0 524288

@@ -1,0 +1,9 @@
+Exact wrong-pair residuals: scale=1/3, cancellation eigen=1/5, cancellation SVD=1
+Passing controlled cases: eigen-right=24, eigen-wrong=24, svd-right=8, svd-wrong=8, complex-right=6, complex-wrong=6, overflow-wrong=1, eigen-exact-null=2, svd-exact-null=2, svd-subnormal-wrong=3, svd-subnormal-normwise=3, svd-subnormal-null=3, eigen-inconclusive=2, svd-inconclusive=2
+cancel-eigen-numc {"export": "verification", "receipt_residual": "0.2", "receipt_verified": "law", "residual": "0.2", "verified": "law"}
+cancel-eigen-typed {"export": "verification", "receipt_residual": "0.2", "receipt_verified": "law", "residual": "0.2", "verified": "law"}
+cancel-eigen-csr {"export": "verification", "receipt_residual": "0.2", "receipt_verified": "law", "residual": "0.2", "verified": "law"}
+cancel-svd-numc {"export": "verification", "receipt_residual": "1", "receipt_verified": "law", "residual": "1", "verified": "law"}
+cancel-svd-typed {"export": "verification", "receipt_residual": "1", "receipt_verified": "law", "residual": "1", "verified": "law"}
+cancel-svd-csr {"export": "verification", "receipt_residual": "1", "receipt_verified": "law", "residual": "1", "verified": "law"}
+Original three-format reproduction rejected all three wrong pairs and preserved the prior report byte-for-byte.

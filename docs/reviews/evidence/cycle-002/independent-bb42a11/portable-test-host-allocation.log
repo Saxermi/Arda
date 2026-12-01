@@ -1,0 +1,6 @@
+cc -D_XOPEN_SOURCE=700 -std=c11 -O2 -g -Wall -Wextra -Wpedantic -pthread -fPIC -Iinclude tests/host_allocation.c build/blas0-lapack0-sanitize0/libarda.a  -lm -pthread -Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc -o build/blas0-lapack0-sanitize0/test-host-allocation-static
+cc -D_XOPEN_SOURCE=700 -std=c11 -O2 -g -Wall -Wextra -Wpedantic -pthread -fPIC -DARDA_SHARED_FAULT_TEST -Iinclude tests/host_allocation.c -Lbuild/blas0-lapack0-sanitize0 -larda -Wl,-rpath,'$ORIGIN'  -lm -pthread -o build/blas0-lapack0-sanitize0/test-host-allocation-shared
+build/blas0-lapack0-sanitize0/test-host-allocation-static
+copy, clone, borrow and CSR allocation faults passed
+build/blas0-lapack0-sanitize0/test-host-allocation-shared
+copy, clone, borrow and CSR allocation faults passed

@@ -6,6 +6,7 @@ The board reviews Arda's language, numerical methods, implementation and usabili
 
 | File | Use |
 | --- | --- |
+| [Cycle 002 independent re-review](cycles/002/INDEPENDENT_REREVIEW.md) | Merge clearance for `bb42a11`, per-finding evidence and remaining 1.0 gates |
 | [Cycle 002](cycles/002/SUMMARY.md) | Independent verification of the Cycle 001 fix branch, 22 verdicts and return to implementation |
 | [Cycle 001](cycles/001/SUMMARY.md) | Pinned revision, specialist reports, findings and disposition for the first review |
 | [Findings registry](FINDINGS_REGISTRY.md) and [structured source](findings.json) | Permanent identifiers and auditable issue history |

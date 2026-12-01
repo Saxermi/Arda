@@ -5,6 +5,7 @@ and the Cycle 001 implementation at `2dedb67`. The latest executable
 changes are pinned at `a158238`. All four blocker fixes are ready for
 independent re-review. The board's historical verdicts and release gates
 remain authoritative until it reviews the new candidate.
+The independent re-review of `bb42a11` is now complete. [Verdicts and merge recommendation](INDEPENDENT_REREVIEW.md)
 [Published review](SUMMARY.md) · [Original verdicts](VERDICTS.md) · [Release gate](../../RELEASE_GATE.md)
 
 | Finding | Implementation | Local evidence and remaining gap |
