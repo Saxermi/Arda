@@ -486,8 +486,9 @@ Pflicht: stabile Sprache/Runtime, Dense & Sparse, validierte zentrale lineare Al
 
 Der Projektinhaber hat die native ARM64-Qualifikation mangels eines
 ARM64-Testsystems zurückgestellt. Sie blockiert 1.0 nicht. Die Freigabe
-nennt die tatsächlich qualifizierten Plattformen. Die Abnahme auf der
-vorgesehenen Ubuntu-x86-64-Konfiguration bleibt offen. [DEC-012](docs/reviews/DECISION_REGISTER.md#owner-approvals-for-cycle-002)
+nennt die tatsächlich qualifizierten Plattformen. Der Installationsnachweis
+für Ubuntu 24.04 LTS x86-64 liegt für einen sauberen Container vor und
+wartet auf unabhängige Prüfung. [DEC-012](docs/reviews/DECISION_REGISTER.md#owner-approvals-for-cycle-002) · [Ubuntu-Nachweis](docs/reviews/evidence/results/dx-followup-002.md)
 
 ## 5. Verbindliche Benchmark- und Ressourcenprofile
 

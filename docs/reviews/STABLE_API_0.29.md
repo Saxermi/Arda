@@ -55,13 +55,14 @@ the consumer embeds a different C ABI or optional dynamic dependency.
 
 Current independent coverage includes relocated static and shared C
 consumers on Debian x86-64, Python embedding and installed tooling.
-Ubuntu x86-64 qualification and the owner's approval of the final
-inventory remain open. Native ARM64 qualification is deferred and
-nonblocking for 1.0 under DEC-012.
+Clean Ubuntu 24.04 LTS x86-64 container installation and relocation
+passed the documented checks and await independent verification. The
+owner's approval of the final inventory remains open. Native ARM64
+qualification is deferred and nonblocking for 1.0 under DEC-012.
 The owner approved nearest-even source literal decoding and signed
 binary64 inverse FFT output overflow under DEC-010 and DEC-011.
 These implementations await independent re-review.
-[Public header](../../include/arda.h) · [ABI linker map](../../include/libarda.map) · [Installation evidence](cycles/002/DEVELOPER_EXPERIENCE.md)
+[Public header](../../include/arda.h) · [ABI linker map](../../include/libarda.map) · [Original installation review](cycles/002/DEVELOPER_EXPERIENCE.md) · [Ubuntu follow-up](evidence/results/dx-followup-002.md)
 
 ## Approved decision scopes
 
