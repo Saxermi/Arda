@@ -17,9 +17,11 @@ rounding mode and uses that mean when the sum can be represented exactly.
 This reduces sensitivity to butterfly ordering for the DC bin. If the
 accumulator cannot establish the sum, the original butterfly result
 remains available. Other bins still depend on cancellation and on the
-twiddle recurrence. The current Float64 implementation returns signed
-IEEE infinity for final exponent overflow under nearest rounding. The
-owner's decision on the stable overflow policy is pending.
+twiddle recurrence. A Float64 inverse transform returns signed IEEE infinity for an
+output component that exceeds the representable range at final
+normalization. Input validation still rejects nonfinite coefficients.
+The owner's Cycle 002 decision applies to both binary64 APIs.
+[Owner decision](../../docs/reviews/DECISION_REGISTER.md#owner-approvals-for-cycle-002)
 
 ## Tensor views, broadcasting and reductions
 

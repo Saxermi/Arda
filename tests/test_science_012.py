@@ -140,6 +140,22 @@ class CalculusTests(unittest.TestCase):
               z.real(t.at(t.ifft(t.array([tiny,tiny],"float64")),[0]))==tiny)
         """, "nae nae nae\nnae nae nae\nnae nae nae\nnae nae\nnae nae", stress=True)
 
+    def test_out_of_range_inverse_fft_returns_signed_infinity(self):
+        self.check("""
+        import tensor as t
+        import complex as z
+        let a = 1.7976931348623157e308
+        let samples = [[a,0],[a,-a],[0,-a],[-a,-a],[-a,0],[-a,a],[0,a],[a,a]]
+        for sign in [1,-1]:
+            let dense = nc.array(samples)*sign
+            let typed = []
+            for pair in samples:
+                push(typed,z.new(sign*pair[0],sign*pair[1]))
+            let from_dense = nc.at(calc.ifft(dense),[1,0])
+            let from_typed = z.real(t.at(t.ifft(t.array(typed,"complex128")),[1]))
+            print(from_dense,from_typed)
+        """, "inf inf\n-inf -inf", stress=True)
+
     def test_fft_complex(self):
         self.check('''
         esta x = nc.array([[1,2],[3,4],[5,6],[7,8]])

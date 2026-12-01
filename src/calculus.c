@@ -104,16 +104,23 @@ static void range_safe_inverse(VM *v, int n, double *p) {
             }
         }
     }
-    for (int i = 0; i < 2 * n; i++)
-        p[i] = scalbn(work[i].fraction, work[i].exponent - stages);
+    for (int i = 0; i < 2 * n; i++) {
+        FftPart part = work[i];
+        int exponent = part.exponent - stages;
+        p[i] = part.fraction && exponent > DBL_MAX_EXP ? copysign(INFINITY, part.fraction)
+                                                       : scalbn(part.fraction, exponent);
+    }
     /* The DC bin is a mean without twiddle error. Use the independent
      * sum when the expansion establishes it exactly. This can preserve
      * a tiny mean after severe cancellation in the butterfly order. */
     if (nearest) {
         for (int i = 0; i < 2; i++) {
             long double sum = dc[i].high + dc[i].low;
-            if (isfinite(sum) && residual_error(dc[i], sum) == 0)
-                p[i] = (double)scalbnl(sum, -stages);
+            if (isfinite(sum) && residual_error(dc[i], sum) == 0) {
+                long double mean = scalbnl(sum, -stages);
+                p[i] =
+                    fabsl(mean) > DBL_MAX ? (signbit(mean) ? -INFINITY : INFINITY) : (double)mean;
+            }
         }
     }
     tensor_buffer_discard(v, buffer);

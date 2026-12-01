@@ -45,3 +45,14 @@ Recorded 2026-11-30. These approvals replace the earlier hold on public contract
 Revisit whether the Elvish return keyword `nan` is clear enough in scientific
 code, where NaN denotes a floating-point value. The owner deferred this
 discussion to a later iteration. The `nan` and `return` spellings remain valid.
+
+## Owner approvals for Cycle 002
+
+The owner approved both policies on 1 December 2026.
+
+| Decision | Approved behavior |
+| --- | --- |
+| DEC-010 · NUM-0004 | Keep signed IEEE infinity for overflow at final normalization of a binary64 inverse FFT. Both binary64 APIs apply this policy. |
+| DEC-011 · LANG-0004 | Decode decimal source Float64 literals using nearest-even. Restore the embedding thread's floating-point environment after the conversion. |
+
+[Inverse FFT contract](../../research/implemented/transforms-and-kernels.md#radix-2-fft-and-ifft) · [Literal contract](../PALANTIR_RUNTIME.md#float64-source-literals)

@@ -43,7 +43,7 @@ consume the generator with a `for` or comprehension first. Formatted strings
 use expression fields without a separate format-specification language.
 [Runnable example](../examples/palantir_runtime.arda) · [Regression tests](../tests/test_palantir_runtime.py)
 
-### Float64 source literals
+## Float64 source literals
 
 Decimal Float64 literals are decoded in the C numeric locale using
 round-to-nearest, ties-to-even. The lexer restores the calling thread's
