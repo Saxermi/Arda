@@ -1,4 +1,5 @@
 #include "solver.h"
+#include <fenv.h>
 #include <float.h>
 
 size_t krylov_elements(SolverMethod method, size_t m, size_t n, int restart, bool preconditioned) {
@@ -326,7 +327,38 @@ static void bicgstab(SolverProblem *p, double *r) {
 typedef struct {
     long double alpha, beta;
     double *u, *v, *work_m, *work_n;
+    const double *packed;
+    double *magnitudes;
+    long double transpose_roundoff, transpose_tolerance;
 } Bidiagonal;
+
+static bool recurrence_transpose(const SolverProblem *p, Bidiagonal *s) {
+    if (!s->packed)
+        return false;
+    size_t m = p->op.rows, n = p->op.cols;
+    double *sums = s->work_n, *magnitudes = s->magnitudes;
+    memset(sums, 0, n * sizeof(*sums));
+    memset(magnitudes, 0, n * sizeof(*magnitudes));
+    for (size_t i = 0; i < m; i++) {
+        const double *row = s->packed + i * n;
+        double weight = s->u[i];
+        for (size_t j = 0; j < n; j++) {
+            double term = row[j] * weight;
+            sums[j] += term;
+            magnitudes[j] += fabs(term);
+        }
+    }
+
+    /* Enclose Float64 product and summation error componentwise, using
+     * headroom for rounding of the absolute sum itself and underflow.
+     * Only the recurrence uses this product. The exact-scale initial
+     * transpose and both stopping certificates remain compensated. */
+    long double scale = linear_norm(n, magnitudes, 1);
+    long double uncertainty =
+        s->transpose_roundoff * scale + (4 * (long double)m * DBL_MIN) * sqrtl(n);
+    long double actual = linear_norm(n, sums, 1);
+    return isfinite(actual) && uncertainty <= s->transpose_tolerance * actual;
+}
 
 static void bidiagonal_step(const SolverProblem *p, Bidiagonal *s) {
     size_t m = p->op.rows, n = p->op.cols;
@@ -337,7 +369,8 @@ static void bidiagonal_step(const SolverProblem *p, Bidiagonal *s) {
         scale_copy(m, s->work_m, s->beta, s->u);
     else
         memset(s->u, 0, m * sizeof(double));
-    transpose(p, s->u, s->work_n);
+    if (!recurrence_transpose(p, s))
+        transpose(p, s->u, s->work_n);
     plus(n, s->work_n, (double)-s->beta, s->v);
     s->alpha = linear_norm(n, s->work_n, 1);
     if (s->alpha)
@@ -464,6 +497,15 @@ void krylov_run(SolverProblem *p, SolverMethod method, double *w) {
         }
         if (!b.alpha)
             return;
+        const Obj *matrix = p->least_context->op;
+        b.transpose_roundoff = 2 * (m + 2) * (long double)DBL_EPSILON;
+        b.transpose_tolerance = fminl(p->options.tolerance, 1e-10L) / 4;
+        if (m >= 16 && n >= 8 && b.transpose_roundoff < b.transpose_tolerance &&
+            matrix->type == O_ARRAY && tensor_contiguous((Obj *)matrix) &&
+            fegetround() == FE_TONEAREST) {
+            b.packed = matrix->as.array.data;
+            b.magnitudes = p->normal; // Startup direction has already been copied.
+        }
         if (method == SOLVER_LSQR)
             lsqr(p, &b, b.work_n + n);
         else

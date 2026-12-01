@@ -61,6 +61,18 @@ the sparse budget charges that conversion. Trace maps are VM objects. Allocated 
 tensor scratch is cleared on return or exception. User-defined callbacks are an optional
 future extension.
 
+For packed NumC, the least-squares recurrence can use an ordinary
+Float64 transpose when a componentwise magnitude bound shows that the
+rounding uncertainty is small relative to the result and the requested
+tolerance. Otherwise it recomputes the transpose with compensation.
+The startup direction, public `linop.apply_transpose` and both stopping
+checks keep the compensated arithmetic. The recurrence reuses its
+startup vector as scratch after copying the initial direction, so this
+path adds no tensor workspace. The forward-error bound uses the number
+of product and sum roundings and an allowance for subnormal operations.
+[Accuracy and Stability of Numerical Algorithms, 2nd edition, §3.1](https://doi.org/10.1137/1.9780898718027)
+
+
 ## Solver API migration
 
 | Previous call | Current call |

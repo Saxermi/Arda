@@ -792,3 +792,24 @@ input-only format. The replay API costs one executable hash and a separate
 verification call. It leaves unknown provider-library and worker evidence
 visible without guessing from requested settings.
 [Replay contract](docs/IMLADRIS_TOOLS.md#versioned-scientific-replay-records)
+
+## Cycle 002 numerical verification and recurrence
+
+Explicit verification accumulates a two-component product and defect
+before rounding to a public value. A bounded calculation can refuse a
+result with cancellation even when its displayed estimate is zero.
+Structured products carry a bound for their underlying computation.
+CSR transpose certification costs one expansion per output column.
+Exact accumulation for all operators would give stronger results and
+would require larger workspaces or specialized structured kernels.
+Numerical replay of an archived record now requires the residual bound
+in addition to the verified flag. Its existing input and identity checks
+remain available for older records.
+
+Packed NumC least squares screens a faster recurrence transpose with a
+magnitude bound. It reuses scratch and leaves final certificates on the
+compensated path. Applying the compensated transpose at every iteration
+provides the simpler reference and costs more on the measured workload.
+The release performance gate still needs an approved exception or a
+further measured optimization.
+[Operator and solver contracts](research/implemented/aule-solvers.md)
