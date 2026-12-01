@@ -1,4 +1,6 @@
 #include "arda.h"
+#include "residual.h"
+#include <fenv.h>
 #include <float.h>
 #define A(x) ((x)->as.array)
 #ifdef ARDA_LAPACK
@@ -75,8 +77,13 @@ static FftPart fft_product(FftPart a, double factor) {
 static void range_safe_inverse(VM *v, int n, double *p) {
     Obj *buffer = buffer_new(v, 2 * (size_t)n * sizeof(FftPart));
     FftPart *work = (FftPart *)buffer->as.buffer.data;
-    for (int i = 0; i < 2 * n; i++)
+    ResidualSum dc[2] = {{0}};
+    bool nearest = fegetround() == FE_TONEAREST;
+    for (int i = 0; i < 2 * n; i++) {
         work[i] = fft_part(p[i], 0);
+        if (nearest)
+            residual_accumulate(&dc[i & 1], p[i]);
+    }
     int stages = 0;
     for (int m = 2; m <= n; m *= 2, stages++) {
         double angle = 2 * acos(-1.0) / m, cr = cos(angle), ci = sin(angle);
@@ -99,6 +106,16 @@ static void range_safe_inverse(VM *v, int n, double *p) {
     }
     for (int i = 0; i < 2 * n; i++)
         p[i] = scalbn(work[i].fraction, work[i].exponent - stages);
+    /* The DC bin is a mean without twiddle error. Use the independent
+     * sum when the expansion establishes it exactly. This can preserve
+     * a tiny mean after severe cancellation in the butterfly order. */
+    if (nearest) {
+        for (int i = 0; i < 2; i++) {
+            long double sum = dc[i].high + dc[i].low;
+            if (isfinite(sum) && residual_error(dc[i], sum) == 0)
+                p[i] = (double)scalbnl(sum, -stages);
+        }
+    }
     tensor_buffer_discard(v, buffer);
 }
 

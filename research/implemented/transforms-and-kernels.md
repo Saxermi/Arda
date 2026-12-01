@@ -11,8 +11,15 @@ headroom. When the input approaches the range limit, the same radix-2
 butterflies keep a Float64 significand and separate exponent per real and
 imaginary component. Final normalization restores the Float64 range in
 one step. The fallback adds one budgeted linear scratch buffer and
-retains small and large components at their own scales. Transform
-accuracy still depends on cancellation and on the twiddle recurrence.
+retains small and large components at their own scales. The wide path
+also checks the DC mean using a two-component accumulator in nearest
+rounding mode and uses that mean when the sum can be represented exactly.
+This reduces sensitivity to butterfly ordering for the DC bin. If the
+accumulator cannot establish the sum, the original butterfly result
+remains available. Other bins still depend on cancellation and on the
+twiddle recurrence. The current Float64 implementation returns signed
+IEEE infinity for final exponent overflow under nearest rounding. The
+owner's decision on the stable overflow policy is pending.
 
 ## Tensor views, broadcasting and reductions
 

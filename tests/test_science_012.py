@@ -132,10 +132,13 @@ class CalculusTests(unittest.TestCase):
         let dense = calc.ifft(nc.array(mixed))
         let typed = t.ifft(t.array([huge,2*tiny,-huge,2*tiny],"float64"))
         print(nc.at(dense,[0,0])==tiny,z.real(t.at(typed,[0]))==tiny,tiny>0)
+        let reordered = calc.ifft(nc.array([[huge,0],[-huge,0],[2*tiny,0],[2*tiny,0]]))
+        let reordered_typed = t.ifft(t.array([huge,-huge,2*tiny,2*tiny],"float64"))
+        print(nc.at(reordered,[0,0])==tiny,z.real(t.at(reordered_typed,[0]))==tiny)
         let subnormal = [[tiny,0],[tiny,0]]
         print(nc.at(calc.ifft(nc.array(subnormal)),[0,0])==tiny,
               z.real(t.at(t.ifft(t.array([tiny,tiny],"float64")),[0]))==tiny)
-        """, "nae nae nae\nnae nae nae\nnae nae nae\nnae nae", stress=True)
+        """, "nae nae nae\nnae nae nae\nnae nae nae\nnae nae\nnae nae", stress=True)
 
     def test_fft_complex(self):
         self.check('''
