@@ -1,0 +1,34 @@
+8b93b21cf9b365d4d8bccff67fc79af10035fd4a
+C decimal point '.'
+count 2
+first 1
+decimal 1.5
+text '1.5'
+de_DE.utf8 decimal point ','
+count 1
+first 1.5
+decimal compile_error <python>:1:17: ID (got NUM '5')
+text '1,5'
+word-not-membership law nae
+word-not-equality law nae
+chain runtime_error expected number, got bool
+explicit-comparisons nae
+float-text-round-trip nae 1 law
+type-after-num-round-trip float int
+int64-comparison nae nae
+nan-comparison law nae law law
+ordered-range-membership nae law
+Cycle 001 scalar fixture returned success
+2dedb67c3a01290f8b368f8b0b62d8f35063a555
+C decimal point '.'
+count 2
+first 1
+decimal 1.5
+text '1.5'
+de_DE.utf8 decimal point ','
+count 2
+first 1
+decimal 1.5
+text '1.5'
+/workspace/work/Arda-cycle002/docs/reviews/evidence/reproductions/language-scalar-semantics.arda:4:19: comparison chains require explicit parentheses or 'and' (got < '<')
+Cycle 001 scalar fixture returned status 1

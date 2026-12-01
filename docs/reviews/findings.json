@@ -27,7 +27,8 @@
       "observed": "Embedded len([1,5]) changes from 2 to 1 in de_DE.utf8, 1.5 rejects as a numeric literal, and scalar text changes separators.",
       "evidence_classification": "Experimentally reproduced and traced to source.",
       "evidence": [
-        "cycles/001/LANGUAGE.md"
+        "cycles/001/LANGUAGE.md",
+        "cycles/002/VERDICTS.md"
       ],
       "reproduction": "Run the focused checks and fixtures linked in cycles/001/LANGUAGE.md.",
       "consequences": "Host configuration can quietly alter scientific inputs and argument counts.",
@@ -50,17 +51,27 @@
       "proposed_validation": "Exercise CLI, C API, Python, editor/frontend, serialization and concurrent independent VMs under C and comma-decimal locales.",
       "acceptance_criteria": "Identical token streams, types, binary Float64 values and machine output with source decimal point/comma rules, leaving process locale intact.",
       "owner_approval_required": false,
-      "status": "Open",
+      "status": "Resolved and independently verified",
       "history": [
         {
           "cycle": "001",
           "date": "2026-11-30",
           "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
           "event": "First recorded by the board."
+        },
+        {
+          "cycle": "002",
+          "date": "2026-11-30",
+          "revision": "2dedb67c3a01290f8b368f8b0b62d8f35063a555",
+          "event": "Verified. Original list, literal and presentation behavior is locale-invariant. C, German and French controls cover tokens, concurrent VMs, Matrix Market, CSV and JSON. Directed host rounding of source literals is inherited and separately recorded as LANG-0004."
         }
       ],
-      "implementation_references": [],
-      "independent_verification": []
+      "implementation_references": [
+        "2ec17cb"
+      ],
+      "independent_verification": [
+        "Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Verified. Original list, literal and presentation behavior is locale-invariant. C, German and French controls cover tokens, concurrent VMs, Matrix Market, CSV and JSON. Directed host rounding of source literals is inherited and separately recorded as LANG-0004."
+      ]
     },
     {
       "id": "LANG-0002",
@@ -86,7 +97,8 @@
       "observed": "Word not binds as tightly as !, so not 3 in [1,2] yields false. Chained ordered comparisons parse and fail at runtime on a Boolean/number comparison.",
       "evidence_classification": "Experimentally reproduced and traced to source.",
       "evidence": [
-        "cycles/001/LANGUAGE.md"
+        "cycles/001/LANGUAGE.md",
+        "cycles/002/VERDICTS.md"
       ],
       "reproduction": "Run the focused checks and fixtures linked in cycles/001/LANGUAGE.md.",
       "consequences": "Readable filters and assertions can silently select the wrong values.",
@@ -107,17 +119,27 @@
       "proposed_validation": "Test AST, formatting, membership and equality, short circuit, alias spellings and side-effect counts.",
       "acceptance_criteria": "Grammar and public tooling share documented truth tables for negation and chains, with a targeted diagnostic for unsupported forms.",
       "owner_approval_required": true,
-      "status": "Awaiting owner decision",
+      "status": "Resolved and independently verified",
       "history": [
         {
           "cycle": "001",
           "date": "2026-11-30",
           "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
           "event": "First recorded by the board."
+        },
+        {
+          "cycle": "002",
+          "date": "2026-11-30",
+          "revision": "2dedb67c3a01290f8b368f8b0b62d8f35063a555",
+          "event": "Verified. Word `not` binds below comparisons, symbolic `!` remains tight, and chains receive static diagnostics. Aliases, short-circuiting and formatter/frontend checks pass."
         }
       ],
-      "implementation_references": [],
-      "independent_verification": []
+      "implementation_references": [
+        "09c6767"
+      ],
+      "independent_verification": [
+        "Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Verified. Word `not` binds below comparisons, symbolic `!` remains tight, and chains receive static diagnostics. Aliases, short-circuiting and formatter/frontend checks pass."
+      ]
     },
     {
       "id": "LANG-0003",
@@ -142,7 +164,8 @@
       "observed": "The successor of 1 prints as 1 and cannot round-trip via str/num. Value 3.0 may round-trip as Int64.",
       "evidence_classification": "Experimentally reproduced and traced to source.",
       "evidence": [
-        "cycles/001/LANGUAGE.md"
+        "cycles/001/LANGUAGE.md",
+        "cycles/002/VERDICTS.md"
       ],
       "reproduction": "Run the focused checks and fixtures linked in cycles/001/LANGUAGE.md.",
       "consequences": "Copied printed results and text APIs can misrepresent numerical results and types.",
@@ -165,17 +188,27 @@
       "proposed_validation": "Round-trip signed zero, neighboring values, subnormal/large finite values, nonfinite values under policy and Int64 limits.",
       "acceptance_criteria": "Declared machine path round-trips finite Float64 bits, preserves scalar type where promised, and is locale independent.",
       "owner_approval_required": true,
-      "status": "Awaiting owner decision",
+      "status": "Resolved and independently verified",
       "history": [
         {
           "cycle": "001",
           "date": "2026-11-30",
           "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
           "event": "First recorded by the board."
+        },
+        {
+          "cycle": "002",
+          "date": "2026-11-30",
+          "revision": "2dedb67c3a01290f8b368f8b0b62d8f35063a555",
+          "event": "Verified. 2,067 independent finite bit patterns per tested locale, negative zero, subnormal, canonical nonfinite and error controls pass. Static/shared C checks preserve caller rounding and flags for the machine-text API."
         }
       ],
-      "implementation_references": [],
-      "independent_verification": []
+      "implementation_references": [
+        "757bade"
+      ],
+      "independent_verification": [
+        "Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Verified. 2,067 independent finite bit patterns per tested locale, negative zero, subnormal, canonical nonfinite and error controls pass. Static/shared C checks preserve caller rounding and flags for the machine-text API."
+      ]
     },
     {
       "id": "NUM-0001",
@@ -203,7 +236,8 @@
       "observed": "numc.std returns infinity and zero for ±1e200 and ±1e-200. A Float64 offset case gives variance 0.8889973958333334 instead of 8/9. Stats controls agree with reference.",
       "evidence_classification": "Experimentally reproduced and traced to source.",
       "evidence": [
-        "cycles/001/NUMERICAL.md"
+        "cycles/001/NUMERICAL.md",
+        "cycles/002/VERDICTS.md"
       ],
       "reproduction": "Run the focused checks and fixtures linked in cycles/001/NUMERICAL.md.",
       "consequences": "Dispersion and downstream normalizations can be silently wrong for finite inputs.",
@@ -224,17 +258,27 @@
       "proposed_validation": "Compare analytic and exact rational magnitudes, reductions across chunking, offset cases, sample/population variants and supported platforms.",
       "acceptance_criteria": "Fixture standard deviations agree to 5e-15 relative tolerance and offset variance to 5e-15 relative tolerance. Publish NaN/Inf and genuine output-range semantics.",
       "owner_approval_required": false,
-      "status": "Open",
+      "status": "Resolved and independently verified",
       "history": [
         {
           "cycle": "001",
           "date": "2026-11-30",
           "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
           "event": "First recorded by the board."
+        },
+        {
+          "cycle": "002",
+          "date": "2026-11-30",
+          "revision": "2dedb67c3a01290f8b368f8b0b62d8f35063a555",
+          "event": "Verified. Original `±1e±200` standard deviations and variance `8/9` pass, with strided, online/nonfinite and binary64 `long double` accumulator controls. Coverage is the tested Float64 families and targets."
         }
       ],
-      "implementation_references": [],
-      "independent_verification": []
+      "implementation_references": [
+        "57bcf55"
+      ],
+      "independent_verification": [
+        "Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Verified. Original `±1e±200` standard deviations and variance `8/9` pass, with strided, online/nonfinite and binary64 `long double` accumulator controls. Coverage is the tested Float64 families and targets."
+      ]
     },
     {
       "id": "NUM-0002",
@@ -264,7 +308,8 @@
       "observed": "For b=[2^53,1,-2^53], dense and CSR report convergence at x≈0.47140452079103173 with normal residual zero. The exact normalized normal residual is ≈0.4142135623730952. Row reordering changes the transpose result.",
       "evidence_classification": "Experimentally reproduced and traced to source.",
       "evidence": [
-        "cycles/001/NUMERICAL.md"
+        "cycles/001/NUMERICAL.md",
+        "cycles/002/VERDICTS.md"
       ],
       "reproduction": "Run the focused checks and fixtures linked in cycles/001/NUMERICAL.md.",
       "consequences": "An important scientific workflow can claim a wrong returned solution is independently certified.",
@@ -288,17 +333,31 @@
       "proposed_validation": "Exact arithmetic oracle with row permutations and dense, typed, CSR paths. Verify both residual families and condition-1 reference solution.",
       "acceptance_criteria": "No representation or ordering falsely converges. A converged result matches 1/3 within 1e-12 and meets independently recomputed stopping criteria. An unresolved case reports nonconvergence.",
       "owner_approval_required": false,
-      "status": "Open",
+      "status": "Partially resolved",
       "history": [
         {
           "cycle": "001",
           "date": "2026-11-30",
           "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
           "event": "First recorded by the board."
+        },
+        {
+          "cycle": "002",
+          "date": "2026-11-30",
+          "revision": "2dedb67c3a01290f8b368f8b0b62d8f35063a555",
+          "event": "Partially verified. All 72 method, representation, order and scale cases at `2^33` and `2^53` returned `1/3` within tolerance. Fraction/Decimal independently matched both reported residuals. The harder inconclusive control reports nonconvergence. New scale regression NUM-0005 and overhead HPC-0006 remain."
         }
       ],
-      "implementation_references": [],
-      "independent_verification": []
+      "implementation_references": [
+        "0771d6f",
+        "61d0533",
+        "31d15d5",
+        "69c3dce",
+        "2d6cca3"
+      ],
+      "independent_verification": [
+        "Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Partially verified. All 72 method, representation, order and scale cases at `2^33` and `2^53` returned `1/3` within tolerance. Fraction/Decimal independently matched both reported residuals. The harder inconclusive control reports nonconvergence. New scale regression NUM-0005 and overhead HPC-0006 remain."
+      ]
     },
     {
       "id": "NUM-0003",
@@ -322,7 +381,8 @@
       "observed": "The documented local-relative metric rejects a rounded null vector for [[1,3],[3,9]] with residual 1 despite operator-norm-scaled residual about 1.76e-17.",
       "evidence_classification": "Mathematically demonstrated and experimentally reproduced; design recommendation.",
       "evidence": [
-        "cycles/001/NUMERICAL.md"
+        "cycles/001/NUMERICAL.md",
+        "cycles/002/VERDICTS.md"
       ],
       "reproduction": "Run the focused checks and fixtures linked in cycles/001/NUMERICAL.md.",
       "consequences": "One diagnostic can be mathematically consistent and misleading for zero-spectrum science.",
@@ -346,17 +406,28 @@
       "proposed_validation": "Use known nullspace, near-zero eigenvalues, singular triplets and the genuine wrong-pair case from QA-0001.",
       "acceptance_criteria": "Reports distinguish local-relative and normwise denominators and state which threshold governs verification. Unavailable norm stays explicitly unavailable.",
       "owner_approval_required": true,
-      "status": "Awaiting owner decision",
+      "status": "Resolved and independently verified",
       "history": [
         {
           "cycle": "001",
           "date": "2026-11-30",
           "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
           "event": "First recorded by the board."
+        },
+        {
+          "cycle": "002",
+          "date": "2026-11-30",
+          "revision": "2dedb67c3a01290f8b368f8b0b62d8f35063a555",
+          "event": "Verified. Original nullspace reports the documented product-relative residual `1` and normwise measurements near the exact `1.76e-17`, across NumC, typed and CSR. Normwise SVD and unsupported scale controls pass. QA-0002 is a separate failure in the default product criterion and verified report path."
         }
       ],
-      "implementation_references": [],
-      "independent_verification": []
+      "implementation_references": [
+        "c0b53ab",
+        "9e7af98"
+      ],
+      "independent_verification": [
+        "Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Verified. Original nullspace reports the documented product-relative residual `1` and normwise measurements near the exact `1.76e-17`, across NumC, typed and CSR. Normwise SVD and unsupported scale controls pass. QA-0002 is a separate failure in the default product criterion and verified report path."
+      ]
     },
     {
       "id": "NUM-0004",
@@ -381,7 +452,8 @@
       "observed": "Unnormalized butterfly overflows and final scaling leaves infinity. Small and subnormal controls work.",
       "evidence_classification": "Experimentally reproduced and traced to source.",
       "evidence": [
-        "cycles/001/NUMERICAL.md"
+        "cycles/001/NUMERICAL.md",
+        "cycles/002/VERDICTS.md"
       ],
       "reproduction": "Run the focused checks and fixtures linked in cycles/001/NUMERICAL.md.",
       "consequences": "Finite spectral data may yield nonfinite time-domain output without a range warning.",
@@ -402,17 +474,28 @@
       "proposed_validation": "Check binary Float64 outputs against exact size-two and independent larger finite transforms, mixed exponents and subnormals.",
       "acceptance_criteria": "Representable large/subnormal fixtures satisfy the stated error/range contract for calc and typed paths. Out-of-envelope results receive a documented diagnostic.",
       "owner_approval_required": true,
-      "status": "Awaiting owner decision",
+      "status": "Partially resolved",
       "history": [
         {
           "cycle": "001",
           "date": "2026-11-30",
           "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
           "event": "First recorded by the board."
+        },
+        {
+          "cycle": "002",
+          "date": "2026-11-30",
+          "revision": "2dedb67c3a01290f8b368f8b0b62d8f35063a555",
+          "event": "Partially verified. Original finite extreme IFFT and subnormal controls pass for both APIs, along with tested complex and mixed-scale cases. An ill-conditioned row ordering still loses a subnormal DC term, also present on the baseline. True output overflow returns infinity without the documented diagnostic the original acceptance criterion calls for. The supported range and cancellation limits remain open before freeze."
         }
       ],
-      "implementation_references": [],
-      "independent_verification": []
+      "implementation_references": [
+        "4b71194",
+        "63a3b86"
+      ],
+      "independent_verification": [
+        "Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Partially verified. Original finite extreme IFFT and subnormal controls pass for both APIs, along with tested complex and mixed-scale cases. An ill-conditioned row ordering still loses a subnormal DC term, also present on the baseline. True output overflow returns infinity without the documented diagnostic the original acceptance criterion calls for. The supported range and cancellation limits remain open before freeze."
+      ]
     },
     {
       "id": "QA-0001",
@@ -441,7 +524,8 @@
       "observed": "x=[1] gives 1/3 and fails. x=[1e-200] gives zero and passes on dense, diagonal and CSR. MathDoc accepts the result after adding the explicit tolerance field.",
       "evidence_classification": "Experimentally reproduced and traced to source.",
       "evidence": [
-        "cycles/001/VERIFICATION.md"
+        "cycles/001/VERIFICATION.md",
+        "cycles/002/VERDICTS.md"
       ],
       "reproduction": "Run the focused checks and fixtures linked in cycles/001/VERIFICATION.md.",
       "consequences": "Verified scientific reports can carry a false eigenpair certificate.",
@@ -464,17 +548,29 @@
       "proposed_validation": "Rerun the exact rational oracle and real/complex cases across supported representations, exponent extremes and reports.",
       "acceptance_criteria": "Wrong pair fails at every tested nonzero scale with residual 1/3 within 1e-12. Correct pair passes. Verified export rejects the bad pair and preserves an existing output file.",
       "owner_approval_required": false,
-      "status": "Open",
+      "status": "Partially resolved",
       "history": [
         {
           "cycle": "001",
           "date": "2026-11-30",
           "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
           "event": "First recorded by the board."
+        },
+        {
+          "cycle": "002",
+          "date": "2026-11-30",
+          "revision": "2dedb67c3a01290f8b368f8b0b62d8f35063a555",
+          "event": "Partially verified. The original bad pair reports `1/3` at both vector scales and all three formats. Rejection preserves an existing report. Added real/complex, SVD, true null and inconclusive controls pass on three builds. Cancellation-based false receipts remain under QA-0002."
         }
       ],
-      "implementation_references": [],
-      "independent_verification": []
+      "implementation_references": [
+        "edc2762",
+        "ab4b069",
+        "9e7af98"
+      ],
+      "independent_verification": [
+        "Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Partially verified. The original bad pair reports `1/3` at both vector scales and all three formats. Rejection preserves an existing report. Added real/complex, SVD, true null and inconclusive controls pass on three builds. Cancellation-based false receipts remain under QA-0002."
+      ]
     },
     {
       "id": "SAFE-0001",
@@ -500,7 +596,8 @@
       "observed": "The second of two sequential vector allocations terminates at 1,150,000 managed bytes although its live stage uses about 870,000. Explicit collection makes the same capped workload succeed.",
       "evidence_classification": "Experimentally reproduced and traced to source.",
       "evidence": [
-        "cycles/001/RUNTIME_SAFETY.md"
+        "cycles/001/RUNTIME_SAFETY.md",
+        "cycles/002/VERDICTS.md"
       ],
       "reproduction": "Run the focused checks and fixtures linked in cycles/001/RUNTIME_SAFETY.md.",
       "consequences": "Budgeted scientific jobs can terminate despite fitting at safe points.",
@@ -523,17 +620,27 @@
       "proposed_validation": "Run the two-stage fixture and genuinely over-limit controls with normal/stress GC and sanitizer builds.",
       "acceptance_criteria": "Fitting stages complete without user collection and real over-limit cases stop predictably. Preserve accurate counters and managed-versus-RSS documentation.",
       "owner_approval_required": false,
-      "status": "Open",
+      "status": "Resolved and independently verified",
       "history": [
         {
           "cycle": "001",
           "date": "2026-11-30",
           "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
           "event": "First recorded by the board."
+        },
+        {
+          "cycle": "002",
+          "date": "2026-11-30",
+          "revision": "2dedb67c3a01290f8b368f8b0b62d8f35063a555",
+          "event": "Verified. The original live graph succeeds at its 1,150,000-byte cap; the retained-pair control rejects, with normal/stress GC on portable and sanitizer. Larger staged graph control passed. Sustained physical qualification remains external."
         }
       ],
-      "implementation_references": [],
-      "independent_verification": []
+      "implementation_references": [
+        "ba315f1"
+      ],
+      "independent_verification": [
+        "Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Verified. The original live graph succeeds at its 1,150,000-byte cap; the retained-pair control rejects, with normal/stress GC on portable and sanitizer. Larger staged graph control passed. Sustained physical qualification remains external."
+      ]
     },
     {
       "id": "SAFE-0002",
@@ -558,7 +665,8 @@
       "observed": "The same VM can evaluate unrelated code after raising an instruction cap yet the import remains previously failed. Fresh VM imports successfully and yields 4950.",
       "evidence_classification": "Experimentally reproduced and traced to source.",
       "evidence": [
-        "cycles/001/RUNTIME_SAFETY.md"
+        "cycles/001/RUNTIME_SAFETY.md",
+        "cycles/002/VERDICTS.md"
       ],
       "reproduction": "Run the focused checks and fixtures linked in cycles/001/RUNTIME_SAFETY.md.",
       "consequences": "Long-running clients require a VM restart to recover from a transient budget event and may lose unrelated state.",
@@ -582,17 +690,27 @@
       "proposed_validation": "Inject a benign instruction-limit stop in initialization, raise cap, verify explicit action and repeatable cleanup with side-effect sentinel.",
       "acceptance_criteria": "A supported recovery restores the module and maintains documented cache, side-effect and unrelated VM state guarantees.",
       "owner_approval_required": true,
-      "status": "Awaiting owner decision",
+      "status": "Resolved and independently verified",
       "history": [
         {
           "cycle": "001",
           "date": "2026-11-30",
           "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
           "event": "First recorded by the board."
+        },
+        {
+          "cycle": "002",
+          "date": "2026-11-30",
+          "revision": "2dedb67c3a01290f8b368f8b0b62d8f35063a555",
+          "event": "Verified. Verified the approved fresh-VM policy. A resource-aborted import stays poisoned in its original VM; unrelated evaluation survives and a fresh VM loads it. Dependency and partial-binding controls pass. Automatic retry remains outside the agreed scope."
         }
       ],
-      "implementation_references": [],
-      "independent_verification": []
+      "implementation_references": [
+        "41132a9"
+      ],
+      "independent_verification": [
+        "Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Verified. Verified the approved fresh-VM policy. A resource-aborted import stays poisoned in its original VM; unrelated evaluation survives and a fresh VM loads it. Dependency and partial-binding controls pass. Automatic retry remains outside the agreed scope."
+      ]
     },
     {
       "id": "SAFE-0003",
@@ -621,7 +739,8 @@
       "observed": "Controlled dense-copy allocation failure exits the embedding process with status 1 instead of returning ARDA_NOMEM. A related CSR boundary concern was identified in source review.",
       "evidence_classification": "Experimentally reproduced for dense C copy. Related CSR concern established through source analysis.",
       "evidence": [
-        "cycles/001/RUNTIME_SAFETY.md"
+        "cycles/001/RUNTIME_SAFETY.md",
+        "cycles/002/VERDICTS.md"
       ],
       "reproduction": "Run the focused checks and fixtures linked in cycles/001/RUNTIME_SAFETY.md.",
       "consequences": "One numerical allocation failure can terminate a long-lived host and discard unrelated work.",
@@ -644,17 +763,27 @@
       "proposed_validation": "Controlled allocator failure tests at each representative ownership stage, with preexisting output, counters and a same-VM subsequent success.",
       "acceptance_criteria": "Supported calls return specified status and leave no partially published handles, leaked accounted bytes or process termination.",
       "owner_approval_required": false,
-      "status": "Open",
+      "status": "Resolved and independently verified",
       "history": [
         {
           "cycle": "001",
           "date": "2026-11-30",
           "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
           "event": "First recorded by the board."
+        },
+        {
+          "cycle": "002",
+          "date": "2026-11-30",
+          "revision": "2dedb67c3a01290f8b368f8b0b62d8f35063a555",
+          "event": "Verified. Controlled static and shared allocation faults return `ARDA_NOMEM` and preserve owned object and callback state across the approved dense copy, clone, borrow and CSR operations. General VM creation/evaluation allocation recovery is deferred by DEC-005. SAFE-0005 separately blocks the tensor cap."
         }
       ],
-      "implementation_references": [],
-      "independent_verification": []
+      "implementation_references": [
+        "ce803ad"
+      ],
+      "independent_verification": [
+        "Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Verified. Controlled static and shared allocation faults return `ARDA_NOMEM` and preserve owned object and callback state across the approved dense copy, clone, borrow and CSR operations. General VM creation/evaluation allocation recovery is deferred by DEC-005. SAFE-0005 separately blocks the tensor cap."
+      ]
     },
     {
       "id": "SAFE-0004",
@@ -679,7 +808,8 @@
       "observed": "A singular LU retains 32 bytes, causes an immediate fallback allocation to fail, and releases the bytes after an explicit collection. Stress GC masks the problem.",
       "evidence_classification": "Experimentally reproduced and traced to source.",
       "evidence": [
-        "cycles/001/RUNTIME_SAFETY.md"
+        "cycles/001/RUNTIME_SAFETY.md",
+        "cycles/002/VERDICTS.md"
       ],
       "reproduction": "Run the focused checks and fixtures linked in cycles/001/RUNTIME_SAFETY.md.",
       "consequences": "Correct algorithms can fail to recover or switch methods under tight budgets.",
@@ -703,17 +833,27 @@
       "proposed_validation": "Run singular LU and fallback under normal and stress GC with matched tracked bytes before and after error.",
       "acceptance_criteria": "Fallback fits immediately after catching the failure and no private workspace remains charged.",
       "owner_approval_required": false,
-      "status": "Open",
+      "status": "Resolved and independently verified",
       "history": [
         {
           "cycle": "001",
           "date": "2026-11-30",
           "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
           "event": "First recorded by the board."
+        },
+        {
+          "cycle": "002",
+          "date": "2026-11-30",
+          "revision": "2dedb67c3a01290f8b368f8b0b62d8f35063a555",
+          "event": "Verified. Singular LU releases all private bytes before explicit GC; same-budget fallback passes with normal/stress GC and sanitizers. Focused late failure and packing-limit cases pass."
         }
       ],
-      "implementation_references": [],
-      "independent_verification": []
+      "implementation_references": [
+        "6a1135a"
+      ],
+      "independent_verification": [
+        "Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Verified. Singular LU releases all private bytes before explicit GC; same-budget fallback passes with normal/stress GC and sanitizers. Focused late failure and packing-limit cases pass."
+      ]
     },
     {
       "id": "HPC-0001",
@@ -741,7 +881,8 @@
       "observed": "Eager last_packed_matmul_threads is 1 with OpenBLAS requested at 2 and observed worker CPU time. The planned path correctly reports unknown.",
       "evidence_classification": "Experimentally reproduced and traced to source.",
       "evidence": [
-        "cycles/001/HPC.md"
+        "cycles/001/HPC.md",
+        "cycles/002/VERDICTS.md"
       ],
       "reproduction": "Run the focused checks and fixtures linked in cycles/001/HPC.md.",
       "consequences": "Scientific comparisons can be described as single-threaded despite provider-owned parallel work.",
@@ -764,17 +905,27 @@
       "proposed_validation": "Use portable, OpenMP and deliberately parallel OpenBLAS providers. Record linkage, settings, process threads and outputs.",
       "acceptance_criteria": "Field reports the actual value when observable and unknown otherwise, with configured counts kept distinct.",
       "owner_approval_required": true,
-      "status": "Awaiting owner decision",
+      "status": "Resolved and independently verified",
       "history": [
         {
           "cycle": "001",
           "date": "2026-11-30",
           "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
           "event": "First recorded by the board."
+        },
+        {
+          "cycle": "002",
+          "date": "2026-11-30",
+          "revision": "2dedb67c3a01290f8b368f8b0b62d8f35063a555",
+          "event": "Verified. Eager and planned CBLAS both report `mun` with one or two configured OpenBLAS threads, including a run with a real worker. Native OpenMP observed teams match controls. Documentation for empty products remains inconsistent, HPC-0007."
         }
       ],
-      "implementation_references": [],
-      "independent_verification": []
+      "implementation_references": [
+        "3a41377"
+      ],
+      "independent_verification": [
+        "Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Verified. Eager and planned CBLAS both report `mun` with one or two configured OpenBLAS threads, including a run with a real worker. Native OpenMP observed teams match controls. Documentation for empty products remains inconsistent, HPC-0007."
+      ]
     },
     {
       "id": "HPC-0002",
@@ -801,7 +952,8 @@
       "observed": "Equivalent grouped and alternating 8192-row cases produce exact answers, yet vector read payload increases from 64 KiB to 256 MiB while meeting memory caps.",
       "evidence_classification": "Experimentally reproduced and traced to source.",
       "evidence": [
-        "cycles/001/HPC.md"
+        "cycles/001/HPC.md",
+        "cycles/002/VERDICTS.md"
       ],
       "reproduction": "Run the focused checks and fixtures linked in cycles/001/HPC.md.",
       "consequences": "Dataset layout can make practical Beyond-RAM work very expensive without an explanatory plan.",
@@ -824,17 +976,27 @@
       "proposed_validation": "Run grouped/alternating and representative workloads with independent exact result and categories for requested bytes, actual device I/O, RSS, and workspace.",
       "acceptance_criteria": "Maintain output and memory contract. Explain the measured amplification or bound it where an improved plan is advertised.",
       "owner_approval_required": false,
-      "status": "Open",
+      "status": "Resolved and independently verified",
       "history": [
         {
           "cycle": "001",
           "date": "2026-11-30",
           "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
           "event": "First recorded by the board."
+        },
+        {
+          "cycle": "002",
+          "date": "2026-11-30",
+          "revision": "2dedb67c3a01290f8b368f8b0b62d8f35063a555",
+          "event": "Verified. Independent grouped and alternating file CSR outputs match exactly under the 128 MiB process cap. Alternating logical vector reads fall from 256 MiB to 64 KiB with 98,304 bytes of work. Exact-budget, malformed late-row and broader locality controls preserve the documented scope. Physical SSD tiers remain open."
         }
       ],
-      "implementation_references": [],
-      "independent_verification": []
+      "implementation_references": [
+        "c260acf"
+      ],
+      "independent_verification": [
+        "Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Verified. Independent grouped and alternating file CSR outputs match exactly under the 128 MiB process cap. Alternating logical vector reads fall from 256 MiB to 64 KiB with 98,304 bytes of work. Exact-budget, malformed late-row and broader locality controls preserve the documented scope. Physical SSD tiers remain open."
+      ]
     },
     {
       "id": "HPC-0003",
@@ -860,7 +1022,8 @@
       "observed": "Two ranks reject typed arrays for the generic constructor. Equivalent lists produce the expected results.",
       "evidence_classification": "Experimentally reproduced and traced to source.",
       "evidence": [
-        "cycles/001/HPC.md"
+        "cycles/001/HPC.md",
+        "cycles/002/VERDICTS.md"
       ],
       "reproduction": "Run the focused checks and fixtures linked in cycles/001/HPC.md.",
       "consequences": "Generic scientific CSR partitions can require per-element VM objects and extra memory.",
@@ -884,17 +1047,27 @@
       "proposed_validation": "Test two and more ranks, canonical duplicates and index widths, invalid rank-local lengths and budget behavior.",
       "acceptance_criteria": "List and packed inputs agree, or the published scope explicitly limits basic distributed ingress without weakening generic scientific acceptance silently.",
       "owner_approval_required": true,
-      "status": "Awaiting owner decision",
+      "status": "Resolved and independently verified",
       "history": [
         {
           "cycle": "001",
           "date": "2026-11-30",
           "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
           "event": "First recorded by the board."
+        },
+        {
+          "cycle": "002",
+          "date": "2026-11-30",
+          "revision": "2dedb67c3a01290f8b368f8b0b62d8f35063a555",
+          "event": "Verified. Original two-rank packed CSR and independent four-rank mixed boxed/typed, empty shards, copied ownership and collective-error controls pass. General SpMV qualification remains blocked by the separate asymmetric halo case HPC-0005."
         }
       ],
-      "implementation_references": [],
-      "independent_verification": []
+      "implementation_references": [
+        "9a1b3b6"
+      ],
+      "independent_verification": [
+        "Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Verified. Original two-rank packed CSR and independent four-rank mixed boxed/typed, empty shards, copied ownership and collective-error controls pass. General SpMV qualification remains blocked by the separate asymmetric halo case HPC-0005."
+      ]
     },
     {
       "id": "HPC-0004",
@@ -919,7 +1092,8 @@
       "observed": "A two-worker requested run uses one worker when armed for cancellation, with identical results and the actual team reported correctly.",
       "evidence_classification": "Experimentally reproduced and traced to source.",
       "evidence": [
-        "cycles/001/HPC.md"
+        "cycles/001/HPC.md",
+        "cycles/002/VERDICTS.md"
       ],
       "reproduction": "Run the focused checks and fixtures linked in cycles/001/HPC.md.",
       "consequences": "The observed slowdown is difficult to interpret from the technical plan.",
@@ -941,17 +1115,28 @@
       "proposed_validation": "Compare plans, exact results and explicit controls under both CLI modes.",
       "acceptance_criteria": "Explain the restriction in user-facing plans and preserve the existing supported interruption policy.",
       "owner_approval_required": false,
-      "status": "Open",
+      "status": "Resolved and independently verified",
       "history": [
         {
           "cycle": "001",
           "date": "2026-11-30",
           "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
           "event": "First recorded by the board."
+        },
+        {
+          "cycle": "002",
+          "date": "2026-11-30",
+          "revision": "2dedb67c3a01290f8b368f8b0b62d8f35063a555",
+          "event": "Verified. Portable/native OpenMP controls produce identical results. Native plan reports two workers normally, one under interruptible policy, and identifies the serial trace policy. Production cancellation stress beyond the bounded controls remains unqualified."
         }
       ],
-      "implementation_references": [],
-      "independent_verification": []
+      "implementation_references": [
+        "69e3dc2",
+        "3a41377"
+      ],
+      "independent_verification": [
+        "Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Verified. Portable/native OpenMP controls produce identical results. Native plan reports two workers normally, one under interruptible policy, and identifies the serial trace policy. Production cancellation stress beyond the bounded controls remains unqualified."
+      ]
     },
     {
       "id": "DX-0001",
@@ -980,7 +1165,8 @@
       "observed": "The documented single binary copy runs scripts and check but test/profile/build fail looking for tools/arda_cli.py. Existing static C and Python adapters pass within the checkout.",
       "evidence_classification": "Experimentally reproduced and traced to source.",
       "evidence": [
-        "cycles/001/DEVELOPER_EXPERIENCE.md"
+        "cycles/001/DEVELOPER_EXPERIENCE.md",
+        "cycles/002/VERDICTS.md"
       ],
       "reproduction": "Run the focused checks and fixtures linked in cycles/001/DEVELOPER_EXPERIENCE.md.",
       "consequences": "Scientists cannot reproduce developer documentation from the advertised installed layout.",
@@ -1004,17 +1190,27 @@
       "proposed_validation": "Clean archive, nonprivileged prefix, move prefix, foreign working directory, documented CLI workflows, C/Python linking and compatibility smoke checks.",
       "acceptance_criteria": "All commands and adapters advertised for the chosen release artifact work from an independent installed prefix and platform matrix.",
       "owner_approval_required": false,
-      "status": "Open",
+      "status": "Partially resolved",
       "history": [
         {
           "cycle": "001",
           "date": "2026-11-30",
           "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
           "event": "First recorded by the board."
+        },
+        {
+          "cycle": "002",
+          "date": "2026-11-30",
+          "revision": "2dedb67c3a01290f8b368f8b0b62d8f35063a555",
+          "event": "Partially verified. Independent clean-archive install and relocation pass CLI, static/shared C and Python consumers. The README quickstart still points to a binary copy that cannot run the developer tools. Stable ABI/platform qualification and canonical build reproducibility remain open."
         }
       ],
-      "implementation_references": [],
-      "independent_verification": []
+      "implementation_references": [
+        "554ecd7"
+      ],
+      "independent_verification": [
+        "Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Partially verified. Independent clean-archive install and relocation pass CLI, static/shared C and Python consumers. The README quickstart still points to a binary copy that cannot run the developer tools. Stable ABI/platform qualification and canonical build reproducibility remain open."
+      ]
     },
     {
       "id": "DX-0002",
@@ -1041,7 +1237,8 @@
       "observed": "A local tensor.arda with mean=99 is shown in LSP hover for bare import tensor, while the runtime binds standard mean and returns 2.",
       "evidence_classification": "Experimentally reproduced and traced to source.",
       "evidence": [
-        "cycles/001/DEVELOPER_EXPERIENCE.md"
+        "cycles/001/DEVELOPER_EXPERIENCE.md",
+        "cycles/002/VERDICTS.md"
       ],
       "reproduction": "Run the focused checks and fixtures linked in cycles/001/DEVELOPER_EXPERIENCE.md.",
       "consequences": "A scientist can inspect the wrong formula while running a correct calculation.",
@@ -1064,17 +1261,27 @@
       "proposed_validation": "Test builtin, local, quoted, locked package, aliased and ambiguous names with live LSP and runtime.",
       "acceptance_criteria": "Go-to-definition and static hover agree with runtime for resolvable names around collisions, with honest unknown for dynamic cases.",
       "owner_approval_required": false,
-      "status": "Open",
+      "status": "Partially resolved",
       "history": [
         {
           "cycle": "001",
           "date": "2026-11-30",
           "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
           "event": "First recorded by the board."
+        },
+        {
+          "cycle": "002",
+          "date": "2026-11-30",
+          "revision": "2dedb67c3a01290f8b368f8b0b62d8f35063a555",
+          "event": "Partially verified. Original native-standard module collision now resolves correctly in installed live LSP. An unsaved locked-package definition can still supply an editor hover inconsistent with the verified runtime package."
         }
       ],
-      "implementation_references": [],
-      "independent_verification": []
+      "implementation_references": [
+        "a554627"
+      ],
+      "independent_verification": [
+        "Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Partially verified. Original native-standard module collision now resolves correctly in installed live LSP. An unsaved locked-package definition can still supply an editor hover inconsistent with the verified runtime package."
+      ]
     },
     {
       "id": "DX-0003",
@@ -1100,7 +1307,8 @@
       "observed": "The documented workflow succeeds from the project directory and cannot locate the bundled fixture when its source is invoked explicitly from outside.",
       "evidence_classification": "Experimentally reproduced and traced to source.",
       "evidence": [
-        "cycles/001/DEVELOPER_EXPERIENCE.md"
+        "cycles/001/DEVELOPER_EXPERIENCE.md",
+        "cycles/002/VERDICTS.md"
       ],
       "reproduction": "Run the focused checks and fixtures linked in cycles/001/DEVELOPER_EXPERIENCE.md.",
       "consequences": "Reproduction by absolute script path can fail or refer to a different relative input.",
@@ -1123,17 +1331,27 @@
       "proposed_validation": "Run the same restored bundle from outside and inside the tree with documented options, then compare inputs, hashes and outputs.",
       "acceptance_criteria": "Path roots are documented and verified with relocation, shell invocations and both direct and project modes.",
       "owner_approval_required": true,
-      "status": "Awaiting owner decision",
+      "status": "Resolved and independently verified",
       "history": [
         {
           "cycle": "001",
           "date": "2026-11-30",
           "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
           "event": "First recorded by the board."
+        },
+        {
+          "cycle": "002",
+          "date": "2026-11-30",
+          "revision": "2dedb67c3a01290f8b368f8b0b62d8f35063a555",
+          "event": "Verified. A relocated sparse project ran from outside its tree with explicit `--workdir`, preserving caller semantics without the option and placing outputs in the selected directory."
         }
       ],
-      "implementation_references": [],
-      "independent_verification": []
+      "implementation_references": [
+        "5faeabf"
+      ],
+      "independent_verification": [
+        "Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Verified. A relocated sparse project ran from outside its tree with explicit `--workdir`, preserving caller semantics without the option and placing outputs in the selected directory."
+      ]
     },
     {
       "id": "DX-0004",
@@ -1162,7 +1380,8 @@
       "observed": "Distinct portable and MPI builds produce the same input receipt. This satisfies its input-only behavior and does not identify build or backend provenance.",
       "evidence_classification": "Experimentally reproduced and traced to source.",
       "evidence": [
-        "cycles/001/DEVELOPER_EXPERIENCE.md"
+        "cycles/001/DEVELOPER_EXPERIENCE.md",
+        "cycles/002/VERDICTS.md"
       ],
       "reproduction": "Run the focused checks and fixtures linked in cycles/001/DEVELOPER_EXPERIENCE.md.",
       "consequences": "A green receipt can be misread as evidence of numerical replay without a separate run record.",
@@ -1188,17 +1407,27 @@
       "proposed_validation": "Replay on two qualified machines, compare equivalent and deliberately different configurations, and validate both the receipt and scientific output.",
       "acceptance_criteria": "Input-only validation remains supported. Stable workflows produce traceable run identity and independently qualify replay within documented tolerance.",
       "owner_approval_required": true,
-      "status": "Awaiting owner decision",
+      "status": "Partially resolved",
       "history": [
         {
           "cycle": "001",
           "date": "2026-11-30",
           "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
           "event": "First recorded by the board."
+        },
+        {
+          "cycle": "002",
+          "date": "2026-11-30",
+          "revision": "2dedb67c3a01290f8b368f8b0b62d8f35063a555",
+          "event": "Partially verified. Independent relocated replay identifies executable/build differences, validates both inputs and checks the solution residual. Ordinary negative controls pass. A QA-0002 cancellation case still returns `numerically_verified=true` for an exact residual of two. Independent cross-machine replay remains open."
         }
       ],
-      "implementation_references": [],
-      "independent_verification": []
+      "implementation_references": [
+        "c6db97a"
+      ],
+      "independent_verification": [
+        "Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Partially verified. Independent relocated replay identifies executable/build differences, validates both inputs and checks the solution residual. Ordinary negative controls pass. A QA-0002 cancellation case still returns `numerically_verified=true` for an exact residual of two. Independent cross-machine replay remains open."
+      ]
     },
     {
       "id": "COH-0001",
@@ -1232,7 +1461,8 @@
       "observed": "Heap typed and mapped equivalents work in selected plans and solver paths, while direct APIs reject them or require a packing conversion that exhausts a budget where planned apply succeeds.",
       "evidence_classification": "Experimentally reproduced and traced to source.",
       "evidence": [
-        "cycles/001/COHERENCE.md"
+        "cycles/001/COHERENCE.md",
+        "cycles/002/VERDICTS.md"
       ],
       "reproduction": "Run the focused checks and fixtures linked in cycles/001/COHERENCE.md.",
       "consequences": "Scientifically equivalent data becomes non-composable when stored as file-backed or typed arrays, and the user incurs hidden costs from conversion patterns.",
@@ -1257,17 +1487,27 @@
       "proposed_validation": "Compare legacy, heap typed, strided, mapped and tracked cases. Test expected output, type, unsupported codes, operators and exact budget bounds.",
       "acceptance_criteria": "Core promised operations agree on exact small fixtures and avoid undocumented allocations. Unsupported layouts have explicit, accurate diagnostics.",
       "owner_approval_required": true,
-      "status": "Awaiting owner decision",
+      "status": "Resolved and independently verified",
       "history": [
         {
           "cycle": "001",
           "date": "2026-11-30",
           "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
           "event": "First recorded by the board."
+        },
+        {
+          "cycle": "002",
+          "date": "2026-11-30",
+          "revision": "2dedb67c3a01290f8b368f8b0b62d8f35063a555",
+          "event": "Verified. Direct typed/mapped operations work down to the output-only cap on the promised paths, with NumC output compatibility, signed strides, preserved sparse VJP and explicit tracked-operand diagnostics. Typed LU remains outside DEC-004. SAFE-0005 is a separate accounting regression."
         }
       ],
-      "implementation_references": [],
-      "independent_verification": []
+      "implementation_references": [
+        "9a1b3b6"
+      ],
+      "independent_verification": [
+        "Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Verified. Direct typed/mapped operations work down to the output-only cap on the promised paths, with NumC output compatibility, signed strides, preserved sparse VJP and explicit tracked-operand diagnostics. Typed LU remains outside DEC-004. SAFE-0005 is a separate accounting regression."
+      ]
     },
     {
       "id": "COH-0002",
@@ -1299,7 +1539,8 @@
       "observed": "Direct native verifier output lacks a tolerance field. Distributed PCG output fails MathDoc export for nonzero and zero RHS. A manually recomputed global norm and absolute threshold permit export.",
       "evidence_classification": "Experimentally reproduced and traced to source.",
       "evidence": [
-        "cycles/001/COHERENCE.md"
+        "cycles/001/COHERENCE.md",
+        "cycles/002/VERDICTS.md"
       ],
       "reproduction": "Run the focused checks and fixtures linked in cycles/001/COHERENCE.md.",
       "consequences": "Users must translate stopping criteria themselves and can mislabel a recurrence estimate as independent verification.",
@@ -1325,13 +1566,493 @@
       "proposed_validation": "Export for zero/nonzero RHS, valid/invalid residuals, local/eigen/distributed backends and mismatch cases, with independent global residual check.",
       "acceptance_criteria": "Receipt truthfully preserves units and tested condition, distinguishes solver termination from verification, rejects insufficient evidence under the verified gate, and preserves legacy receipt semantics.",
       "owner_approval_required": true,
-      "status": "Awaiting owner decision",
+      "status": "Partially resolved",
       "history": [
         {
           "cycle": "001",
           "date": "2026-11-30",
           "revision": "330e94ce1c850e5c01b0154a21b89b9c42383574",
           "event": "First recorded by the board."
+        },
+        {
+          "cycle": "002",
+          "date": "2026-11-30",
+          "revision": "2dedb67c3a01290f8b368f8b0b62d8f35063a555",
+          "event": "Partially verified. Direct native local and two-rank MPI receipts export with metric and provenance, reject a wrong simple result and require explicit zero-RHS `atol`. QA-0002 separately reproduced a false native MPI receipt and successful MathDoc publication for an exact residual of one."
+        }
+      ],
+      "implementation_references": [
+        "c0b53ab",
+        "6651b96"
+      ],
+      "independent_verification": [
+        "Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Partially verified. Direct native local and two-rank MPI receipts export with metric and provenance, reject a wrong simple result and require explicit zero-RHS `atol`. QA-0002 separately reproduced a false native MPI receipt and successful MathDoc publication for an exact residual of one."
+      ]
+    },
+    {
+      "id": "NUM-0005",
+      "title": "Least-squares initialization loses the scaled normal right-hand side",
+      "category": "Numerical accuracy or stability defect",
+      "origin": "Numerical Mathematics and Scientific Computing",
+      "contributors": [],
+      "date_first_identified": "2026-11-30",
+      "first_cycle": "002",
+      "revision": "2dedb67c3a01290f8b368f8b0b62d8f35063a555",
+      "affected_components": [
+        "LSQR",
+        "LSMR",
+        "explicit linear operators"
+      ],
+      "source_locations": [
+        "src/least_squares.c evaluate",
+        "src/krylov.c krylov_run"
+      ],
+      "description": "Least-squares initialization loses the scaled normal right-hand side. A previously working and fully representable scientific solve regresses under uniform scaling.",
+      "expected": "A well-conditioned scalar system with A and b both 1e-200 accepts the exact solution 1.",
+      "observed": "All NumC, typed and CSR candidates return 0 at iteration zero with both reported residuals 1. The baseline returns 1 in one iteration.",
+      "evidence_classification": "Experimentally reproduced with traced scope.",
+      "evidence": [
+        "cycles/002/NUMERICAL.md",
+        "cycles/002/SUMMARY.md"
+      ],
+      "reproduction": "Follow the bounded reproducer and comparison in cycles/002/NUMERICAL.md.",
+      "consequences": "A previously working and fully representable scientific solve regresses under uniform scaling.",
+      "severity": "High",
+      "confidence": "High",
+      "release_blocking": "Yes for merge and stable explicit least squares",
+      "recommendation": "Normalize the accurate transposed RHS before narrowing the direction to Float64. Preserve the separately bounded residual normalization.",
+      "alternatives": [
+        "Use an exact power-of-two exponent representation for normal RHS direction and magnitude."
+      ],
+      "tradeoffs": "Scaling needs care to preserve small cancellation terms and support the native long-double range on all declared targets.",
+      "implementation_complexity": "Medium",
+      "dependencies": [
+        "NUM-0002"
+      ],
+      "architecture": "Preserve the approved public contract and budget rules.",
+      "compatibility": "Preserve approved API shape and documented behavior, with any contract changes explicitly approved.",
+      "migration": "No mandatory migration expected for a corrective change.",
+      "proposed_validation": "Compare baseline/candidate small, ordinary and upper finite powers; run scalar/rectangular, two algorithms and three representations.",
+      "acceptance_criteria": "Small well-conditioned fixture converges to 1 with correct residuals; original six-order acceptance remains green; inconclusive fixtures remain nonconverged.",
+      "owner_approval_required": false,
+      "status": "Open",
+      "history": [
+        {
+          "cycle": "002",
+          "date": "2026-11-30",
+          "revision": "2dedb67c3a01290f8b368f8b0b62d8f35063a555",
+          "event": "First recorded by the independent board."
+        }
+      ],
+      "implementation_references": [],
+      "independent_verification": []
+    },
+    {
+      "id": "QA-0002",
+      "title": "Cancellation produces false native scientific verification receipts",
+      "category": "Mathematical correctness defect",
+      "origin": "Software Quality, Robustness Testing and Verification",
+      "contributors": [
+        "Chair",
+        "Chief Language Coherence, Completeness and Integration Architect",
+        "Scientific Developer Experience, Documentation and Interoperability"
+      ],
+      "date_first_identified": "2026-11-30",
+      "first_cycle": "002",
+      "revision": "2dedb67c3a01290f8b368f8b0b62d8f35063a555",
+      "affected_components": [
+        "solver verification",
+        "dist.verify",
+        "MathDoc",
+        "experiment.check_replay"
+      ],
+      "source_locations": [
+        "src/solver_verify.c operator products and residuals",
+        "src/linop.c typed forward apply",
+        "src/dist.c distributed residual",
+        "src/experiment.c replay comparison"
+      ],
+      "description": "Cancellation produces false native scientific verification receipts. An incorrect scientific result can be presented as independently recomputed and verified.",
+      "expected": "An explicitly wrong linear, eigen or singular result fails its documented tolerance or returns inconclusive when arithmetic cannot adjudicate.",
+      "observed": "Exact residuals 2, 1/5 and 1 can be rounded to zero in linear, eigen and SVD fixtures. Native receipts pass export, replay and a distributed cancellation witness.",
+      "evidence_classification": "Experimentally reproduced with traced scope.",
+      "evidence": [
+        "cycles/002/VERIFICATION.md",
+        "cycles/002/SUMMARY.md"
+      ],
+      "reproduction": "Follow the bounded reproducer and comparison in cycles/002/VERIFICATION.md.",
+      "consequences": "An incorrect scientific result can be presented as independently recomputed and verified.",
+      "severity": "High",
+      "confidence": "High",
+      "release_blocking": "Yes for merge and verified reporting/replay",
+      "recommendation": "Use checked verification apply with an adequately bounded forward-product error and keep failure/inconclusive decisions distinct.",
+      "alternatives": [
+        "Recompute disputed rows with compensated, wider or exactly accumulated products under a declared resource contract."
+      ],
+      "tradeoffs": "Different operator representations have different error and workspace costs. A positive criterion needs credible evidence when forward cancellation is severe.",
+      "implementation_complexity": "High",
+      "dependencies": [
+        "QA-0001"
+      ],
+      "architecture": "Preserve the approved public contract and budget rules.",
+      "compatibility": "Preserve approved API shape and documented behavior, with any contract changes explicitly approved.",
+      "migration": "No mandatory migration expected for a corrective change.",
+      "proposed_validation": "Use exact integer/rational oracles for local real/complex, true null and invalid spectral cases, aligned row/column permutations and two-rank distributed checks.",
+      "acceptance_criteria": "All false witness receipts fail or return inconclusive. Previously published valid reports survive rejection. Replay refuses the invalid solution and representative exact valid controls pass.",
+      "owner_approval_required": false,
+      "status": "Open",
+      "history": [
+        {
+          "cycle": "002",
+          "date": "2026-11-30",
+          "revision": "2dedb67c3a01290f8b368f8b0b62d8f35063a555",
+          "event": "First recorded by the independent board."
+        }
+      ],
+      "implementation_references": [],
+      "independent_verification": []
+    },
+    {
+      "id": "SAFE-0005",
+      "title": "Tensor allocation overcommits a budget before clearing idle workspace",
+      "category": "Resource reliability defect",
+      "origin": "Runtime Safety, Memory Management and Reliability",
+      "contributors": [],
+      "date_first_identified": "2026-11-30",
+      "first_cycle": "002",
+      "revision": "2dedb67c3a01290f8b368f8b0b62d8f35063a555",
+      "affected_components": [
+        "tensor budgets",
+        "workspace cache",
+        "C copy and native tensors"
+      ],
+      "source_locations": [
+        "src/buffer.c:93 owned budget accounting",
+        "src/host.c:332 host allocation"
+      ],
+      "description": "Tensor allocation overcommits a budget before clearing idle workspace. Constrained scientific workloads can exceed the cap with no reliable telemetry.",
+      "expected": "Owned payload plus idle workspace remains within the documented cap throughout allocation.",
+      "observed": "At a 524,288-byte cap, allocator events show 1,048,576 live payload/workspace bytes on candidate and 524,288 on baseline. Candidate counter still reports 524,288.",
+      "evidence_classification": "Experimentally reproduced with traced scope.",
+      "evidence": [
+        "cycles/002/RUNTIME_SAFETY.md",
+        "cycles/002/SUMMARY.md"
+      ],
+      "reproduction": "Follow the bounded reproducer and comparison in cycles/002/RUNTIME_SAFETY.md.",
+      "consequences": "Constrained scientific workloads can exceed the cap with no reliable telemetry.",
+      "severity": "High",
+      "confidence": "High",
+      "release_blocking": "Yes for merge and stable tensor budget accounting",
+      "recommendation": "Trim cache or reserve capacity before allocating payload and preserve recoverable allocation ownership.",
+      "alternatives": [
+        "Introduce an explicit reservation and rollback protocol with observable transient budget charges."
+      ],
+      "tradeoffs": "Early trimming may discard reusable cache if an allocation later fails. The public failure/state contract must describe any change.",
+      "implementation_complexity": "Medium",
+      "dependencies": [
+        "SAFE-0003"
+      ],
+      "architecture": "Preserve the approved public contract and budget rules.",
+      "compatibility": "Preserve approved API shape and documented behavior, with any contract changes explicitly approved.",
+      "migration": "No mandatory migration expected for a corrective change.",
+      "proposed_validation": "Repeat allocator event recording through C tensor copy and ordinary NumC allocation, including actual peak, normal/stress GC and injected allocation faults.",
+      "acceptance_criteria": "Actual live payload/cache stays within the cap throughout both original paths. Counters and documented ownership agree after success and failure.",
+      "owner_approval_required": false,
+      "status": "Open",
+      "history": [
+        {
+          "cycle": "002",
+          "date": "2026-11-30",
+          "revision": "2dedb67c3a01290f8b368f8b0b62d8f35063a555",
+          "event": "First recorded by the independent board."
+        }
+      ],
+      "implementation_references": [],
+      "independent_verification": []
+    },
+    {
+      "id": "HPC-0005",
+      "title": "Asymmetric MPI halo exchange can hang on a single host",
+      "category": "Reliability defect",
+      "origin": "High-Performance Computing and Resource Optimization",
+      "contributors": [],
+      "date_first_identified": "2026-11-30",
+      "first_cycle": "002",
+      "revision": "2dedb67c3a01290f8b368f8b0b62d8f35063a555",
+      "affected_components": [
+        "dist.spmv",
+        "halo transport",
+        "Open MPI"
+      ],
+      "source_locations": [
+        "src/dist.c:470–500 halo buffers",
+        "Open MPI 5.0.7 libnbc pointer alias in-place check"
+      ],
+      "description": "Asymmetric MPI halo exchange can hang on a single host. A valid scientific job can hang even on a qualifying single-host deployment.",
+      "expected": "Both ranks complete a valid triangular distributed 2×2 matrix-vector product and obtain local components 8 and -8.",
+      "observed": "Baseline and candidate hang on the rank expecting one value; a send-only rank returns -8. Distinct-buffer controls with the same collective counts complete.",
+      "evidence_classification": "Experimentally reproduced with traced scope.",
+      "evidence": [
+        "cycles/002/HPC.md",
+        "cycles/002/SUMMARY.md"
+      ],
+      "reproduction": "Follow the bounded reproducer and comparison in cycles/002/HPC.md.",
+      "consequences": "A valid scientific job can hang even on a qualifying single-host deployment.",
+      "severity": "High",
+      "confidence": "High",
+      "release_blocking": "Yes for merge and qualified optional single-host MPI",
+      "recommendation": "Preserve distinct valid send/receive buffer locations for asymmetric and zero-count participants, and enter the collective consistently.",
+      "alternatives": [
+        "Use a transport abstraction or bounded point-to-point plan with equivalent completion guarantees."
+      ],
+      "tradeoffs": "Changes must preserve halo bounds, empty participants, progress and cancellation semantics.",
+      "implementation_complexity": "Medium",
+      "dependencies": [
+        "HPC-0003"
+      ],
+      "architecture": "Preserve the approved public contract and budget rules.",
+      "compatibility": "Preserve approved API shape and documented behavior, with any contract changes explicitly approved.",
+      "migration": "No mandatory migration expected for a corrective change.",
+      "proposed_validation": "Exercise one-way, isolated and bidirectional exchanges with exact oracle, hard deadline and existing two- and four-rank regressions.",
+      "acceptance_criteria": "Both ranks return exact expected results within the deadline with boxed, packed and mixed ingress. Document provider scope; physical multi-node remains owner-deferred.",
+      "owner_approval_required": false,
+      "status": "Open",
+      "history": [
+        {
+          "cycle": "002",
+          "date": "2026-11-30",
+          "revision": "2dedb67c3a01290f8b368f8b0b62d8f35063a555",
+          "event": "First recorded by the independent board."
+        }
+      ],
+      "implementation_references": [],
+      "independent_verification": []
+    },
+    {
+      "id": "HPC-0006",
+      "title": "Verified dense LSQR remains above the roadmap performance target",
+      "category": "Performance defect",
+      "origin": "High-Performance Computing and Resource Optimization",
+      "contributors": [],
+      "date_first_identified": "2026-11-30",
+      "first_cycle": "002",
+      "revision": "2dedb67c3a01290f8b368f8b0b62d8f35063a555",
+      "affected_components": [
+        "LSQR",
+        "compensated transpose",
+        "least-squares verification"
+      ],
+      "source_locations": [
+        "src/linop.c transpose paths",
+        "src/least_squares.c residual evaluation"
+      ],
+      "description": "Verified dense LSQR remains above the roadmap performance target. Ordinary scientific solves now cost substantially more on the measured host even at equal solution quality.",
+      "expected": "An unexplained median regression above 10% is investigated at equivalent accuracy and work.",
+      "observed": "Eight 160×64 dense solves take 47.6 ms median on candidate and 10.8 ms on exact baseline, 4.43×, with 40 iterations and verified accuracy on both.",
+      "evidence_classification": "Experimentally reproduced with traced scope.",
+      "evidence": [
+        "cycles/002/SUMMARY.md"
+      ],
+      "reproduction": "Follow the bounded reproducer and comparison in cycles/002/SUMMARY.md.",
+      "consequences": "Ordinary scientific solves now cost substantially more on the measured host even at equal solution quality.",
+      "severity": "Medium",
+      "confidence": "High",
+      "release_blocking": "Open for performance qualification; roadmap allows a documented justified exception",
+      "recommendation": "Keep credible certification and optimize or document an evidence-backed exception approved at release qualification.",
+      "alternatives": [
+        "Use a fast checked path with selective fallback for ill-conditioned or cancellation-sensitive iterations."
+      ],
+      "tradeoffs": "Some extra cost is warranted for correctness. Equivalence and workspace must be measured before changing iteration or tolerance policy.",
+      "implementation_complexity": "High",
+      "dependencies": [
+        "NUM-0002"
+      ],
+      "architecture": "Preserve the approved public contract and budget rules.",
+      "compatibility": "Preserve approved API shape and documented behavior, with any contract changes explicitly approved.",
+      "migration": "No mandatory migration expected for a corrective change.",
+      "proposed_validation": "Repeat alternating pinned runs at exact baseline/candidate, include ordinary/cancellation and multiple shapes, record accuracy and resource overhead.",
+      "acceptance_criteria": "Meet the documented target on qualified hardware or record the justified, measured exception without weakening correctness.",
+      "owner_approval_required": false,
+      "status": "Open",
+      "history": [
+        {
+          "cycle": "002",
+          "date": "2026-11-30",
+          "revision": "2dedb67c3a01290f8b368f8b0b62d8f35063a555",
+          "event": "First recorded by the independent board."
+        }
+      ],
+      "implementation_references": [],
+      "independent_verification": []
+    },
+    {
+      "id": "HPC-0007",
+      "title": "Empty GEMM leaves previous worker observation despite a stale documentation promise",
+      "category": "Documentation defect",
+      "origin": "High-Performance Computing and Resource Optimization",
+      "contributors": [],
+      "date_first_identified": "2026-11-30",
+      "first_cycle": "002",
+      "revision": "2dedb67c3a01290f8b368f8b0b62d8f35063a555",
+      "affected_components": [
+        "compute.cpu",
+        "empty eager GEMM"
+      ],
+      "source_locations": [
+        "research/implemented/transforms-and-kernels.md:76",
+        "src/dense_gemm.c worker observation"
+      ],
+      "description": "Empty GEMM leaves previous worker observation despite a stale documentation promise. Pre-freeze callers can misread a stale worker observation as pertaining to the latest empty call.",
+      "expected": "The worker observation documents when an empty product updates its value.",
+      "observed": "The current field retains unknown or the previous two-worker product. The existing prose says an empty eager product records one.",
+      "evidence_classification": "Experimentally reproduced with traced scope.",
+      "evidence": [
+        "cycles/002/HPC.md",
+        "cycles/002/SUMMARY.md"
+      ],
+      "reproduction": "Follow the bounded reproducer and comparison in cycles/002/HPC.md.",
+      "consequences": "Pre-freeze callers can misread a stale worker observation as pertaining to the latest empty call.",
+      "severity": "Low",
+      "confidence": "High",
+      "release_blocking": "No",
+      "recommendation": "Document last executed nonempty packed product semantics or explicitly represent the empty event.",
+      "alternatives": [
+        "Update the field on an empty product with a distinct no-work value."
+      ],
+      "tradeoffs": "A documentation clarification preserves callers; an explicit value is clearer but changes what a caller observes.",
+      "implementation_complexity": "Low",
+      "dependencies": [
+        "HPC-0001"
+      ],
+      "architecture": "Preserve the approved public contract and budget rules.",
+      "compatibility": "Preserve approved API shape and documented behavior, with any contract changes explicitly approved.",
+      "migration": "No mandatory migration expected for a corrective change.",
+      "proposed_validation": "Run empty-first and nonempty-then-empty cases in native and CBLAS configurations.",
+      "acceptance_criteria": "Documentation and observed worker-field state agree in both sequences.",
+      "owner_approval_required": false,
+      "status": "Open",
+      "history": [
+        {
+          "cycle": "002",
+          "date": "2026-11-30",
+          "revision": "2dedb67c3a01290f8b368f8b0b62d8f35063a555",
+          "event": "First recorded by the independent board."
+        }
+      ],
+      "implementation_references": [],
+      "independent_verification": []
+    },
+    {
+      "id": "LANG-0004",
+      "title": "Host-directed rounding changes inexact source literal values",
+      "category": "Language consistency defect",
+      "origin": "Programming Language and Compiler Engineering",
+      "contributors": [],
+      "date_first_identified": "2026-11-30",
+      "first_cycle": "002",
+      "revision": "2dedb67c3a01290f8b368f8b0b62d8f35063a555",
+      "affected_components": [
+        "source lexer",
+        "host FENV",
+        "embedding"
+      ],
+      "source_locations": [
+        "src/lexer.c decimal conversion",
+        "src/numeric_locale.c numeric_strtod"
+      ],
+      "description": "Host-directed rounding changes inexact source literal values. Identical source can translate to different Float64 bits when host-directed arithmetic is otherwise intentional.",
+      "expected": "Embedding documentation specifies how inexact source literals round under a caller-directed mode.",
+      "observed": "The exact midpoint 1+2^-53 decodes to 1 with FE_DOWNWARD and the next value with FE_UPWARD in both revisions. Machine text independently ties to even and preserves ambient mode.",
+      "evidence_classification": "Experimentally reproduced with traced scope.",
+      "evidence": [
+        "cycles/002/LANGUAGE.md",
+        "cycles/002/SUMMARY.md"
+      ],
+      "reproduction": "Follow the bounded reproducer and comparison in cycles/002/LANGUAGE.md.",
+      "consequences": "Identical source can translate to different Float64 bits when host-directed arithmetic is otherwise intentional.",
+      "severity": "Medium",
+      "confidence": "High",
+      "release_blocking": "No for default-nearest qualification; document or decide before freeze",
+      "recommendation": "Define nearest-even for source literals while preserving caller fenv, or explicitly specify ambient rounding.",
+      "alternatives": [
+        "Qualify only the default-nearest source semantics for 1.0 and document the ambient limit."
+      ],
+      "tradeoffs": "A fixed conversion simplifies reproducibility. Directed-mode users may expect arithmetic and parsing to follow the same policy.",
+      "implementation_complexity": "Medium",
+      "dependencies": [
+        "LANG-0001"
+      ],
+      "architecture": "Preserve the approved public contract and budget rules.",
+      "compatibility": "Preserve approved API shape and documented behavior, with any contract changes explicitly approved.",
+      "migration": "No mandatory migration expected for a corrective change.",
+      "proposed_validation": "Repeat the exact midpoint and neighboring decimals in static and shared C embedding with bit/flag checks.",
+      "acceptance_criteria": "Approved semantics are documented and independently reproduced across supported embedding configurations.",
+      "owner_approval_required": true,
+      "status": "Awaiting owner decision",
+      "history": [
+        {
+          "cycle": "002",
+          "date": "2026-11-30",
+          "revision": "2dedb67c3a01290f8b368f8b0b62d8f35063a555",
+          "event": "First recorded by the independent board."
+        }
+      ],
+      "implementation_references": [],
+      "independent_verification": []
+    },
+    {
+      "id": "DX-0005",
+      "title": "Default clean build embeds the checkout path in release binary identity",
+      "category": "Build reproducibility gap",
+      "origin": "Scientific Developer Experience, Documentation and Interoperability",
+      "contributors": [],
+      "date_first_identified": "2026-11-30",
+      "first_cycle": "002",
+      "revision": "2dedb67c3a01290f8b368f8b0b62d8f35063a555",
+      "affected_components": [
+        "C11 build",
+        "packaging",
+        "replay artifact identity"
+      ],
+      "source_locations": [
+        "Makefile default debug flags",
+        "ELF DW_AT_comp_dir"
+      ],
+      "description": "Default clean build embeds the checkout path in release binary identity. Default binaries lack stable artifact identity across source directory moves.",
+      "expected": "The canonical release build recipe has independent reproducible artifact evidence from isolated source paths.",
+      "observed": "Same source and default flags produce distinct ELF hashes; the embedded debug compile directory differs between archive and checkout builds.",
+      "evidence_classification": "Experimentally reproduced with traced scope.",
+      "evidence": [
+        "cycles/002/DEVELOPER_EXPERIENCE.md",
+        "cycles/002/SUMMARY.md"
+      ],
+      "reproduction": "Follow the bounded reproducer and comparison in cycles/002/DEVELOPER_EXPERIENCE.md.",
+      "consequences": "Default binaries lack stable artifact identity across source directory moves.",
+      "severity": "Medium",
+      "confidence": "High",
+      "release_blocking": "Yes for the reproducible-build release gate; no independent merge blocker",
+      "recommendation": "Specify and validate a canonical release recipe with mapped build prefixes or separate debug delivery.",
+      "alternatives": [
+        "Use assembly or strip controls only when their exact provenance and compatibility are specified."
+      ],
+      "tradeoffs": "Debug path trade-offs should preserve usable release diagnostics and a repeatable artifact definition.",
+      "implementation_complexity": "Medium",
+      "dependencies": [
+        "DX-0001"
+      ],
+      "architecture": "Preserve the approved public contract and budget rules.",
+      "compatibility": "Preserve approved API shape and documented behavior, with any contract changes explicitly approved.",
+      "migration": "No mandatory migration expected for a corrective change.",
+      "proposed_validation": "Build the same pinned source twice from separate directories using the canonical recipe; compare executable, header, libraries and package digests.",
+      "acceptance_criteria": "Reproducible artifacts for declared platforms match under agreed build inputs, or any intentionally variable fields are explicitly defined and justified.",
+      "owner_approval_required": false,
+      "status": "Open",
+      "history": [
+        {
+          "cycle": "002",
+          "date": "2026-11-30",
+          "revision": "2dedb67c3a01290f8b368f8b0b62d8f35063a555",
+          "event": "First recorded by the independent board."
         }
       ],
       "implementation_references": [],

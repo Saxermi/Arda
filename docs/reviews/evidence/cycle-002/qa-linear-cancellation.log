@@ -1,0 +1,10 @@
+Exact absolute residual: 2
+0 0 nae nae
+report published
+1 0 nae nae
+report published
+2 0 nae nae
+report published
+linear-0.json {'trace': None, 'verification_checked': True, 'verification': {'criterion': 'absolute_l2', 'kind': 'arda.verification', 'verified': True, 'schema': 1, 'residual': 0, 'tolerance': 1e-10, 'source': 'recomputed_residual', 'precision': 'float64', 'units': 'rhs', 'ranks': 1, 'backend': 'portable'}, 'verification_source': 'native_receipt'}
+linear-1.json {'trace': None, 'verification_checked': True, 'verification': {'criterion': 'absolute_l2', 'kind': 'arda.verification', 'verified': True, 'schema': 1, 'residual': 0, 'tolerance': 1e-10, 'source': 'recomputed_residual', 'precision': 'float64', 'units': 'rhs', 'ranks': 1, 'backend': 'portable'}, 'verification_source': 'native_receipt'}
+linear-2.json {'trace': None, 'verification_checked': True, 'verification': {'criterion': 'absolute_l2', 'kind': 'arda.verification', 'verified': True, 'schema': 1, 'residual': 0, 'tolerance': 1e-10, 'source': 'recomputed_residual', 'precision': 'float64', 'units': 'rhs', 'ranks': 1, 'backend': 'portable'}, 'verification_source': 'native_receipt'}

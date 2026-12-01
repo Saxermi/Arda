@@ -1,0 +1,113 @@
+Dispersion observed: (inf, 0.0, 0.8889973958333334, 0.8889973958333334, 1.3333333333333333, 0.8888888888888888, inf, 0.0, inf, 0.8888888888888888, 0.8888888888888888) ['nae', 'finite-rejected']
+Dispersion references: (1e+200, 1e-200, 0.8888888888888888, 0.8888888888888888, 1.3333333333333333, 0.8888888888888888, 1.7976931348623157e+308, 5e-324, inf, 0.8888888888888888, 0.8888888888888888)
+NUM-0001 statistics: False
+2^33/order1 NumC lsqr nae least_squares 1 transpose 1.0 x 0.3333332433348793 exact 0.3333333333333333 primal 1.0 1.0 normal 0.0 2.6999536212324315e-07
+2^33/order1 NumC lsmr nae least_squares 1 transpose 1.0 x 0.3333332433348793 exact 0.3333333333333333 primal 1.0 1.0 normal 0.0 2.6999536212324315e-07
+2^33/order1 typed lsqr law numerical_breakdown 1 transpose 1.0 x 0.33333333333596205 exact 0.3333333333333333 primal 1.0 1.0 normal 3.175809979438782e-07 7.886136188517412e-12
+2^33/order1 typed lsmr law numerical_breakdown 1 transpose 1.0 x 0.33333333333596205 exact 0.3333333333333333 primal 1.0 1.0 normal 3.175809979438782e-07 7.886136188517412e-12
+2^33/order1 CSR lsqr nae least_squares 1 transpose 1.0 x 0.3333332433348793 exact 0.3333333333333333 primal 1.0 1.0 normal 0.0 2.6999536212324315e-07
+2^33/order1 CSR lsmr nae least_squares 1 transpose 1.0 x 0.3333332433348793 exact 0.3333333333333333 primal 1.0 1.0 normal 0.0 2.6999536212324315e-07
+2^33/order2 NumC lsqr law numerical_breakdown 1 transpose 1.0 x 0.33333333333333337 exact 0.3333333333333333 primal 1.0 1.0 normal 3.1789143883909077e-07 1.1102230246251565e-16
+2^33/order2 NumC lsmr law numerical_breakdown 1 transpose 1.0 x 0.33333333333333337 exact 0.3333333333333333 primal 1.0 1.0 normal 3.1789143883909077e-07 1.1102230246251565e-16
+2^33/order2 typed lsqr law numerical_breakdown 1 transpose 1.0 x 0.33333333333333337 exact 0.3333333333333333 primal 1.0 1.0 normal 3.1789143883909077e-07 1.1102230246251565e-16
+2^33/order2 typed lsmr law numerical_breakdown 1 transpose 1.0 x 0.33333333333333337 exact 0.3333333333333333 primal 1.0 1.0 normal 3.1789143883909077e-07 1.1102230246251565e-16
+2^33/order2 CSR lsqr law numerical_breakdown 1 transpose 1.0 x 0.33333333333333337 exact 0.3333333333333333 primal 1.0 1.0 normal 3.1789143883909077e-07 1.1102230246251565e-16
+2^33/order2 CSR lsmr law numerical_breakdown 1 transpose 1.0 x 0.33333333333333337 exact 0.3333333333333333 primal 1.0 1.0 normal 3.1789143883909077e-07 1.1102230246251565e-16
+2^33/order3 NumC lsqr nae least_squares 1 transpose 1.0 x 0.3333332433348793 exact 0.3333333333333333 primal 1.0 1.0 normal 0.0 2.6999536212324315e-07
+2^33/order3 NumC lsmr nae least_squares 1 transpose 1.0 x 0.3333332433348793 exact 0.3333333333333333 primal 1.0 1.0 normal 0.0 2.6999536212324315e-07
+2^33/order3 typed lsqr law numerical_breakdown 1 transpose 1.0 x 0.33333333333596205 exact 0.3333333333333333 primal 1.0 1.0 normal 3.175809979438782e-07 7.886136188517412e-12
+2^33/order3 typed lsmr law numerical_breakdown 1 transpose 1.0 x 0.33333333333596205 exact 0.3333333333333333 primal 1.0 1.0 normal 3.175809979438782e-07 7.886136188517412e-12
+2^33/order3 CSR lsqr nae least_squares 1 transpose 1.0 x 0.3333332433348793 exact 0.3333333333333333 primal 1.0 1.0 normal 0.0 2.6999536212324315e-07
+2^33/order3 CSR lsmr nae least_squares 1 transpose 1.0 x 0.3333332433348793 exact 0.3333333333333333 primal 1.0 1.0 normal 0.0 2.6999536212324315e-07
+2^33/order4 NumC lsqr nae least_squares 1 transpose 1.0 x 0.3333332433348793 exact 0.3333333333333333 primal 1.0 1.0 normal 0.0 2.6999536212324315e-07
+2^33/order4 NumC lsmr nae least_squares 1 transpose 1.0 x 0.3333332433348793 exact 0.3333333333333333 primal 1.0 1.0 normal 0.0 2.6999536212324315e-07
+2^33/order4 typed lsqr law numerical_breakdown 1 transpose 1.0 x 0.33333333333596205 exact 0.3333333333333333 primal 1.0 1.0 normal 3.180466592311859e-07 7.886136188517412e-12
+2^33/order4 typed lsmr law numerical_breakdown 1 transpose 1.0 x 0.33333333333596205 exact 0.3333333333333333 primal 1.0 1.0 normal 3.180466592311859e-07 7.886136188517412e-12
+2^33/order4 CSR lsqr nae least_squares 1 transpose 1.0 x 0.3333332433348793 exact 0.3333333333333333 primal 1.0 1.0 normal 0.0 2.6999536212324315e-07
+2^33/order4 CSR lsmr nae least_squares 1 transpose 1.0 x 0.3333332433348793 exact 0.3333333333333333 primal 1.0 1.0 normal 0.0 2.6999536212324315e-07
+2^33/order5 NumC lsqr law numerical_breakdown 1 transpose 1.0 x 0.33333333333333337 exact 0.3333333333333333 primal 1.0 1.0 normal 3.1789143883909077e-07 1.1102230246251565e-16
+2^33/order5 NumC lsmr law numerical_breakdown 1 transpose 1.0 x 0.33333333333333337 exact 0.3333333333333333 primal 1.0 1.0 normal 3.1789143883909077e-07 1.1102230246251565e-16
+2^33/order5 typed lsqr law numerical_breakdown 1 transpose 1.0 x 0.33333333333333337 exact 0.3333333333333333 primal 1.0 1.0 normal 3.1789143883909077e-07 1.1102230246251565e-16
+2^33/order5 typed lsmr law numerical_breakdown 1 transpose 1.0 x 0.33333333333333337 exact 0.3333333333333333 primal 1.0 1.0 normal 3.1789143883909077e-07 1.1102230246251565e-16
+2^33/order5 CSR lsqr law numerical_breakdown 1 transpose 1.0 x 0.33333333333333337 exact 0.3333333333333333 primal 1.0 1.0 normal 3.1789143883909077e-07 1.1102230246251565e-16
+2^33/order5 CSR lsmr law numerical_breakdown 1 transpose 1.0 x 0.33333333333333337 exact 0.3333333333333333 primal 1.0 1.0 normal 3.1789143883909077e-07 1.1102230246251565e-16
+2^33/order6 NumC lsqr nae least_squares 1 transpose 1.0 x 0.3333332433348793 exact 0.3333333333333333 primal 1.0 1.0 normal 0.0 2.6999536212324315e-07
+2^33/order6 NumC lsmr nae least_squares 1 transpose 1.0 x 0.3333332433348793 exact 0.3333333333333333 primal 1.0 1.0 normal 0.0 2.6999536212324315e-07
+2^33/order6 typed lsqr law numerical_breakdown 1 transpose 1.0 x 0.33333333333596205 exact 0.3333333333333333 primal 1.0 1.0 normal 3.180466592311859e-07 7.886136188517412e-12
+2^33/order6 typed lsmr law numerical_breakdown 1 transpose 1.0 x 0.33333333333596205 exact 0.3333333333333333 primal 1.0 1.0 normal 3.180466592311859e-07 7.886136188517412e-12
+2^33/order6 CSR lsqr nae least_squares 1 transpose 1.0 x 0.3333332433348793 exact 0.3333333333333333 primal 1.0 1.0 normal 0.0 2.6999536212324315e-07
+2^33/order6 CSR lsmr nae least_squares 1 transpose 1.0 x 0.3333332433348793 exact 0.3333333333333333 primal 1.0 1.0 normal 0.0 2.6999536212324315e-07
+2^53/order1 NumC lsqr nae least_squares 1 transpose 0.0 x 0.47140452079103173 exact 0.3333333333333333 primal 1.0 1.0 normal 0.0 0.4142135623730952
+2^53/order1 NumC lsmr nae least_squares 1 transpose 0.0 x 0.47140452079103173 exact 0.3333333333333333 primal 1.0 1.0 normal 0.0 0.4142135623730952
+2^53/order1 typed lsqr law numerical_breakdown 1 transpose 1.0 x 0.3332977275905341 exact 0.3333333333333333 primal 1.0 1.0 normal 0.6669921875 0.00010681722839767094
+2^53/order1 typed lsmr law numerical_breakdown 1 transpose 1.0 x 0.3332977275905341 exact 0.3333333333333333 primal 1.0 1.0 normal 0.6669921875 0.00010681722839767094
+2^53/order1 CSR lsqr nae least_squares 1 transpose 0.0 x 0.47140452079103173 exact 0.3333333333333333 primal 1.0 1.0 normal 0.0 0.4142135623730952
+2^53/order1 CSR lsmr nae least_squares 1 transpose 0.0 x 0.47140452079103173 exact 0.3333333333333333 primal 1.0 1.0 normal 0.0 0.4142135623730952
+2^53/order2 NumC lsqr law numerical_breakdown 1 transpose 1.0 x 0.33333333333333337 exact 0.3333333333333333 primal 1.0 1.0 normal 0.6666666666666666 1.1102230246251565e-16
+2^53/order2 NumC lsmr law numerical_breakdown 1 transpose 1.0 x 0.33333333333333337 exact 0.3333333333333333 primal 1.0 1.0 normal 0.6666666666666666 1.1102230246251565e-16
+2^53/order2 typed lsqr law numerical_breakdown 1 transpose 1.0 x 0.33333333333333337 exact 0.3333333333333333 primal 1.0 1.0 normal 0.6666666666666666 1.1102230246251565e-16
+2^53/order2 typed lsmr law numerical_breakdown 1 transpose 1.0 x 0.33333333333333337 exact 0.3333333333333333 primal 1.0 1.0 normal 0.6666666666666666 1.1102230246251565e-16
+2^53/order2 CSR lsqr law numerical_breakdown 1 transpose 1.0 x 0.33333333333333337 exact 0.3333333333333333 primal 1.0 1.0 normal 0.6666666666666666 1.1102230246251565e-16
+2^53/order2 CSR lsmr law numerical_breakdown 1 transpose 1.0 x 0.33333333333333337 exact 0.3333333333333333 primal 1.0 1.0 normal 0.6666666666666666 1.1102230246251565e-16
+2^53/order3 NumC lsqr nae least_squares 1 transpose 0.0 x 0.47140452079103173 exact 0.3333333333333333 primal 1.0 1.0 normal 0.0 0.4142135623730952
+2^53/order3 NumC lsmr nae least_squares 1 transpose 0.0 x 0.47140452079103173 exact 0.3333333333333333 primal 1.0 1.0 normal 0.0 0.4142135623730952
+2^53/order3 typed lsqr law numerical_breakdown 1 transpose 1.0 x 0.3332977275905341 exact 0.3333333333333333 primal 1.0 1.0 normal 0.6669921875 0.00010681722839767094
+2^53/order3 typed lsmr law numerical_breakdown 1 transpose 1.0 x 0.3332977275905341 exact 0.3333333333333333 primal 1.0 1.0 normal 0.6669921875 0.00010681722839767094
+2^53/order3 CSR lsqr nae least_squares 1 transpose 0.0 x 0.47140452079103173 exact 0.3333333333333333 primal 1.0 1.0 normal 0.0 0.4142135623730952
+2^53/order3 CSR lsmr nae least_squares 1 transpose 0.0 x 0.47140452079103173 exact 0.3333333333333333 primal 1.0 1.0 normal 0.0 0.4142135623730952
+2^53/order4 NumC lsqr law numerical_breakdown 1 transpose 1.0 x 0.47140452079103173 exact 0.3333333333333333 primal 1.0 1.0 normal 1.0 0.4142135623730952
+2^53/order4 NumC lsmr law numerical_breakdown 1 transpose 1.0 x 0.47140452079103173 exact 0.3333333333333333 primal 1.0 1.0 normal 1.0 0.4142135623730952
+2^53/order4 typed lsqr law numerical_breakdown 1 transpose 1.0 x 0.3332977275905341 exact 0.3333333333333333 primal 1.0 1.0 normal 0.66650390625 0.00010681722839767094
+2^53/order4 typed lsmr law numerical_breakdown 1 transpose 1.0 x 0.3332977275905341 exact 0.3333333333333333 primal 1.0 1.0 normal 0.66650390625 0.00010681722839767094
+2^53/order4 CSR lsqr law numerical_breakdown 1 transpose 1.0 x 0.47140452079103173 exact 0.3333333333333333 primal 1.0 1.0 normal 1.0 0.4142135623730952
+2^53/order4 CSR lsmr law numerical_breakdown 1 transpose 1.0 x 0.47140452079103173 exact 0.3333333333333333 primal 1.0 1.0 normal 1.0 0.4142135623730952
+2^53/order5 NumC lsqr law numerical_breakdown 1 transpose 1.0 x 0.33333333333333337 exact 0.3333333333333333 primal 1.0 1.0 normal 0.6666666666666666 1.1102230246251565e-16
+2^53/order5 NumC lsmr law numerical_breakdown 1 transpose 1.0 x 0.33333333333333337 exact 0.3333333333333333 primal 1.0 1.0 normal 0.6666666666666666 1.1102230246251565e-16
+2^53/order5 typed lsqr law numerical_breakdown 1 transpose 1.0 x 0.33333333333333337 exact 0.3333333333333333 primal 1.0 1.0 normal 0.6666666666666666 1.1102230246251565e-16
+2^53/order5 typed lsmr law numerical_breakdown 1 transpose 1.0 x 0.33333333333333337 exact 0.3333333333333333 primal 1.0 1.0 normal 0.6666666666666666 1.1102230246251565e-16
+2^53/order5 CSR lsqr law numerical_breakdown 1 transpose 1.0 x 0.33333333333333337 exact 0.3333333333333333 primal 1.0 1.0 normal 0.6666666666666666 1.1102230246251565e-16
+2^53/order5 CSR lsmr law numerical_breakdown 1 transpose 1.0 x 0.33333333333333337 exact 0.3333333333333333 primal 1.0 1.0 normal 0.6666666666666666 1.1102230246251565e-16
+2^53/order6 NumC lsqr law numerical_breakdown 1 transpose 1.0 x 0.47140452079103173 exact 0.3333333333333333 primal 1.0 1.0 normal 1.0 0.4142135623730952
+2^53/order6 NumC lsmr law numerical_breakdown 1 transpose 1.0 x 0.47140452079103173 exact 0.3333333333333333 primal 1.0 1.0 normal 1.0 0.4142135623730952
+2^53/order6 typed lsqr law numerical_breakdown 1 transpose 1.0 x 0.3332977275905341 exact 0.3333333333333333 primal 1.0 1.0 normal 0.66650390625 0.00010681722839767094
+2^53/order6 typed lsmr law numerical_breakdown 1 transpose 1.0 x 0.3332977275905341 exact 0.3333333333333333 primal 1.0 1.0 normal 0.66650390625 0.00010681722839767094
+2^53/order6 CSR lsqr law numerical_breakdown 1 transpose 1.0 x 0.47140452079103173 exact 0.3333333333333333 primal 1.0 1.0 normal 1.0 0.4142135623730952
+2^53/order6 CSR lsmr law numerical_breakdown 1 transpose 1.0 x 0.47140452079103173 exact 0.3333333333333333 primal 1.0 1.0 normal 1.0 0.4142135623730952
+Permutations: 0/72 acceptance, 24 false certificates, maximum metric differences 0.0, 0.6668853702716023
+NUM-0002 permutations: False
+three-scale NumC lsqr nae least_squares 0 transpose 0.0 x 0.0 exact 0.2 primal 1.0 1.0 normal 0.0 1.0
+three-scale NumC lsmr nae least_squares 0 transpose 0.0 x 0.0 exact 0.2 primal 1.0 1.0 normal 0.0 1.0
+three-scale typed lsqr nae least_squares 0 transpose 0.0 x 0.0 exact 0.2 primal 1.0 1.0 normal 0.0 1.0
+three-scale typed lsmr nae least_squares 0 transpose 0.0 x 0.0 exact 0.2 primal 1.0 1.0 normal 0.0 1.0
+three-scale CSR lsqr nae least_squares 0 transpose 0.0 x 0.0 exact 0.2 primal 1.0 1.0 normal 0.0 1.0
+three-scale CSR lsmr nae least_squares 0 transpose 0.0 x 0.0 exact 0.2 primal 1.0 1.0 normal 0.0 1.0
+Three-scale cancellation refused: False
+NUM-0002 inconclusive case: False
+Spectral observed: (0.0, 0.0, 0.0) ['error domain', 'error domain', 'error domain', 'domain']
+Spectral references: null-mode 1.7554167342883506e-17 wrong-mode 0.16666666666666666
+NUM-0003 spectral: False
+IFFT observed: (inf, inf, 0.0, 0.0, inf, inf, 5e-324, 5e-324, 5e-324, 0.0, 5e-324, 0.0)
+IFFT exact references: (1.7976931348623157e+308, 1.7976931348623157e+308, 0, 0, 1.7976931348623157e+308, 1.7976931348623157e+308, 5e-324, 5e-324, 5e-324, 5e-324, 5e-324, 5e-324)
+NUM-0004 IFFT controls and reordered cancellation: (False, False)
+Exact real bin scale relative to DBL_MAX: (1+sqrt(2))/2
+Out-of-range result and status: (nan,) ['returned']
+IFFT IEEE overflow at an unrepresentable exact bin: False
+scalar-1e-200 NumC lsqr nae converged 1 transpose 0.0 x 1.0 exact 1.0 primal 0.0 0.0 normal 0.0 0.0
+scalar-1e-200 NumC lsmr nae converged 1 transpose 0.0 x 1.0 exact 1.0 primal 0.0 0.0 normal 0.0 0.0
+scalar-1e-200 typed lsqr nae converged 1 transpose 0.0 x 1.0 exact 1.0 primal 0.0 0.0 normal 0.0 0.0
+scalar-1e-200 typed lsmr nae converged 1 transpose 0.0 x 1.0 exact 1.0 primal 0.0 0.0 normal 0.0 0.0
+scalar-1e-200 CSR lsqr nae converged 1 transpose 0.0 x 1.0 exact 1.0 primal 0.0 0.0 normal 0.0 0.0
+scalar-1e-200 CSR lsmr nae converged 1 transpose 0.0 x 1.0 exact 1.0 primal 0.0 0.0 normal 0.0 0.0
+scalar-1.0 NumC lsqr nae converged 1 transpose 1.0 x 1.0 exact 1.0 primal 0.0 0.0 normal 0.0 0.0
+scalar-1.0 NumC lsmr nae converged 1 transpose 1.0 x 1.0 exact 1.0 primal 0.0 0.0 normal 0.0 0.0
+scalar-1.0 typed lsqr nae converged 1 transpose 1.0 x 1.0 exact 1.0 primal 0.0 0.0 normal 0.0 0.0
+scalar-1.0 typed lsmr nae converged 1 transpose 1.0 x 1.0 exact 1.0 primal 0.0 0.0 normal 0.0 0.0
+scalar-1.0 CSR lsqr nae converged 1 transpose 1.0 x 1.0 exact 1.0 primal 0.0 0.0 normal 0.0 0.0
+scalar-1.0 CSR lsmr nae converged 1 transpose 1.0 x 1.0 exact 1.0 primal 0.0 0.0 normal 0.0 0.0
+scalar-1e+200 NumC lsqr error domain - transpose inf x 0.0 exact 1.0 primal 0.0 1.0 normal 0.0 1.0
+scalar-1e+200 NumC lsmr error domain - transpose inf x 0.0 exact 1.0 primal 0.0 1.0 normal 0.0 1.0
+scalar-1e+200 typed lsqr error domain - transpose inf x 0.0 exact 1.0 primal 0.0 1.0 normal 0.0 1.0
+scalar-1e+200 typed lsmr error domain - transpose inf x 0.0 exact 1.0 primal 0.0 1.0 normal 0.0 1.0
+scalar-1e+200 CSR lsqr error domain - transpose inf x 0.0 exact 1.0 primal 0.0 1.0 normal 0.0 1.0
+scalar-1e+200 CSR lsmr error domain - transpose inf x 0.0 exact 1.0 primal 0.0 1.0 normal 0.0 1.0
+New scalar LSQR/LSMR underflow: True

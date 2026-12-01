@@ -1,0 +1,45 @@
+import ad
+import compute as c
+import linalg as la
+import linop as l
+import numc as n
+import sparse as sp
+import tensor as t
+
+let A = t.array([2,-1,3,4,-2,5],"float64",[3,2])
+let S = sp.csr(3,2,[0,2,4,6],[0,1,0,1,0,1],[2,-1,3,4,-2,5])
+t.save("rhs.atn",t.array([2,9,-3,8,1,-2,0.5],"float64"))
+let mapped = t.mmap("rhs.atn")
+let x = t.view(mapped,[2],[-2],2)
+let block = t.view(mapped,[2,2],[-2,-1],3)
+let tx = t.view(mapped,[3],[1],4)
+
+def show(label, f, op, v):
+    try:
+        print(label,t.tolist(f(op,v)))
+    catch e:
+        print(label,e["code"])
+
+show("sparse mapped",sp.matvec,S,x)
+show("eager mapped",l.apply,S,x)
+show("dense mapped block",l.apply,A,block)
+show("dense transpose",l.apply_transpose,A,tx)
+show("CSR transpose",l.apply_transpose,S,tx)
+
+let active = ad.variable(t.array([-3,2],"float64"))
+let y = sp.matvec(S,active)
+print("sparse VJP",t.tolist(ad.vjp(y,active,t.array([1,1,1],"float64"))))
+show("tracked linop",l.apply,S,active)
+try:
+    la.lu(t.array([4,1,1,3],"float64",[2,2]))
+catch e:
+    print("typed LU",e["code"])
+
+collect()
+let initial = c.memory_stats()["tensor_heap_bytes"]
+c.memory_budget(initial+24)
+show("output-only sparse",sp.matvec,S,x)
+collect()
+let initial = c.memory_stats()["tensor_heap_bytes"]
+c.memory_budget(initial+24)
+show("output-only eager",l.apply,S,x)

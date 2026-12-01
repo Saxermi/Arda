@@ -1,0 +1,11 @@
+Candidate 2dedb67c3a01290f8b368f8b0b62d8f35063a555
+Default archive and checkout flags match.
+cc
+-D_XOPEN_SOURCE=700
+-std=c11 -O2 -g -Wall -Wextra -Wpedantic -pthread -fPIC
+
+-lm -pthread
+386d88f07ab35a58e0f145603ab643bc50a56783fffc361b34b878b01857c42e  /workspace/work/arda-dx002.VstRSw/relocated prefix/bin/arda
+    <16>   DW_AT_comp_dir    : (indirect line string, offset: 0): /workspace/work/arda-dx002.VstRSw/source
+c013937123673ec95465d318c9389351ad9fbdc4ab938fa8bf47de137277362c  build/blas0-lapack0-sanitize0/arda
+    <16>   DW_AT_comp_dir    : (indirect line string, offset: 0): /workspace/work/Arda-cycle002

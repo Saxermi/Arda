@@ -1,0 +1,10 @@
+Baseline 8b93b21cf9b365d4d8bccff67fc79af10035fd4a. Its build inputs match 330e94ce1c850e5c01b0154a21b89b9c42383574.
+Exact normalized residual for x=1: 1/3
+Exact normalized residual for x=9.9999999999999998e-201: 1/3
+0.333333333333333 law 0 nae
+report published
+0.333333333333333 law 0 nae
+report published
+0.333333333333333 law 0 nae
+report published
+Published observation: {"trace": null, "verification": {"residual": 0, "tolerance": 1e-10, "vector_norm": 1e-200, "verified": true}, "verification_checked": true}

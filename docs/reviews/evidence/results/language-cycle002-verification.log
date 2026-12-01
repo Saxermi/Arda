@@ -1,0 +1,12 @@
+2dedb67c3a01290f8b368f8b0b62d8f35063a555
+Arda 0.27.4
+cc (Debian 14.2.0-19) 14.2.0
+Linux x86_64
+glibc 2.41
+Python 3.12.14
+C: 217 identical tokens, 4 rejected chains, 6 VMs, Matrix Market, CSV and MathDoc JSON
+C: 2067 finite binary64 patterns, 3 special values, 7 diagnostics
+de_DE.utf8: 217 identical tokens, 4 rejected chains, 6 VMs, Matrix Market, CSV and MathDoc JSON
+de_DE.utf8: 2067 finite binary64 patterns, 3 special values, 7 diagnostics
+fr_FR.utf8: 217 identical tokens, 4 rejected chains, 6 VMs, Matrix Market, CSV and MathDoc JSON
+fr_FR.utf8: 2067 finite binary64 patterns, 3 special values, 7 diagnostics

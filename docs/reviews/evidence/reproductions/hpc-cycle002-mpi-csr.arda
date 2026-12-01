@@ -1,0 +1,74 @@
+import mpi as m
+import dist as d
+import compute as c
+import tensor as t
+
+let comm = m.init()
+let rank = m.rank(comm)
+let ptr = [0,2]
+let col = [0,1]
+let values = [2.0,-1.0]
+let x_owned = []
+if rank == 0:
+    x_owned = [3.0]
+elif rank == 1:
+    values = [1.0,4.0]
+    x_owned = [-2.0]
+elif rank == 2:
+    values = [-3.0,1.0]
+else:
+    ptr = [0]
+    col = []
+    values = []
+
+def make_owner(items,dtype):
+    let padded = [99]
+    for item in items:
+        push(padded,item)
+    return t.array(padded,dtype)
+let offset_owner = make_owner(ptr,"int64")
+let column_owner = make_owner(col,"int64")
+let value_owner = make_owner(values,"float64")
+let offsets = t.view(offset_owner,[len(ptr)],[1],1)
+let columns = t.view(column_owner,[len(col)],[1],1)
+let coefficients = t.view(value_owner,[len(values)],[1],1)
+let matrix = d.csr(comm,3,2,offsets,columns,coefficients)
+let legacy = d.csr(comm,3,2,ptr,col,values)
+let mixed = nil
+if rank == 1:
+    mixed = d.csr(comm,3,2,ptr,col,values)
+else:
+    mixed = d.csr(comm,3,2,offsets,columns,coefficients)
+if len(values):
+    t.put(value_owner,[1],99.0)
+    t.put(column_owner,[1],99)
+    t.put(offset_owner,[1],99)
+let x = d.vector(comm,2,t.array(x_owned,"float64"))
+let local = t.tolist(d.local(d.spmv(comm,matrix,x)))
+let ref = t.tolist(d.local(d.spmv(comm,legacy,x)))
+let mix = t.tolist(d.local(d.spmv(comm,mixed,x)))
+print(rank,"product",local,ref,mix)
+
+let bad = col
+if rank == 2:
+    bad = [0,0]
+try:
+    d.csr(comm,3,2,t.array(ptr,"int64"),t.array(bad,"int64"),t.array(values,"float64"))
+    print(rank,"unexpected duplicate success")
+catch e:
+    print(rank,"duplicate",e["code"])
+
+let fresh_offsets = t.array(ptr,"int64")
+let fresh_columns = t.array(col,"int64")
+let fresh_values = t.array(values,"float64")
+collect()
+let before = c.memory_stats()["tensor_heap_bytes"]
+if rank == 2:
+    c.memory_budget(before)
+try:
+    d.csr(comm,3,2,fresh_offsets,fresh_columns,fresh_values)
+    print(rank,"unexpected budget success")
+catch e:
+    print(rank,"budget",e["code"],before==c.memory_stats()["tensor_heap_bytes"])
+c.memory_budget(nil)
+print(rank,"recovery",t.tolist(d.local(d.spmv(comm,matrix,x))))

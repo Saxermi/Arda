@@ -1,0 +1,5 @@
+	libblas.so.3 => /workspace/work/review-deps/sysroot/usr/lib/x86_64-linux-gnu/openblas-pthread/libblas.so.3 (0x00007f6d333dc000)
+	liblapack.so.3 => /workspace/work/review-deps/sysroot/usr/lib/x86_64-linux-gnu/openblas-pthread/liblapack.so.3 (0x00007f6d32ca3000)
+	libopenblas.so.0 => /workspace/work/review-deps/sysroot/usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblas.so.0 (0x00007f6d304c0000)
+OPENBLAS_NUM_THREADS=1 stdout='cblas mun mun nae' main_cpu_ticks=66 other_task_cpu_ticks=[]
+OPENBLAS_NUM_THREADS=2 stdout='cblas mun mun nae' main_cpu_ticks=36 other_task_cpu_ticks=[34]

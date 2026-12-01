@@ -1,0 +1,82 @@
+import numc as n
+import tensor as t
+import solver as s
+import sparse as sp
+import linop as l
+import complex as z
+import mathdoc as m
+
+def observe(label, result):
+    let receipt = result["verification"]
+    print(label,result["residual"],result["verified"],receipt["residual"],receipt["verified"])
+
+def model(x):
+    return x
+
+def export_receipt(name, result):
+    try:
+        m.export(model,name,"json",{"verification":result["verification"],"require_verified":true})
+        print("export",name,"published")
+    catch problem:
+        print("export",name,problem["code"])
+
+for a in [1e-200,1e200]:
+    let dense = n.array([[a]])
+    for op in [dense,t.array([a],"float64",[1,1]),sp.to_csr(sp.from_dense(dense)),l.diagonal(n.array([a]))]:
+        for magnitude in [1e-200,1,1e200]:
+            let x = n.array([magnitude])
+            observe("eigen-right",s.verify_eigen(op,a,x,{"tol":1e-12}))
+            observe("eigen-wrong",s.verify_eigen(op,2*a,x,{"tol":1e-12}))
+        observe("svd-right",s.verify_svd(op,a,n.ones(1),n.ones(1),{"tol":1e-12}))
+        observe("svd-wrong",s.verify_svd(op,2*a,n.ones(1),n.ones(1),{"tol":1e-12}))
+    let rot = n.array([[0,-a],[a,0]])
+    for magnitude in [1e-200,1,1e200]:
+        let x = {"real":n.array([magnitude,0]),"imag":n.array([0,-magnitude])}
+        observe("complex-right",s.verify_eigen(rot,z.new(0,a),x,{"tol":1e-12}))
+        observe("complex-wrong",s.verify_eigen(rot,z.new(0,2*a),x,{"tol":1e-12}))
+
+let huge = n.array([[1e308,1e308],[1e308,1e308]])
+observe("overflow-wrong",s.verify_eigen(huge,1e308,n.array([1e308,1e308]),{"tol":1e-12}))
+let exact_null = n.array([[1,-1,0,0],[-1,1,0,0],[0,0,0,0],[0,0,0,0]])
+let even = n.array([0.5,0.5,0.5,0.5])
+for op in [exact_null,sp.to_csr(sp.from_dense(exact_null))]:
+    observe("eigen-exact-null",s.verify_eigen(op,0,n.array([1e-200,1e-200,1e-200,1e-200])))
+    observe("svd-exact-null",s.verify_svd(op,0,even,even))
+
+let tiny = n.array([[5e-324,0],[0,0]])
+let suspect = n.array([0.5,sqrt(0.75)])
+let exact = n.array([0,1])
+for op in [tiny,t.array([5e-324,0,0,0],"float64",[2,2]),sp.to_csr(sp.from_dense(tiny))]:
+    observe("svd-subnormal-wrong",s.verify_svd(op,0,suspect,suspect,{"tol":1e-12}))
+    let result = s.verify_svd(op,0,suspect,suspect,{"tol":1e-12,"normwise":true})
+    print("svd-subnormal-normwise",result["normwise_residual"],result["verified"],
+          result["verification"]["residual"],result["verification"]["verified"])
+    observe("svd-subnormal-null",s.verify_svd(op,0,exact,exact,{"tol":1e-12}))
+
+let factor = n.array([[1e-300]])
+for hidden in [l.lowrank(factor,factor),l.kron(factor,factor)]:
+    observe("eigen-inconclusive",s.verify_eigen(hidden,0,n.ones(1)))
+    let result = s.verify_svd(hidden,0,n.ones(1),n.ones(1))
+    observe("svd-inconclusive",result)
+    export_receipt("inconclusive.json",result)
+let valid = s.verify_eigen(l.diagonal(n.array([1e-200])),1e-200,n.array([1e-200]),{"tol":1e-10})
+export_receipt("incorrect-eigenpair.json",valid)
+
+let big = 1267650600228229401496703205376.0
+let dense = n.array([[big,1,-big,2],[big,1,-big,2],[big,1,-big,2],[big,1,-big,2]])
+let typed = t.array([big,1,-big,2,big,1,-big,2,big,1,-big,2,big,1,-big,2],"float64",[4,4])
+let csr = sp.to_csr(sp.from_dense(dense))
+let operators = [dense,typed,csr]
+let labels = ["numc","typed","csr"]
+for i in range(3):
+    let result = s.verify_eigen(operators[i],2,n.ones(4),{"tol":1e-12})
+    observe("cancel-eigen-"+labels[i],result)
+    export_receipt("cancel-eigen-"+labels[i]+".json",result)
+let singular_dense = n.array([[big,2,-big,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]])
+let singular_typed = t.array([big,2,-big,0,0,0,0,0,0,0,0,0,0,0,0,0],"float64",[4,4])
+let singular_ops = [singular_dense,singular_typed,sp.to_csr(sp.from_dense(singular_dense))]
+let left = n.array([0,1,0,0])
+for i in range(3):
+    let result = s.verify_svd(singular_ops[i],0,left,even,{"tol":1e-12})
+    observe("cancel-svd-"+labels[i],result)
+    export_receipt("cancel-svd-"+labels[i]+".json",result)

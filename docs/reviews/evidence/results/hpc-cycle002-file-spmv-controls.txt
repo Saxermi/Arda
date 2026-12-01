@@ -1,0 +1,5 @@
+budget memory_budget 0
+success 98304 0
+late domain 0
+three-region success vector reads=12288 logical bytes=402653184
+all 12288 outputs exact, prior file preserved, no staging file

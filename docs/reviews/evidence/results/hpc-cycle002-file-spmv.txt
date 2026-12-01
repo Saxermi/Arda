@@ -1,0 +1,3 @@
+rows=8192 vector_length=262144 block=4096
+grouped: median_wall_s=0.010972, range=[0.008039,0.051765], vector_payload_reads=2, vector_payload_bytes=65536, positioned_reads=35, output_writes_including_header=9, accuracy=exact
+alternating: median_wall_s=0.011802, range=[0.007721,0.042773], vector_payload_reads=2, vector_payload_bytes=65536, positioned_reads=35, output_writes_including_header=9, accuracy=exact

@@ -1,0 +1,14 @@
+ARDA_LIBRARY="/workspace/work/Arda-cycle002/build/blas0-lapack0-sanitize0/libarda.so" PYTHONPATH="/workspace/work/Arda-cycle002/python" python3 -m unittest discover -s tests -p 'interop_*.py' -v
+test_aborted_module_requires_a_new_vm_and_preserves_completed_dependencies (interop_python.HostTests.test_aborted_module_requires_a_new_vm_and_preserves_completed_dependencies) ... ok
+test_float64_machine_text_against_python (interop_python.HostTests.test_float64_machine_text_against_python) ... ok
+test_numeric_locale_independence_in_parallel_vms (interop_python.HostTests.test_numeric_locale_independence_in_parallel_vms) ... ok
+test_scalar_calls_isolation_and_recovery (interop_python.HostTests.test_scalar_calls_isolation_and_recovery) ... ok
+test_csr_roundtrip_matvec_and_shared_readonly_values (interop_python.SparseTests.test_csr_roundtrip_matvec_and_shared_readonly_values) ... ok
+test_rejects_invalid_and_unsorted_csr (interop_python.SparseTests.test_rejects_invalid_and_unsorted_csr) ... ok
+test_readonly_borrow_and_pin_own_lifetime (interop_python.TensorTests.test_readonly_borrow_and_pin_own_lifetime) ... ok
+test_strided_and_non_native_endian_copies (interop_python.TensorTests.test_strided_and_non_native_endian_copies) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.081s
+
+OK

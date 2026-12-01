@@ -1,0 +1,17 @@
+import mathdoc as md
+import numc as n
+import solver as s
+
+let A = n.array([[2]])
+let zero = n.array([0])
+let legacy = s.verify(A,zero,zero)
+print("legacy zero verification",legacy["verified"],legacy["verification"])
+try:
+    md.export(s.verify,"legacy-zero.json","json",{"verification":legacy,"require_verified":true})
+catch e:
+    print("legacy zero export",e["code"])
+
+let computed = s.solve("cg",A,n.array([4]))
+print("solver stop",computed["reason"],computed["residual"],computed["tolerance"])
+let supplied = {"residual":computed["residual"],"tolerance":computed["tolerance"]}
+md.export(s.solve,"solver-stop.json","json",{"verification":supplied,"require_verified":true})

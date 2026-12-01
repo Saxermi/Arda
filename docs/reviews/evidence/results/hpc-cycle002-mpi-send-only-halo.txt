@@ -1,0 +1,15 @@
+Open MPI 5.0.7 local two-rank run. Analytic products [8] and [-8].
+8875983860d2ce8b99718eb9b55d33715a19988692de31122330bccbc00f556b  /workspace/work/Arda/build/review-mpi/arda
+0 halo 1 0
+1 halo 0 1
+1 product [-8]
+Abort is in progress...hit ctrl-c again to forcibly terminate
+
+exit=124
+d7fd2f890a0fcce17f14f65268bdf4a9ca3a69121436cdc79f9fbeecd67aab84  /workspace/work/Arda-cycle002/build/review-mpi/arda
+0 halo 1 0
+1 halo 0 1
+1 product [-8]
+Abort is in progress...hit ctrl-c again to forcibly terminate
+
+exit=124

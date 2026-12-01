@@ -1,0 +1,84 @@
+Revision 2dedb67c3a01290f8b368f8b0b62d8f35063a555
+cc (Debian 14.2.0-19) 14.2.0
+Linux 6.18.57 x86_64
+Arda 0.27.4
+
+Managed limit and genuine over-cap control, normal GC
+gc-profile: sweeps=7 total_sweep_ns=187754 max_sweep_ns=143327 max_objects=1103 peak_managed_bytes=1394973
+controls 345504
+with interim 870333
+with result 870147 [65536] 1024
+/tmp/tmp.Lhq24TToX8/retained.arda:10: managed VM memory limit exceeded
+  at analyze (/tmp/tmp.Lhq24TToX8/retained.arda:10)
+  at <main> (/tmp/tmp.Lhq24TToX8/retained.arda:12)
+controls 345504
+with interim 870333
+
+Dense LU original fallback, normal GC
+lu singular matrix 0
+retry [2, 2]
+after collection 0
+after collection [2, 2]
+
+Managed limit and genuine over-cap control, stress GC
+gc-profile: sweeps=812 total_sweep_ns=960890 max_sweep_ns=26630 max_objects=1105 peak_managed_bytes=1395325
+controls 345856
+with interim 870685
+with result 870147 [65536] 1024
+/tmp/tmp.Lhq24TToX8/retained.arda:10: managed VM memory limit exceeded
+  at analyze (/tmp/tmp.Lhq24TToX8/retained.arda:10)
+  at <main> (/tmp/tmp.Lhq24TToX8/retained.arda:12)
+controls 345856
+with interim 870685
+
+Dense LU original fallback, stress GC
+lu singular matrix 0
+retry [2, 2]
+after collection 0
+after collection [2, 2]
+
+Larger managed budget probe, normal GC
+gc-profile: sweeps=12 total_sweep_ns=14112967 max_sweep_ns=9364414 max_objects=30079 peak_managed_bytes=33663005
+controls 9662112
+with interim 21662653
+with result 21662467 [1500000] 30000
+
+Existing cleanup and ownership regressions
+test_cholesky_and_qr_parts (test_linalg.LinalgTests.test_cholesky_and_qr_parts) ... ok
+test_empty_factors_and_right_hand_sides (test_linalg.LinalgTests.test_empty_factors_and_right_hand_sides) ... ok
+test_factor_errors (test_linalg.LinalgTests.test_factor_errors) ... ok
+test_failed_factorization_releases_private_buffers_immediately (test_linalg.LinalgTests.test_failed_factorization_releases_private_buffers_immediately) ... ok
+test_matrix_utilities (test_linalg.LinalgTests.test_matrix_utilities) ... ok
+test_matrix_utility_and_structured_errors (test_linalg.LinalgTests.test_matrix_utility_and_structured_errors) ... ok
+test_pivoted_lu_reuse_and_copy_isolation (test_linalg.LinalgTests.test_pivoted_lu_reuse_and_copy_isolation) ... ok
+test_structured_solve_examples (test_linalg.LinalgTests.test_structured_solve_examples) ... ok
+test_svd_availability_and_errors (test_linalg.LinalgTests.test_svd_availability_and_errors) ... ok
+test_block_iteration_preserves_old_file_snapshot_and_returns_copies (test_tensor_memory.TensorMemoryTests.test_block_iteration_preserves_old_file_snapshot_and_returns_copies) ... ok
+test_budget_preflight_and_workspace_cache (test_tensor_memory.TensorMemoryTests.test_budget_preflight_and_workspace_cache) ... ok
+test_memory_stats_count_shared_storage_once (test_tensor_memory.TensorMemoryTests.test_memory_stats_count_shared_storage_once) ... ok
+test_oversized_output_rejected_and_small_tile_read (test_tensor_memory.TensorMemoryTests.test_oversized_output_rejected_and_small_tile_read) ... ok
+test_partial_write_releases_workspace_and_preserves_original (test_tensor_memory.TensorMemoryTests.test_partial_write_releases_workspace_and_preserves_original) ... ok
+test_streaming_empty_nonfinite_and_int64_precision (test_tensor_memory.TensorMemoryTests.test_streaming_empty_nonfinite_and_int64_precision) ... ok
+test_tile_boundaries_quota_and_atomic_replacement (test_tensor_memory.TensorMemoryTests.test_tile_boundaries_quota_and_atomic_replacement) ... ok
+test_truncated_block_releases_unpublished_output_before_catch (test_tensor_memory.TensorMemoryTests.test_truncated_block_releases_unpublished_output_before_catch) ... ok
+test_view_stride_extremes_obey_physical_bounds (test_tensor_memory.TensorMemoryTests.test_view_stride_extremes_obey_physical_bounds) ... ok
+
+----------------------------------------------------------------------
+Ran 18 tests in 0.572s
+
+OK
+
+C ABI original and extended checks
+limited import: 7 (instruction_limit: instruction limit exceeded)
+same VM retry: 7 (runtime_error: module 'runtime_measurements' previously failed)
+same VM unrelated evaluation: 0
+fresh VM import: 0
+fresh VM total: 4950
+calling arda_tensor_copy
+arda_tensor_copy returned 0
+follow-up eval returned 0
+calling arda_tensor_copy
+arda_tensor_copy returned 3
+follow-up eval returned 0
+budget statuses, zero-byte copy, strided clone and borrow ownership passed
+copy, clone, borrow and CSR allocation faults passed

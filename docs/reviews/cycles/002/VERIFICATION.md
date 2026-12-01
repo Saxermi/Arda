@@ -1,0 +1,38 @@
+# Independent software quality and verification assessment
+
+Cycle 002 · 2026-11-30 · candidate `2dedb67c3a01290f8b368f8b0b62d8f35063a555` · prior review `8b93b21cf9b365d4d8bccff67fc79af10035fd4a`
+
+## QA-0001 · Original scale correction independently verified
+
+The prior review's build inputs match `330e94c`. Its binary again returned residual `0` and verified the wrong tiny-vector eigenpair on NumC dense, diagonal and CSR matrices. It published a report for each. On the candidate, the original fixture measured `1/3` for the incorrect unit and tiny vectors in all three representations. Every attempt to publish the wrong pair returned `verification`, and all attempts preserved a valid native-receipt report byte-for-byte. The exact rational oracle uses the represented binary64 constants and isolates the discrepancy to runtime verification. [Prior revision run](../../evidence/results/qa-cycle002-original-baseline.txt) · [Original oracle](../../evidence/validation-scripts/qa_eigen_scale.py)
+
+The extended run passed 94 control cases per build under GC stress, across portable, BLAS/LAPACK-enabled and ASan/UBSan/LSan configurations. The cases covered correct and incorrect real eigenpairs at three vector scales and two operator scales across four representations, complex rotation eigenpairs across the same scales, a candidate with raw matrix products outside Float64, and valid and invalid SVD values at two scales. Correct pairs were accepted at the exercised scales. Each wrong pair in these tests returned the analytically expected residual within `1e-14` in both its result and its native receipt. Exact dense and CSR nullspaces were accepted. For the least positive binary64 coefficient and a candidate whose first vector component is `0.5`, the raw first product falls halfway between zero and the least subnormal. The verifier recovered a product-relative SVD residual of `1` and an opt-in normwise residual of `0.5`, with the exact null control still accepted. The low-rank and Kronecker cases built from two `1e-300` factors returned an inconclusive measurement, a failed native receipt and a report error without producing a file. [Portable results](../../evidence/results/qa-cycle002-blas0-lapack0-sanitize0.txt) · [BLAS/LAPACK results](../../evidence/results/qa-cycle002-review-openblas.txt) · [Sanitizer results](../../evidence/results/qa-cycle002-blas0-lapack0-sanitize1.txt)
+
+Recommend partially resolved status for QA-0001. The targeted scale defect and original acceptance cases are verified. The general spectral verification and report gate remains open under QA-0002.
+
+## QA-0002 · Cancellation in operator application produces false native receipts
+
+**High · release-blocking for stable spectral verification and MathDoc receipts · experimentally reproduced and mathematically demonstrated.** The top-level arithmetic failure is present at the prior revision. The candidate's native receipt and provenance make the same false verdict exportable as a native verified observation.
+
+Let $B=2^{100}$, exactly representable in binary64. Let a 4×4 matrix have each row $[B,1,-B,2]$, choose $x=[1,1,1,1]$ and test $\lambda=2$. Independent exact integer arithmetic gives $Ax=3x$ and the default product-relative eigen residual $1/5$. NumC rejects the candidate with residual `1`. Typed dense and CSR return residual `0` and verified `true` in both their primary result and native receipt. Both incorrect receipts pass MathDoc export.
+
+For SVD, let $A$ have first row $[B,2,-B,0]$ and other rows zero. The unit candidates are $u=[0,1,0,0]$ and $v=[1/2,1/2,1/2,1/2]$ with $\sigma=0$. Exact rational arithmetic gives $Av=[1,0,0,0]$ and $A^Tu=0$. The left product-relative defect is `1`, the right defect is `0`, and both normalization errors are zero. All three representations instead return residual `0` and verified `true`. Each false SVD receipt passes MathDoc export with `verification_source=native_receipt` and `verification_checked=true`. All six representation outcomes were identical across the three builds. The witness uses exactly represented products with no product underflow or overflow. The opt-in normwise criterion measures a different quantity. Its operator scale can legitimately make these defects small relative to the matrix norm. [Arda cases](../../evidence/reproductions/qa_cycle002_spectral.arda) · [Exact reference and report checks](../../evidence/validation-scripts/qa_cycle002_spectral.py)
+
+The verification routines use the rounded operator product as input. Legacy packed dense forward application uses `linear_dot`, while typed and CSR forward paths accumulate sequentially in `long double`. A term of order one next to $2^{100}$ is below the accumulator precision on the tested host. Power-of-two rescaling preserves that separation. The check for a hidden underflowed product bounds exponent range and can still accept a zero caused by cancellation. [NumC forward path](../../../../src/highdim.c#L93) · [Typed forward path](../../../../src/linop.c#L332) · [CSR forward path](../../../../src/sparse_algebra.c#L7) · [Spectral verification](../../../../src/solver_verify.c#L238)
+
+The chair independently found the same loss of terms in public linear verification. With $A=[B,2,-B,0]$, $x=[1,1,1,1]$ and a zero right-hand side, the exact absolute residual is `2`. NumC, typed dense and CSR each verified and published zero using an explicit absolute tolerance. [Linear cancellation evidence](../../evidence/cycle-002/qa-linear-cancellation.log)
+
+**Acceptance.** All three physical representations must reject the incorrect default-criterion eigen and SVD candidates, with residuals within `1e-14` of the oracle or an explicit inconclusive measurement when arithmetic cannot justify a verdict. Their native receipts must fail and leave an existing MathDoc report intact. Reorder columns with the corresponding vector components and exercise a strided typed view. Include paired exact-null and non-null fixtures at the same scales, applicable complex checks and measured workspace. Test the default and opt-in metrics against their respective definitions. Preserve the cycle 001 scale regression and the current inconclusive behavior.
+
+**Recommendation.** Add a checked verification apply or error-enclosed product with a fixed resource contract. When the interval cannot adjudicate the requested tolerance, use a bounded numerically stronger path or return an inconclusive receipt. Compensated accumulation addresses these exact-product examples with low storage cost. Rounded multiplication and layered structured operators need their own error bounds, so compensation alone warrants an accuracy improvement rather than a general certification guarantee. First validate the forward kernel contract on explicit dense and CSR, then extend to supported structured formats without materializing matrices. A release that certifies only a rounded operator result would need an explicit owner decision and a matching criterion label. Scientific users would still need a separate check for uncertainty caused by cancellation.
+
+## Reproducibility
+
+Run from the repository root. The runner uses the Python standard library, creates output under a temporary directory, and compares the original report bytes after three rejected publication attempts.
+
+```sh
+python3 docs/reviews/evidence/validation-scripts/qa_cycle002_spectral.py \
+  build/blas0-lapack0-sanitize0/arda
+```
+
+Validation covered one x86-64 environment and the operator representations listed above. The BLAS/LAPACK-enabled build exercises the same verification operator paths for the supplied vectors. Independent eigensolvers, SVD candidate generation and cross-platform arithmetic remain outside this assessment.

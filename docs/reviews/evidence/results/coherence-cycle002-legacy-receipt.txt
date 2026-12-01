@@ -1,0 +1,4 @@
+legacy zero verification nae mun
+legacy zero export verification
+solver stop converged 0 1e-08
+solver-stop.json True caller_supplied

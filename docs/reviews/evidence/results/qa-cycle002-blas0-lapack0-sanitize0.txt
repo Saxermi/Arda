@@ -1,0 +1,10 @@
+Revision 2dedb67c3a01290f8b368f8b0b62d8f35063a555, configuration blas0-lapack0-sanitize0
+Exact wrong-pair residuals: scale=1/3, cancellation eigen=1/5, cancellation SVD=1
+Passing controlled cases: eigen-right=24, eigen-wrong=24, svd-right=8, svd-wrong=8, complex-right=6, complex-wrong=6, overflow-wrong=1, eigen-exact-null=2, svd-exact-null=2, svd-subnormal-wrong=3, svd-subnormal-normwise=3, svd-subnormal-null=3, eigen-inconclusive=2, svd-inconclusive=2
+cancel-eigen-numc {"export": "verification", "receipt_residual": "1", "receipt_verified": "law", "residual": "1", "verified": "law"}
+cancel-eigen-typed {"export": "published", "receipt_residual": "0", "receipt_verified": "nae", "residual": "0", "verified": "nae"}
+cancel-eigen-csr {"export": "published", "receipt_residual": "0", "receipt_verified": "nae", "residual": "0", "verified": "nae"}
+cancel-svd-numc {"export": "published", "receipt_residual": "0", "receipt_verified": "nae", "residual": "0", "verified": "nae"}
+cancel-svd-typed {"export": "published", "receipt_residual": "0", "receipt_verified": "nae", "residual": "0", "verified": "nae"}
+cancel-svd-csr {"export": "published", "receipt_residual": "0", "receipt_verified": "nae", "residual": "0", "verified": "nae"}
+Original three-format reproduction rejected all three wrong pairs and preserved the prior report byte-for-byte.

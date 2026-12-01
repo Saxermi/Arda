@@ -1,0 +1,36 @@
+import tensor as t
+import compute as c
+def report(label):
+    let info = c.cpu()
+    print(label,c.threads(),info["last_packed_matmul_backend"],
+          info["last_packed_matmul_requested_threads"],info["last_packed_matmul_threads"])
+
+report("initial")
+let a0 = t.zeros([2,0],"float64")
+let b0 = t.zeros([0,2],"float64")
+let r0 = t.matmul(a0,b0)
+report("empty-first")
+print("empty-exact",t.tolist(r0))
+if c.cpu()["native_threads_available"]:
+    c.threads(2)
+let a = t.zeros([256,256],"float64")+2.0
+let b = t.zeros([256,256],"float64")+3.0
+let expected = t.zeros([256,256],"float64")+1536.0
+let r = t.matmul(a,b)
+let error = r-expected
+report("nonempty")
+print("nonempty-exact",t.sum(error*error)==0)
+let q0 = t.matmul(a0,b0)
+report("empty-after")
+print("empty-exact",t.tolist(q0))
+let kernel = c.cpu()["auto_matmul"]
+let plan = c.plan("matmul",a,b,{"kernel":kernel})
+let p = c.explain(plan)
+let planned_error = c.execute(plan,a,b)-expected
+print("plan",p["kernel"],p["requested_threads"],p["estimated_threads"],c.last_run()["threads"],
+      t.sum(planned_error*planned_error)==0)
+if c.cpu()["native_threads_available"]:
+    c.affinity([0])
+    let pinned = t.matmul(a,b)
+    report("affinity-capped")
+    c.affinity(nil)

@@ -4,28 +4,36 @@ Generated from [findings.json](findings.json). Record changes in the structured 
 
 | Finding | Severity | Release effect | Status |
 | --- | --- | --- | --- |
-| [LANG-0001](#lang-0001) · Host numeric locale silently changes Arda source semantics | High | Yes for language and public C/Python API | Open |
-| [LANG-0002](#lang-0002) · Negation and comparison precedence is surprising and under-specified | Medium | Owner decision before language freeze | Awaiting owner decision |
-| [LANG-0003](#lang-0003) · Default Float64 text drops round-trip precision and scalar type | Medium | Owner decision before text API freeze | Awaiting owner decision |
-| [NUM-0001](#num-0001) · Dense variance and standard deviation lose accuracy and representable results | High | Yes for stable descriptive statistics | Open |
-| [NUM-0002](#num-0002) · LSQR and LSMR falsely certify a wrong least-squares solution | Critical | Yes for stable solver and verification contracts | Open |
-| [NUM-0003](#num-0003) · Spectral residual normalization degenerates near zero spectrum | Medium | Owner decision before spectral verification freeze | Awaiting owner decision |
-| [NUM-0004](#num-0004) · Inverse FFT overflows before restoring the output scale | Medium | Yes if unrestricted stable IFFT remains in scope | Awaiting owner decision |
-| [QA-0001](#qa-0001) · Eigenpair verification falsely passes after harmless vector rescaling | High | Yes for stable scientific verification and reporting | Open |
-| [SAFE-0001](#safe-0001) · Managed heap cap rejects a live working set that fits | High | Yes for stable managed memory budgets | Open |
-| [SAFE-0002](#safe-0002) · Transient module startup limit leaves the same VM permanently unable to import it | High | Owner decision before persistent embedding stabilization | Awaiting owner decision |
-| [SAFE-0003](#safe-0003) · Recoverable allocation failure terminates a native embedding process | High | Yes for public in-process C ABI | Open |
-| [SAFE-0004](#safe-0004) · Failed LU retains private workspace until collection | Medium | No independently, fix with budget and ownership work | Open |
-| [HPC-0001](#hpc-0001) · Eager CBLAS provenance reports one worker when the provider uses more | Medium | Before freezing the eager provenance field | Awaiting owner decision |
-| [HPC-0002](#hpc-0002) · File CSR row ordering amplifies bounded vector I/O | Medium | No under a documented bounded correctness-first scope | Open |
-| [HPC-0003](#hpc-0003) · Generic distributed CSR requires boxing packed typed inputs | Medium | Conditional on stable generic bulk CSR ingestion | Awaiting owner decision |
-| [HPC-0004](#hpc-0004) · Interruptible pointwise IR silently reduces the requested thread count | Low | No | Open |
-| [DX-0001](#dx-0001) · Executable-only install omits advertised CLI tools and stable ABI distribution | High | Yes for 1.0 packaged tools and public ABI | Open |
-| [DX-0002](#dx-0002) · Editor resolves bare standard imports differently from runtime | Medium | Conditional on stable scientific editor provenance | Open |
-| [DX-0003](#dx-0003) · Scientific file paths inherit the caller directory during project runs | Medium | No after explicit contract, owner decision if defaults change | Awaiting owner decision |
-| [DX-0004](#dx-0004) · Input verification receipts do not establish run identity or cross-machine replay | High | Yes for stable reproducibility claims | Awaiting owner decision |
-| [COH-0001](#coh-0001) · Equivalent Float64 representations do not compose under tight budgets | High | Yes for intended typed Float64 and operator composition | Awaiting owner decision |
-| [COH-0002](#coh-0002) · Native and distributed verification results lack a common MathDoc receipt | Medium | Yes for claimed stable verified distributed reporting | Awaiting owner decision |
+| [LANG-0001](#lang-0001) · Host numeric locale silently changes Arda source semantics | High | Yes for language and public C/Python API | Resolved and independently verified |
+| [LANG-0002](#lang-0002) · Negation and comparison precedence is surprising and under-specified | Medium | Owner decision before language freeze | Resolved and independently verified |
+| [LANG-0003](#lang-0003) · Default Float64 text drops round-trip precision and scalar type | Medium | Owner decision before text API freeze | Resolved and independently verified |
+| [NUM-0001](#num-0001) · Dense variance and standard deviation lose accuracy and representable results | High | Yes for stable descriptive statistics | Resolved and independently verified |
+| [NUM-0002](#num-0002) · LSQR and LSMR falsely certify a wrong least-squares solution | Critical | Yes for stable solver and verification contracts | Partially resolved |
+| [NUM-0003](#num-0003) · Spectral residual normalization degenerates near zero spectrum | Medium | Owner decision before spectral verification freeze | Resolved and independently verified |
+| [NUM-0004](#num-0004) · Inverse FFT overflows before restoring the output scale | Medium | Yes if unrestricted stable IFFT remains in scope | Partially resolved |
+| [QA-0001](#qa-0001) · Eigenpair verification falsely passes after harmless vector rescaling | High | Yes for stable scientific verification and reporting | Partially resolved |
+| [SAFE-0001](#safe-0001) · Managed heap cap rejects a live working set that fits | High | Yes for stable managed memory budgets | Resolved and independently verified |
+| [SAFE-0002](#safe-0002) · Transient module startup limit leaves the same VM permanently unable to import it | High | Owner decision before persistent embedding stabilization | Resolved and independently verified |
+| [SAFE-0003](#safe-0003) · Recoverable allocation failure terminates a native embedding process | High | Yes for public in-process C ABI | Resolved and independently verified |
+| [SAFE-0004](#safe-0004) · Failed LU retains private workspace until collection | Medium | No independently, fix with budget and ownership work | Resolved and independently verified |
+| [HPC-0001](#hpc-0001) · Eager CBLAS provenance reports one worker when the provider uses more | Medium | Before freezing the eager provenance field | Resolved and independently verified |
+| [HPC-0002](#hpc-0002) · File CSR row ordering amplifies bounded vector I/O | Medium | No under a documented bounded correctness-first scope | Resolved and independently verified |
+| [HPC-0003](#hpc-0003) · Generic distributed CSR requires boxing packed typed inputs | Medium | Conditional on stable generic bulk CSR ingestion | Resolved and independently verified |
+| [HPC-0004](#hpc-0004) · Interruptible pointwise IR silently reduces the requested thread count | Low | No | Resolved and independently verified |
+| [DX-0001](#dx-0001) · Executable-only install omits advertised CLI tools and stable ABI distribution | High | Yes for 1.0 packaged tools and public ABI | Partially resolved |
+| [DX-0002](#dx-0002) · Editor resolves bare standard imports differently from runtime | Medium | Conditional on stable scientific editor provenance | Partially resolved |
+| [DX-0003](#dx-0003) · Scientific file paths inherit the caller directory during project runs | Medium | No after explicit contract, owner decision if defaults change | Resolved and independently verified |
+| [DX-0004](#dx-0004) · Input verification receipts do not establish run identity or cross-machine replay | High | Yes for stable reproducibility claims | Partially resolved |
+| [COH-0001](#coh-0001) · Equivalent Float64 representations do not compose under tight budgets | High | Yes for intended typed Float64 and operator composition | Resolved and independently verified |
+| [COH-0002](#coh-0002) · Native and distributed verification results lack a common MathDoc receipt | Medium | Yes for claimed stable verified distributed reporting | Partially resolved |
+| [NUM-0005](#num-0005) · Least-squares initialization loses the scaled normal right-hand side | High | Yes for merge and stable explicit least squares | Open |
+| [QA-0002](#qa-0002) · Cancellation produces false native scientific verification receipts | High | Yes for merge and verified reporting/replay | Open |
+| [SAFE-0005](#safe-0005) · Tensor allocation overcommits a budget before clearing idle workspace | High | Yes for merge and stable tensor budget accounting | Open |
+| [HPC-0005](#hpc-0005) · Asymmetric MPI halo exchange can hang on a single host | High | Yes for merge and qualified optional single-host MPI | Open |
+| [HPC-0006](#hpc-0006) · Verified dense LSQR remains above the roadmap performance target | Medium | Open for performance qualification; roadmap allows a documented justified exception | Open |
+| [HPC-0007](#hpc-0007) · Empty GEMM leaves previous worker observation despite a stale documentation promise | Low | No | Open |
+| [LANG-0004](#lang-0004) · Host-directed rounding changes inexact source literal values | Medium | No for default-nearest qualification; document or decide before freeze | Awaiting owner decision |
+| [DX-0005](#dx-0005) · Default clean build embeds the checkout path in release binary identity | Medium | Yes for the reproducible-build release gate; no independent merge blocker | Open |
 
 ## LANG-0001
 
@@ -43,7 +51,7 @@ Language correctness defect · High severity · High confidence · Medium implem
 
 **Impact** Host configuration can quietly alter scientific inputs and argument counts.
 
-**Evidence** Experimentally reproduced and traced to source. [LANGUAGE](cycles/001/LANGUAGE.md)
+**Evidence** Experimentally reproduced and traced to source. [LANGUAGE](cycles/001/LANGUAGE.md) · [VERDICTS](cycles/002/VERDICTS.md)
 
 **Source locations** src/lexer.c:239–256 numeric literal scanner, src/host.c:152–164 host frontend, src/native.c numeric conversions.
 
@@ -59,11 +67,14 @@ Language correctness defect · High severity · High confidence · Medium implem
 
 **Acceptance** Identical token streams, types, binary Float64 values and machine output with source decimal point/comma rules, leaving process locale intact.
 
-**Release effect** Yes for language and public C/Python API. **Owner approval** Routine corrective work within contract. **Status** Open.
+**Release effect** Yes for language and public C/Python API. **Owner approval** Routine corrective work within contract. **Status** Resolved and independently verified.
 
 **Related findings** LANG-0003.
 
 - Cycle 001, 2026-11-30, `330e94ce1c850e5c01b0154a21b89b9c42383574`. First recorded by the board.
+- Cycle 002, 2026-11-30, `2dedb67c3a01290f8b368f8b0b62d8f35063a555`. Verified. Original list, literal and presentation behavior is locale-invariant. C, German and French controls cover tokens, concurrent VMs, Matrix Market, CSV and JSON. Directed host rounding of source literals is inherited and separately recorded as LANG-0004.
+- Implementation. 2ec17cb
+- Independent verification. Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Verified. Original list, literal and presentation behavior is locale-invariant. C, German and French controls cover tokens, concurrent VMs, Matrix Market, CSV and JSON. Directed host rounding of source literals is inherited and separately recorded as LANG-0004.
 
 ## LANG-0002
 
@@ -81,7 +92,7 @@ Language consistency defect · Medium severity · High confidence · Medium impl
 
 **Impact** Readable filters and assertions can silently select the wrong values.
 
-**Evidence** Experimentally reproduced and traced to source. [LANGUAGE](cycles/001/LANGUAGE.md)
+**Evidence** Experimentally reproduced and traced to source. [LANGUAGE](cycles/001/LANGUAGE.md) · [VERDICTS](cycles/002/VERDICTS.md)
 
 **Source locations** src/lexer.c:38–40 keyword aliases, src/parser.c:226–267 comparison and unary rules.
 
@@ -97,9 +108,12 @@ Language consistency defect · Medium severity · High confidence · Medium impl
 
 **Acceptance** Grammar and public tooling share documented truth tables for negation and chains, with a targeted diagnostic for unsupported forms.
 
-**Release effect** Owner decision before language freeze. **Owner approval** Required. **Status** Awaiting owner decision.
+**Release effect** Owner decision before language freeze. **Owner approval** Required. **Status** Resolved and independently verified.
 
 - Cycle 001, 2026-11-30, `330e94ce1c850e5c01b0154a21b89b9c42383574`. First recorded by the board.
+- Cycle 002, 2026-11-30, `2dedb67c3a01290f8b368f8b0b62d8f35063a555`. Verified. Word `not` binds below comparisons, symbolic `!` remains tight, and chains receive static diagnostics. Aliases, short-circuiting and formatter/frontend checks pass.
+- Implementation. 09c6767
+- Independent verification. Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Verified. Word `not` binds below comparisons, symbolic `!` remains tight, and chains receive static diagnostics. Aliases, short-circuiting and formatter/frontend checks pass.
 
 ## LANG-0003
 
@@ -117,7 +131,7 @@ API design concern · Medium severity · High confidence · Medium implementatio
 
 **Impact** Copied printed results and text APIs can misrepresent numerical results and types.
 
-**Evidence** Experimentally reproduced and traced to source. [LANGUAGE](cycles/001/LANGUAGE.md)
+**Evidence** Experimentally reproduced and traced to source. [LANGUAGE](cycles/001/LANGUAGE.md) · [VERDICTS](cycles/002/VERDICTS.md)
 
 **Source locations** src/vm.c Float64 printing, src/native.c numeric conversion.
 
@@ -133,11 +147,14 @@ API design concern · Medium severity · High confidence · Medium implementatio
 
 **Acceptance** Declared machine path round-trips finite Float64 bits, preserves scalar type where promised, and is locale independent.
 
-**Release effect** Owner decision before text API freeze. **Owner approval** Required. **Status** Awaiting owner decision.
+**Release effect** Owner decision before text API freeze. **Owner approval** Required. **Status** Resolved and independently verified.
 
 **Related findings** LANG-0001.
 
 - Cycle 001, 2026-11-30, `330e94ce1c850e5c01b0154a21b89b9c42383574`. First recorded by the board.
+- Cycle 002, 2026-11-30, `2dedb67c3a01290f8b368f8b0b62d8f35063a555`. Verified. 2,067 independent finite bit patterns per tested locale, negative zero, subnormal, canonical nonfinite and error controls pass. Static/shared C checks preserve caller rounding and flags for the machine-text API.
+- Implementation. 757bade
+- Independent verification. Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Verified. 2,067 independent finite bit patterns per tested locale, negative zero, subnormal, canonical nonfinite and error controls pass. Static/shared C checks preserve caller rounding and flags for the machine-text API.
 
 ## NUM-0001
 
@@ -155,7 +172,7 @@ Numerical accuracy or stability defect · High severity · High confidence · Me
 
 **Impact** Dispersion and downstream normalizations can be silently wrong for finite inputs.
 
-**Evidence** Experimentally reproduced and traced to source. [NUMERICAL](cycles/001/NUMERICAL.md)
+**Evidence** Experimentally reproduced and traced to source. [NUMERICAL](cycles/001/NUMERICAL.md) · [VERDICTS](cycles/002/VERDICTS.md)
 
 **Source locations** src/scientific.c dense statistic implementations, src/stats.c, src/moments.h.
 
@@ -171,9 +188,12 @@ Numerical accuracy or stability defect · High severity · High confidence · Me
 
 **Acceptance** Fixture standard deviations agree to 5e-15 relative tolerance and offset variance to 5e-15 relative tolerance. Publish NaN/Inf and genuine output-range semantics.
 
-**Release effect** Yes for stable descriptive statistics. **Owner approval** Routine corrective work within contract. **Status** Open.
+**Release effect** Yes for stable descriptive statistics. **Owner approval** Routine corrective work within contract. **Status** Resolved and independently verified.
 
 - Cycle 001, 2026-11-30, `330e94ce1c850e5c01b0154a21b89b9c42383574`. First recorded by the board.
+- Cycle 002, 2026-11-30, `2dedb67c3a01290f8b368f8b0b62d8f35063a555`. Verified. Original `±1e±200` standard deviations and variance `8/9` pass, with strided, online/nonfinite and binary64 `long double` accumulator controls. Coverage is the tested Float64 families and targets.
+- Implementation. 57bcf55
+- Independent verification. Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Verified. Original `±1e±200` standard deviations and variance `8/9` pass, with strided, online/nonfinite and binary64 `long double` accumulator controls. Coverage is the tested Float64 families and targets.
 
 ## NUM-0002
 
@@ -191,7 +211,7 @@ Mathematical correctness defect · Critical severity · High confidence · High 
 
 **Impact** An important scientific workflow can claim a wrong returned solution is independently certified.
 
-**Evidence** Experimentally reproduced and traced to source. [NUMERICAL](cycles/001/NUMERICAL.md)
+**Evidence** Experimentally reproduced and traced to source. [NUMERICAL](cycles/001/NUMERICAL.md) · [VERDICTS](cycles/002/VERDICTS.md)
 
 **Source locations** src/linop.c dense and sparse transpose callbacks, src/krylov.c least-squares iterations, src/solver.c final recomputation.
 
@@ -207,11 +227,14 @@ Mathematical correctness defect · Critical severity · High confidence · High 
 
 **Acceptance** No representation or ordering falsely converges. A converged result matches 1/3 within 1e-12 and meets independently recomputed stopping criteria. An unresolved case reports nonconvergence.
 
-**Release effect** Yes for stable solver and verification contracts. **Owner approval** Routine corrective work within contract. **Status** Open.
+**Release effect** Yes for stable solver and verification contracts. **Owner approval** Routine corrective work within contract. **Status** Partially resolved.
 
 **Related findings** COH-0001.
 
 - Cycle 001, 2026-11-30, `330e94ce1c850e5c01b0154a21b89b9c42383574`. First recorded by the board.
+- Cycle 002, 2026-11-30, `2dedb67c3a01290f8b368f8b0b62d8f35063a555`. Partially verified. All 72 method, representation, order and scale cases at `2^33` and `2^53` returned `1/3` within tolerance. Fraction/Decimal independently matched both reported residuals. The harder inconclusive control reports nonconvergence. New scale regression NUM-0005 and overhead HPC-0006 remain.
+- Implementation. 0771d6f · 61d0533 · 31d15d5 · 69c3dce · 2d6cca3
+- Independent verification. Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Partially verified. All 72 method, representation, order and scale cases at `2^33` and `2^53` returned `1/3` within tolerance. Fraction/Decimal independently matched both reported residuals. The harder inconclusive control reports nonconvergence. New scale regression NUM-0005 and overhead HPC-0006 remain.
 
 ## NUM-0003
 
@@ -229,7 +252,7 @@ Scientific methodology concern · Medium severity · High confidence · Medium i
 
 **Impact** One diagnostic can be mathematically consistent and misleading for zero-spectrum science.
 
-**Evidence** Mathematically demonstrated and experimentally reproduced; design recommendation. [NUMERICAL](cycles/001/NUMERICAL.md)
+**Evidence** Mathematically demonstrated and experimentally reproduced; design recommendation. [NUMERICAL](cycles/001/NUMERICAL.md) · [VERDICTS](cycles/002/VERDICTS.md)
 
 **Source locations** src/solver_verify.c spectral formulas, research/implemented/aule-solvers.md verification contract.
 
@@ -245,11 +268,14 @@ Scientific methodology concern · Medium severity · High confidence · Medium i
 
 **Acceptance** Reports distinguish local-relative and normwise denominators and state which threshold governs verification. Unavailable norm stays explicitly unavailable.
 
-**Release effect** Owner decision before spectral verification freeze. **Owner approval** Required. **Status** Awaiting owner decision.
+**Release effect** Owner decision before spectral verification freeze. **Owner approval** Required. **Status** Resolved and independently verified.
 
 **Related findings** QA-0001, COH-0002.
 
 - Cycle 001, 2026-11-30, `330e94ce1c850e5c01b0154a21b89b9c42383574`. First recorded by the board.
+- Cycle 002, 2026-11-30, `2dedb67c3a01290f8b368f8b0b62d8f35063a555`. Verified. Original nullspace reports the documented product-relative residual `1` and normwise measurements near the exact `1.76e-17`, across NumC, typed and CSR. Normwise SVD and unsupported scale controls pass. QA-0002 is a separate failure in the default product criterion and verified report path.
+- Implementation. c0b53ab · 9e7af98
+- Independent verification. Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Verified. Original nullspace reports the documented product-relative residual `1` and normwise measurements near the exact `1.76e-17`, across NumC, typed and CSR. Normwise SVD and unsupported scale controls pass. QA-0002 is a separate failure in the default product criterion and verified report path.
 
 ## NUM-0004
 
@@ -267,7 +293,7 @@ Numerical accuracy or stability defect · Medium severity · High confidence · 
 
 **Impact** Finite spectral data may yield nonfinite time-domain output without a range warning.
 
-**Evidence** Experimentally reproduced and traced to source. [NUMERICAL](cycles/001/NUMERICAL.md)
+**Evidence** Experimentally reproduced and traced to source. [NUMERICAL](cycles/001/NUMERICAL.md) · [VERDICTS](cycles/002/VERDICTS.md)
 
 **Source locations** src/calculus.c radix-2 FFT inverse scaling, src/typed_tensor.c FFT dispatch.
 
@@ -283,9 +309,12 @@ Numerical accuracy or stability defect · Medium severity · High confidence · 
 
 **Acceptance** Representable large/subnormal fixtures satisfy the stated error/range contract for calc and typed paths. Out-of-envelope results receive a documented diagnostic.
 
-**Release effect** Yes if unrestricted stable IFFT remains in scope. **Owner approval** Required. **Status** Awaiting owner decision.
+**Release effect** Yes if unrestricted stable IFFT remains in scope. **Owner approval** Required. **Status** Partially resolved.
 
 - Cycle 001, 2026-11-30, `330e94ce1c850e5c01b0154a21b89b9c42383574`. First recorded by the board.
+- Cycle 002, 2026-11-30, `2dedb67c3a01290f8b368f8b0b62d8f35063a555`. Partially verified. Original finite extreme IFFT and subnormal controls pass for both APIs, along with tested complex and mixed-scale cases. An ill-conditioned row ordering still loses a subnormal DC term, also present on the baseline. True output overflow returns infinity without the documented diagnostic the original acceptance criterion calls for. The supported range and cancellation limits remain open before freeze.
+- Implementation. 4b71194 · 63a3b86
+- Independent verification. Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Partially verified. Original finite extreme IFFT and subnormal controls pass for both APIs, along with tested complex and mixed-scale cases. An ill-conditioned row ordering still loses a subnormal DC term, also present on the baseline. True output overflow returns infinity without the documented diagnostic the original acceptance criterion calls for. The supported range and cancellation limits remain open before freeze.
 
 ## QA-0001
 
@@ -303,7 +332,7 @@ Mathematical correctness defect · High severity · High confidence · Medium im
 
 **Impact** Verified scientific reports can carry a false eigenpair certificate.
 
-**Evidence** Experimentally reproduced and traced to source. [VERIFICATION](cycles/001/VERIFICATION.md)
+**Evidence** Experimentally reproduced and traced to source. [VERIFICATION](cycles/001/VERIFICATION.md) · [VERDICTS](cycles/002/VERDICTS.md)
 
 **Source locations** src/solver_verify.c:201–240 solver_eigen_residual and eigen_check, src/mathdoc_report.c:174–186 verify_residual.
 
@@ -319,11 +348,14 @@ Mathematical correctness defect · High severity · High confidence · Medium im
 
 **Acceptance** Wrong pair fails at every tested nonzero scale with residual 1/3 within 1e-12. Correct pair passes. Verified export rejects the bad pair and preserves an existing output file.
 
-**Release effect** Yes for stable scientific verification and reporting. **Owner approval** Routine corrective work within contract. **Status** Open.
+**Release effect** Yes for stable scientific verification and reporting. **Owner approval** Routine corrective work within contract. **Status** Partially resolved.
 
 **Related findings** COH-0002.
 
 - Cycle 001, 2026-11-30, `330e94ce1c850e5c01b0154a21b89b9c42383574`. First recorded by the board.
+- Cycle 002, 2026-11-30, `2dedb67c3a01290f8b368f8b0b62d8f35063a555`. Partially verified. The original bad pair reports `1/3` at both vector scales and all three formats. Rejection preserves an existing report. Added real/complex, SVD, true null and inconclusive controls pass on three builds. Cancellation-based false receipts remain under QA-0002.
+- Implementation. edc2762 · ab4b069 · 9e7af98
+- Independent verification. Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Partially verified. The original bad pair reports `1/3` at both vector scales and all three formats. Rejection preserves an existing report. Added real/complex, SVD, true null and inconclusive controls pass on three builds. Cancellation-based false receipts remain under QA-0002.
 
 ## SAFE-0001
 
@@ -341,7 +373,7 @@ Resource-efficiency defect · High severity · High confidence · Medium impleme
 
 **Impact** Budgeted scientific jobs can terminate despite fitting at safe points.
 
-**Evidence** Experimentally reproduced and traced to source. [RUNTIME_SAFETY](cycles/001/RUNTIME_SAFETY.md)
+**Evidence** Experimentally reproduced and traced to source. [RUNTIME_SAFETY](cycles/001/RUNTIME_SAFETY.md) · [VERDICTS](cycles/002/VERDICTS.md)
 
 **Source locations** src/vm.c:1311 check_managed_bytes, src/gc.c gcfull and incremental marking.
 
@@ -357,11 +389,14 @@ Resource-efficiency defect · High severity · High confidence · Medium impleme
 
 **Acceptance** Fitting stages complete without user collection and real over-limit cases stop predictably. Preserve accurate counters and managed-versus-RSS documentation.
 
-**Release effect** Yes for stable managed memory budgets. **Owner approval** Routine corrective work within contract. **Status** Open.
+**Release effect** Yes for stable managed memory budgets. **Owner approval** Routine corrective work within contract. **Status** Resolved and independently verified.
 
 **Related findings** SAFE-0004.
 
 - Cycle 001, 2026-11-30, `330e94ce1c850e5c01b0154a21b89b9c42383574`. First recorded by the board.
+- Cycle 002, 2026-11-30, `2dedb67c3a01290f8b368f8b0b62d8f35063a555`. Verified. The original live graph succeeds at its 1,150,000-byte cap; the retained-pair control rejects, with normal/stress GC on portable and sanitizer. Larger staged graph control passed. Sustained physical qualification remains external.
+- Implementation. ba315f1
+- Independent verification. Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Verified. The original live graph succeeds at its 1,150,000-byte cap; the retained-pair control rejects, with normal/stress GC on portable and sanitizer. Larger staged graph control passed. Sustained physical qualification remains external.
 
 ## SAFE-0002
 
@@ -379,7 +414,7 @@ Reliability defect · High severity · High confidence · Medium implementation 
 
 **Impact** Long-running clients require a VM restart to recover from a transient budget event and may lose unrelated state.
 
-**Evidence** Experimentally reproduced and traced to source. [RUNTIME_SAFETY](cycles/001/RUNTIME_SAFETY.md)
+**Evidence** Experimentally reproduced and traced to source. [RUNTIME_SAFETY](cycles/001/RUNTIME_SAFETY.md) · [VERDICTS](cycles/002/VERDICTS.md)
 
 **Source locations** src/vm.c module initialization and failed cache state, src/host.c persistent evaluation.
 
@@ -395,11 +430,14 @@ Reliability defect · High severity · High confidence · Medium implementation 
 
 **Acceptance** A supported recovery restores the module and maintains documented cache, side-effect and unrelated VM state guarantees.
 
-**Release effect** Owner decision before persistent embedding stabilization. **Owner approval** Required. **Status** Awaiting owner decision.
+**Release effect** Owner decision before persistent embedding stabilization. **Owner approval** Required. **Status** Resolved and independently verified.
 
 **Related findings** SAFE-0001, DX-0001.
 
 - Cycle 001, 2026-11-30, `330e94ce1c850e5c01b0154a21b89b9c42383574`. First recorded by the board.
+- Cycle 002, 2026-11-30, `2dedb67c3a01290f8b368f8b0b62d8f35063a555`. Verified. Verified the approved fresh-VM policy. A resource-aborted import stays poisoned in its original VM; unrelated evaluation survives and a fresh VM loads it. Dependency and partial-binding controls pass. Automatic retry remains outside the agreed scope.
+- Implementation. 41132a9
+- Independent verification. Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Verified. Verified the approved fresh-VM policy. A resource-aborted import stays poisoned in its original VM; unrelated evaluation survives and a fresh VM loads it. Dependency and partial-binding controls pass. Automatic retry remains outside the agreed scope.
 
 ## SAFE-0003
 
@@ -417,7 +455,7 @@ Runtime reliability defect · High severity · High confidence · High implement
 
 **Impact** One numerical allocation failure can terminate a long-lived host and discard unrelated work.
 
-**Evidence** Experimentally reproduced for dense C copy. Related CSR concern established through source analysis. [RUNTIME_SAFETY](cycles/001/RUNTIME_SAFETY.md)
+**Evidence** Experimentally reproduced for dense C copy. Related CSR concern established through source analysis. [RUNTIME_SAFETY](cycles/001/RUNTIME_SAFETY.md) · [VERDICTS](cycles/002/VERDICTS.md)
 
 **Source locations** include/arda.h public status API, src/host.c dense and CSR entry points, src/util.c allocation handling, src/sparse.c sparse buffers.
 
@@ -433,11 +471,14 @@ Runtime reliability defect · High severity · High confidence · High implement
 
 **Acceptance** Supported calls return specified status and leave no partially published handles, leaked accounted bytes or process termination.
 
-**Release effect** Yes for public in-process C ABI. **Owner approval** Routine corrective work within contract. **Status** Open.
+**Release effect** Yes for public in-process C ABI. **Owner approval** Routine corrective work within contract. **Status** Resolved and independently verified.
 
 **Related findings** DX-0001.
 
 - Cycle 001, 2026-11-30, `330e94ce1c850e5c01b0154a21b89b9c42383574`. First recorded by the board.
+- Cycle 002, 2026-11-30, `2dedb67c3a01290f8b368f8b0b62d8f35063a555`. Verified. Controlled static and shared allocation faults return `ARDA_NOMEM` and preserve owned object and callback state across the approved dense copy, clone, borrow and CSR operations. General VM creation/evaluation allocation recovery is deferred by DEC-005. SAFE-0005 separately blocks the tensor cap.
+- Implementation. ce803ad
+- Independent verification. Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Verified. Controlled static and shared allocation faults return `ARDA_NOMEM` and preserve owned object and callback state across the approved dense copy, clone, borrow and CSR operations. General VM creation/evaluation allocation recovery is deferred by DEC-005. SAFE-0005 separately blocks the tensor cap.
 
 ## SAFE-0004
 
@@ -455,7 +496,7 @@ Memory management defect · Medium severity · High confidence · Low–Medium i
 
 **Impact** Correct algorithms can fail to recover or switch methods under tight budgets.
 
-**Evidence** Experimentally reproduced and traced to source. [RUNTIME_SAFETY](cycles/001/RUNTIME_SAFETY.md)
+**Evidence** Experimentally reproduced and traced to source. [RUNTIME_SAFETY](cycles/001/RUNTIME_SAFETY.md) · [VERDICTS](cycles/002/VERDICTS.md)
 
 **Source locations** src/linalg.c LU packed copy and singular failure, src/buffer.c budget-accounted release.
 
@@ -471,11 +512,14 @@ Memory management defect · Medium severity · High confidence · Low–Medium i
 
 **Acceptance** Fallback fits immediately after catching the failure and no private workspace remains charged.
 
-**Release effect** No independently, fix with budget and ownership work. **Owner approval** Routine corrective work within contract. **Status** Open.
+**Release effect** No independently, fix with budget and ownership work. **Owner approval** Routine corrective work within contract. **Status** Resolved and independently verified.
 
 **Related findings** SAFE-0001, COH-0001.
 
 - Cycle 001, 2026-11-30, `330e94ce1c850e5c01b0154a21b89b9c42383574`. First recorded by the board.
+- Cycle 002, 2026-11-30, `2dedb67c3a01290f8b368f8b0b62d8f35063a555`. Verified. Singular LU releases all private bytes before explicit GC; same-budget fallback passes with normal/stress GC and sanitizers. Focused late failure and packing-limit cases pass.
+- Implementation. 6a1135a
+- Independent verification. Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Verified. Singular LU releases all private bytes before explicit GC; same-budget fallback passes with normal/stress GC and sanitizers. Focused late failure and packing-limit cases pass.
 
 ## HPC-0001
 
@@ -493,7 +537,7 @@ Scientific methodology concern · Medium severity · High confidence · Low–Me
 
 **Impact** Scientific comparisons can be described as single-threaded despite provider-owned parallel work.
 
-**Evidence** Experimentally reproduced and traced to source. [HPC](cycles/001/HPC.md)
+**Evidence** Experimentally reproduced and traced to source. [HPC](cycles/001/HPC.md) · [VERDICTS](cycles/002/VERDICTS.md)
 
 **Source locations** src/compute.c eager compute.cpu report, src/compute_plan.c planned report, src/dense_gemm.c CBLAS dispatch.
 
@@ -509,11 +553,14 @@ Scientific methodology concern · Medium severity · High confidence · Low–Me
 
 **Acceptance** Field reports the actual value when observable and unknown otherwise, with configured counts kept distinct.
 
-**Release effect** Before freezing the eager provenance field. **Owner approval** Required. **Status** Awaiting owner decision.
+**Release effect** Before freezing the eager provenance field. **Owner approval** Required. **Status** Resolved and independently verified.
 
 **Related findings** DX-0004.
 
 - Cycle 001, 2026-11-30, `330e94ce1c850e5c01b0154a21b89b9c42383574`. First recorded by the board.
+- Cycle 002, 2026-11-30, `2dedb67c3a01290f8b368f8b0b62d8f35063a555`. Verified. Eager and planned CBLAS both report `mun` with one or two configured OpenBLAS threads, including a run with a real worker. Native OpenMP observed teams match controls. Documentation for empty products remains inconsistent, HPC-0007.
+- Implementation. 3a41377
+- Independent verification. Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Verified. Eager and planned CBLAS both report `mun` with one or two configured OpenBLAS threads, including a run with a real worker. Native OpenMP observed teams match controls. Documentation for empty products remains inconsistent, HPC-0007.
 
 ## HPC-0002
 
@@ -531,7 +578,7 @@ Performance defect · Medium severity · High confidence · Medium–High implem
 
 **Impact** Dataset layout can make practical Beyond-RAM work very expensive without an explanatory plan.
 
-**Evidence** Experimentally reproduced and traced to source. [HPC](cycles/001/HPC.md)
+**Evidence** Experimentally reproduced and traced to source. [HPC](cycles/001/HPC.md) · [VERDICTS](cycles/002/VERDICTS.md)
 
 **Source locations** src/file_compute.c file CSR compute, src/tensor_storage.c buffered file access.
 
@@ -547,11 +594,14 @@ Performance defect · Medium severity · High confidence · Medium–High implem
 
 **Acceptance** Maintain output and memory contract. Explain the measured amplification or bound it where an improved plan is advertised.
 
-**Release effect** No under a documented bounded correctness-first scope. **Owner approval** Routine corrective work within contract. **Status** Open.
+**Release effect** No under a documented bounded correctness-first scope. **Owner approval** Routine corrective work within contract. **Status** Resolved and independently verified.
 
 **Related findings** COH-0001.
 
 - Cycle 001, 2026-11-30, `330e94ce1c850e5c01b0154a21b89b9c42383574`. First recorded by the board.
+- Cycle 002, 2026-11-30, `2dedb67c3a01290f8b368f8b0b62d8f35063a555`. Verified. Independent grouped and alternating file CSR outputs match exactly under the 128 MiB process cap. Alternating logical vector reads fall from 256 MiB to 64 KiB with 98,304 bytes of work. Exact-budget, malformed late-row and broader locality controls preserve the documented scope. Physical SSD tiers remain open.
+- Implementation. c260acf
+- Independent verification. Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Verified. Independent grouped and alternating file CSR outputs match exactly under the 128 MiB process cap. Alternating logical vector reads fall from 256 MiB to 64 KiB with 98,304 bytes of work. Exact-budget, malformed late-row and broader locality controls preserve the documented scope. Physical SSD tiers remain open.
 
 ## HPC-0003
 
@@ -569,7 +619,7 @@ Missing subsystem integration · Medium severity · High confidence · Medium im
 
 **Impact** Generic scientific CSR partitions can require per-element VM objects and extra memory.
 
-**Evidence** Experimentally reproduced and traced to source. [HPC](cycles/001/HPC.md)
+**Evidence** Experimentally reproduced and traced to source. [HPC](cycles/001/HPC.md) · [VERDICTS](cycles/002/VERDICTS.md)
 
 **Source locations** src/dist.c distributed CSR constructor and validation.
 
@@ -585,11 +635,14 @@ Missing subsystem integration · Medium severity · High confidence · Medium im
 
 **Acceptance** List and packed inputs agree, or the published scope explicitly limits basic distributed ingress without weakening generic scientific acceptance silently.
 
-**Release effect** Conditional on stable generic bulk CSR ingestion. **Owner approval** Required. **Status** Awaiting owner decision.
+**Release effect** Conditional on stable generic bulk CSR ingestion. **Owner approval** Required. **Status** Resolved and independently verified.
 
 **Related findings** COH-0001, COH-0002.
 
 - Cycle 001, 2026-11-30, `330e94ce1c850e5c01b0154a21b89b9c42383574`. First recorded by the board.
+- Cycle 002, 2026-11-30, `2dedb67c3a01290f8b368f8b0b62d8f35063a555`. Verified. Original two-rank packed CSR and independent four-rank mixed boxed/typed, empty shards, copied ownership and collective-error controls pass. General SpMV qualification remains blocked by the separate asymmetric halo case HPC-0005.
+- Implementation. 9a1b3b6
+- Independent verification. Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Verified. Original two-rank packed CSR and independent four-rank mixed boxed/typed, empty shards, copied ownership and collective-error controls pass. General SpMV qualification remains blocked by the separate asymmetric halo case HPC-0005.
 
 ## HPC-0004
 
@@ -607,7 +660,7 @@ Usability defect · Low severity · High confidence · Low implementation comple
 
 **Impact** The observed slowdown is difficult to interpret from the technical plan.
 
-**Evidence** Experimentally reproduced and traced to source. [HPC](cycles/001/HPC.md)
+**Evidence** Experimentally reproduced and traced to source. [HPC](cycles/001/HPC.md) · [VERDICTS](cycles/002/VERDICTS.md)
 
 **Source locations** src/numeric_ir.c interruptible execution restrictions, src/main.c --interruptible.
 
@@ -623,11 +676,14 @@ Usability defect · Low severity · High confidence · Low implementation comple
 
 **Acceptance** Explain the restriction in user-facing plans and preserve the existing supported interruption policy.
 
-**Release effect** No. **Owner approval** Routine corrective work within contract. **Status** Open.
+**Release effect** No. **Owner approval** Routine corrective work within contract. **Status** Resolved and independently verified.
 
 **Related findings** HPC-0001.
 
 - Cycle 001, 2026-11-30, `330e94ce1c850e5c01b0154a21b89b9c42383574`. First recorded by the board.
+- Cycle 002, 2026-11-30, `2dedb67c3a01290f8b368f8b0b62d8f35063a555`. Verified. Portable/native OpenMP controls produce identical results. Native plan reports two workers normally, one under interruptible policy, and identifies the serial trace policy. Production cancellation stress beyond the bounded controls remains unqualified.
+- Implementation. 69e3dc2 · 3a41377
+- Independent verification. Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Verified. Portable/native OpenMP controls produce identical results. Native plan reports two workers normally, one under interruptible policy, and identifies the serial trace policy. Production cancellation stress beyond the bounded controls remains unqualified.
 
 ## DX-0001
 
@@ -645,7 +701,7 @@ Usability defect · High severity · High confidence · Medium–High implementa
 
 **Impact** Scientists cannot reproduce developer documentation from the advertised installed layout.
 
-**Evidence** Experimentally reproduced and traced to source. [DEVELOPER_EXPERIENCE](cycles/001/DEVELOPER_EXPERIENCE.md)
+**Evidence** Experimentally reproduced and traced to source. [DEVELOPER_EXPERIENCE](cycles/001/DEVELOPER_EXPERIENCE.md) · [VERDICTS](cycles/002/VERDICTS.md)
 
 **Source locations** README.md Quick start, src/main.c tooling lookup, Makefile build outputs, include/arda.h public API.
 
@@ -661,11 +717,14 @@ Usability defect · High severity · High confidence · Medium–High implementa
 
 **Acceptance** All commands and adapters advertised for the chosen release artifact work from an independent installed prefix and platform matrix.
 
-**Release effect** Yes for 1.0 packaged tools and public ABI. **Owner approval** Routine corrective work within contract. **Status** Open.
+**Release effect** Yes for 1.0 packaged tools and public ABI. **Owner approval** Routine corrective work within contract. **Status** Partially resolved.
 
 **Related findings** SAFE-0003, LANG-0001.
 
 - Cycle 001, 2026-11-30, `330e94ce1c850e5c01b0154a21b89b9c42383574`. First recorded by the board.
+- Cycle 002, 2026-11-30, `2dedb67c3a01290f8b368f8b0b62d8f35063a555`. Partially verified. Independent clean-archive install and relocation pass CLI, static/shared C and Python consumers. The README quickstart still points to a binary copy that cannot run the developer tools. Stable ABI/platform qualification and canonical build reproducibility remain open.
+- Implementation. 554ecd7
+- Independent verification. Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Partially verified. Independent clean-archive install and relocation pass CLI, static/shared C and Python consumers. The README quickstart still points to a binary copy that cannot run the developer tools. Stable ABI/platform qualification and canonical build reproducibility remain open.
 
 ## DX-0002
 
@@ -683,7 +742,7 @@ Documentation and tooling correctness defect · Medium severity · High confiden
 
 **Impact** A scientist can inspect the wrong formula while running a correct calculation.
 
-**Evidence** Experimentally reproduced and traced to source. [DEVELOPER_EXPERIENCE](cycles/001/DEVELOPER_EXPERIENCE.md)
+**Evidence** Experimentally reproduced and traced to source. [DEVELOPER_EXPERIENCE](cycles/001/DEVELOPER_EXPERIENCE.md) · [VERDICTS](cycles/002/VERDICTS.md)
 
 **Source locations** tools/arda_lsp.py editor resolution and hover, src/vm.c runtime standard module resolution.
 
@@ -699,11 +758,14 @@ Documentation and tooling correctness defect · Medium severity · High confiden
 
 **Acceptance** Go-to-definition and static hover agree with runtime for resolvable names around collisions, with honest unknown for dynamic cases.
 
-**Release effect** Conditional on stable scientific editor provenance. **Owner approval** Routine corrective work within contract. **Status** Open.
+**Release effect** Conditional on stable scientific editor provenance. **Owner approval** Routine corrective work within contract. **Status** Partially resolved.
 
 **Related findings** DX-0001, COH-0002.
 
 - Cycle 001, 2026-11-30, `330e94ce1c850e5c01b0154a21b89b9c42383574`. First recorded by the board.
+- Cycle 002, 2026-11-30, `2dedb67c3a01290f8b368f8b0b62d8f35063a555`. Partially verified. Original native-standard module collision now resolves correctly in installed live LSP. An unsaved locked-package definition can still supply an editor hover inconsistent with the verified runtime package.
+- Implementation. a554627
+- Independent verification. Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Partially verified. Original native-standard module collision now resolves correctly in installed live LSP. An unsaved locked-package definition can still supply an editor hover inconsistent with the verified runtime package.
 
 ## DX-0003
 
@@ -721,7 +783,7 @@ Usability defect · Medium severity · High confidence · Medium implementation 
 
 **Impact** Reproduction by absolute script path can fail or refer to a different relative input.
 
-**Evidence** Experimentally reproduced and traced to source. [DEVELOPER_EXPERIENCE](cycles/001/DEVELOPER_EXPERIENCE.md)
+**Evidence** Experimentally reproduced and traced to source. [DEVELOPER_EXPERIENCE](cycles/001/DEVELOPER_EXPERIENCE.md) · [VERDICTS](cycles/002/VERDICTS.md)
 
 **Source locations** tools/arda_cli.py CLI and project dispatch, tools/arda_project.py project context, src/main.c standalone run.
 
@@ -737,11 +799,14 @@ Usability defect · Medium severity · High confidence · Medium implementation 
 
 **Acceptance** Path roots are documented and verified with relocation, shell invocations and both direct and project modes.
 
-**Release effect** No after explicit contract, owner decision if defaults change. **Owner approval** Required. **Status** Awaiting owner decision.
+**Release effect** No after explicit contract, owner decision if defaults change. **Owner approval** Required. **Status** Resolved and independently verified.
 
 **Related findings** DX-0004.
 
 - Cycle 001, 2026-11-30, `330e94ce1c850e5c01b0154a21b89b9c42383574`. First recorded by the board.
+- Cycle 002, 2026-11-30, `2dedb67c3a01290f8b368f8b0b62d8f35063a555`. Verified. A relocated sparse project ran from outside its tree with explicit `--workdir`, preserving caller semantics without the option and placing outputs in the selected directory.
+- Implementation. 5faeabf
+- Independent verification. Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Verified. A relocated sparse project ran from outside its tree with explicit `--workdir`, preserving caller semantics without the option and placing outputs in the selected directory.
 
 ## DX-0004
 
@@ -759,7 +824,7 @@ Incomplete existing functionality · High severity · High confidence · Medium�
 
 **Impact** A green receipt can be misread as evidence of numerical replay without a separate run record.
 
-**Evidence** Experimentally reproduced and traced to source. [DEVELOPER_EXPERIENCE](cycles/001/DEVELOPER_EXPERIENCE.md)
+**Evidence** Experimentally reproduced and traced to source. [DEVELOPER_EXPERIENCE](cycles/001/DEVELOPER_EXPERIENCE.md) · [VERDICTS](cycles/002/VERDICTS.md)
 
 **Source locations** src/compute.c manifest export, tools/arda_cli.py reproduction command, src/experiment.c persistence.
 
@@ -775,11 +840,14 @@ Incomplete existing functionality · High severity · High confidence · Medium�
 
 **Acceptance** Input-only validation remains supported. Stable workflows produce traceable run identity and independently qualify replay within documented tolerance.
 
-**Release effect** Yes for stable reproducibility claims. **Owner approval** Required. **Status** Awaiting owner decision.
+**Release effect** Yes for stable reproducibility claims. **Owner approval** Required. **Status** Partially resolved.
 
 **Related findings** DX-0001, DX-0003, HPC-0001, COH-0002.
 
 - Cycle 001, 2026-11-30, `330e94ce1c850e5c01b0154a21b89b9c42383574`. First recorded by the board.
+- Cycle 002, 2026-11-30, `2dedb67c3a01290f8b368f8b0b62d8f35063a555`. Partially verified. Independent relocated replay identifies executable/build differences, validates both inputs and checks the solution residual. Ordinary negative controls pass. A QA-0002 cancellation case still returns `numerically_verified=true` for an exact residual of two. Independent cross-machine replay remains open.
+- Implementation. c6db97a
+- Independent verification. Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Partially verified. Independent relocated replay identifies executable/build differences, validates both inputs and checks the solution residual. Ordinary negative controls pass. A QA-0002 cancellation case still returns `numerically_verified=true` for an exact residual of two. Independent cross-machine replay remains open.
 
 ## COH-0001
 
@@ -797,7 +865,7 @@ Missing subsystem integration · High severity · High confidence · High implem
 
 **Impact** Scientifically equivalent data becomes non-composable when stored as file-backed or typed arrays, and the user incurs hidden costs from conversion patterns.
 
-**Evidence** Experimentally reproduced and traced to source. [COHERENCE](cycles/001/COHERENCE.md)
+**Evidence** Experimentally reproduced and traced to source. [COHERENCE](cycles/001/COHERENCE.md) · [VERDICTS](cycles/002/VERDICTS.md)
 
 **Source locations** src/sparse_algebra.c direct sparse matvec, src/linop.c public apply and solver paths, src/linalg.c legacy input handling, src/compute_plan.c apply planning.
 
@@ -813,11 +881,14 @@ Missing subsystem integration · High severity · High confidence · High implem
 
 **Acceptance** Core promised operations agree on exact small fixtures and avoid undocumented allocations. Unsupported layouts have explicit, accurate diagnostics.
 
-**Release effect** Yes for intended typed Float64 and operator composition. **Owner approval** Required. **Status** Awaiting owner decision.
+**Release effect** Yes for intended typed Float64 and operator composition. **Owner approval** Required. **Status** Resolved and independently verified.
 
 **Related findings** SAFE-0004, HPC-0002, HPC-0003.
 
 - Cycle 001, 2026-11-30, `330e94ce1c850e5c01b0154a21b89b9c42383574`. First recorded by the board.
+- Cycle 002, 2026-11-30, `2dedb67c3a01290f8b368f8b0b62d8f35063a555`. Verified. Direct typed/mapped operations work down to the output-only cap on the promised paths, with NumC output compatibility, signed strides, preserved sparse VJP and explicit tracked-operand diagnostics. Typed LU remains outside DEC-004. SAFE-0005 is a separate accounting regression.
+- Implementation. 9a1b3b6
+- Independent verification. Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Verified. Direct typed/mapped operations work down to the output-only cap on the promised paths, with NumC output compatibility, signed strides, preserved sparse VJP and explicit tracked-operand diagnostics. Typed LU remains outside DEC-004. SAFE-0005 is a separate accounting regression.
 
 ## COH-0002
 
@@ -835,7 +906,7 @@ Missing subsystem integration · Medium severity · High confidence · Medium–
 
 **Impact** Users must translate stopping criteria themselves and can mislabel a recurrence estimate as independent verification.
 
-**Evidence** Experimentally reproduced and traced to source. [COHERENCE](cycles/001/COHERENCE.md)
+**Evidence** Experimentally reproduced and traced to source. [COHERENCE](cycles/001/COHERENCE.md) · [VERDICTS](cycles/002/VERDICTS.md)
 
 **Source locations** src/dist.c distributed residual report, src/solver_verify.c native result fields, src/mathdoc_report.c:174–186 verified export.
 
@@ -851,8 +922,315 @@ Missing subsystem integration · Medium severity · High confidence · Medium–
 
 **Acceptance** Receipt truthfully preserves units and tested condition, distinguishes solver termination from verification, rejects insufficient evidence under the verified gate, and preserves legacy receipt semantics.
 
-**Release effect** Yes for claimed stable verified distributed reporting. **Owner approval** Required. **Status** Awaiting owner decision.
+**Release effect** Yes for claimed stable verified distributed reporting. **Owner approval** Required. **Status** Partially resolved.
 
 **Related findings** QA-0001, NUM-0002, NUM-0003, DX-0004.
 
 - Cycle 001, 2026-11-30, `330e94ce1c850e5c01b0154a21b89b9c42383574`. First recorded by the board.
+- Cycle 002, 2026-11-30, `2dedb67c3a01290f8b368f8b0b62d8f35063a555`. Partially verified. Direct native local and two-rank MPI receipts export with metric and provenance, reject a wrong simple result and require explicit zero-RHS `atol`. QA-0002 separately reproduced a false native MPI receipt and successful MathDoc publication for an exact residual of one.
+- Implementation. c0b53ab · 6651b96
+- Independent verification. Cycle 002 at 2dedb67c3a01290f8b368f8b0b62d8f35063a555. Partially verified. Direct native local and two-rank MPI receipts export with metric and provenance, reject a wrong simple result and require explicit zero-RHS `atol`. QA-0002 separately reproduced a false native MPI receipt and successful MathDoc publication for an exact residual of one.
+
+## NUM-0005
+
+### Least-squares initialization loses the scaled normal right-hand side
+
+Numerical accuracy or stability defect · High severity · High confidence · Medium implementation complexity.
+
+**Origin** Numerical Mathematics and Scientific Computing.
+**First recorded** 2026-11-30, cycle 002, `2dedb67c3a01290f8b368f8b0b62d8f35063a555`.
+**Components** LSQR, LSMR, explicit linear operators.
+
+**Expected** A well-conditioned scalar system with A and b both 1e-200 accepts the exact solution 1.
+
+**Observed** All NumC, typed and CSR candidates return 0 at iteration zero with both reported residuals 1. The baseline returns 1 in one iteration.
+
+**Impact** A previously working and fully representable scientific solve regresses under uniform scaling.
+
+**Evidence** Experimentally reproduced with traced scope. [NUMERICAL](cycles/002/NUMERICAL.md) · [SUMMARY](cycles/002/SUMMARY.md)
+
+**Source locations** src/least_squares.c evaluate, src/krylov.c krylov_run.
+
+**Recommended work** Normalize the accurate transposed RHS before narrowing the direction to Float64. Preserve the separately bounded residual normalization.
+
+**Alternatives** Use an exact power-of-two exponent representation for normal RHS direction and magnitude..
+
+**Trade-offs** Scaling needs care to preserve small cancellation terms and support the native long-double range on all declared targets.
+
+**Architecture** Preserve the approved public contract and budget rules. **Compatibility** Preserve approved API shape and documented behavior, with any contract changes explicitly approved. **Migration** No mandatory migration expected for a corrective change.
+
+**Proposed validation** Compare baseline/candidate small, ordinary and upper finite powers; run scalar/rectangular, two algorithms and three representations.
+
+**Acceptance** Small well-conditioned fixture converges to 1 with correct residuals; original six-order acceptance remains green; inconclusive fixtures remain nonconverged.
+
+**Release effect** Yes for merge and stable explicit least squares. **Owner approval** Routine corrective work within contract. **Status** Open.
+
+**Related findings** NUM-0002.
+
+- Cycle 002, 2026-11-30, `2dedb67c3a01290f8b368f8b0b62d8f35063a555`. First recorded by the independent board.
+
+## QA-0002
+
+### Cancellation produces false native scientific verification receipts
+
+Mathematical correctness defect · High severity · High confidence · High implementation complexity.
+
+**Origin** Software Quality, Robustness Testing and Verification. Contributors include Chair, Chief Language Coherence, Completeness and Integration Architect, Scientific Developer Experience, Documentation and Interoperability.
+**First recorded** 2026-11-30, cycle 002, `2dedb67c3a01290f8b368f8b0b62d8f35063a555`.
+**Components** solver verification, dist.verify, MathDoc, experiment.check_replay.
+
+**Expected** An explicitly wrong linear, eigen or singular result fails its documented tolerance or returns inconclusive when arithmetic cannot adjudicate.
+
+**Observed** Exact residuals 2, 1/5 and 1 can be rounded to zero in linear, eigen and SVD fixtures. Native receipts pass export, replay and a distributed cancellation witness.
+
+**Impact** An incorrect scientific result can be presented as independently recomputed and verified.
+
+**Evidence** Experimentally reproduced with traced scope. [VERIFICATION](cycles/002/VERIFICATION.md) · [SUMMARY](cycles/002/SUMMARY.md)
+
+**Source locations** src/solver_verify.c operator products and residuals, src/linop.c typed forward apply, src/dist.c distributed residual, src/experiment.c replay comparison.
+
+**Recommended work** Use checked verification apply with an adequately bounded forward-product error and keep failure/inconclusive decisions distinct.
+
+**Alternatives** Recompute disputed rows with compensated, wider or exactly accumulated products under a declared resource contract..
+
+**Trade-offs** Different operator representations have different error and workspace costs. A positive criterion needs credible evidence when forward cancellation is severe.
+
+**Architecture** Preserve the approved public contract and budget rules. **Compatibility** Preserve approved API shape and documented behavior, with any contract changes explicitly approved. **Migration** No mandatory migration expected for a corrective change.
+
+**Proposed validation** Use exact integer/rational oracles for local real/complex, true null and invalid spectral cases, aligned row/column permutations and two-rank distributed checks.
+
+**Acceptance** All false witness receipts fail or return inconclusive. Previously published valid reports survive rejection. Replay refuses the invalid solution and representative exact valid controls pass.
+
+**Release effect** Yes for merge and verified reporting/replay. **Owner approval** Routine corrective work within contract. **Status** Open.
+
+**Related findings** QA-0001.
+
+- Cycle 002, 2026-11-30, `2dedb67c3a01290f8b368f8b0b62d8f35063a555`. First recorded by the independent board.
+
+## SAFE-0005
+
+### Tensor allocation overcommits a budget before clearing idle workspace
+
+Resource reliability defect · High severity · High confidence · Medium implementation complexity.
+
+**Origin** Runtime Safety, Memory Management and Reliability.
+**First recorded** 2026-11-30, cycle 002, `2dedb67c3a01290f8b368f8b0b62d8f35063a555`.
+**Components** tensor budgets, workspace cache, C copy and native tensors.
+
+**Expected** Owned payload plus idle workspace remains within the documented cap throughout allocation.
+
+**Observed** At a 524,288-byte cap, allocator events show 1,048,576 live payload/workspace bytes on candidate and 524,288 on baseline. Candidate counter still reports 524,288.
+
+**Impact** Constrained scientific workloads can exceed the cap with no reliable telemetry.
+
+**Evidence** Experimentally reproduced with traced scope. [RUNTIME_SAFETY](cycles/002/RUNTIME_SAFETY.md) · [SUMMARY](cycles/002/SUMMARY.md)
+
+**Source locations** src/buffer.c:93 owned budget accounting, src/host.c:332 host allocation.
+
+**Recommended work** Trim cache or reserve capacity before allocating payload and preserve recoverable allocation ownership.
+
+**Alternatives** Introduce an explicit reservation and rollback protocol with observable transient budget charges..
+
+**Trade-offs** Early trimming may discard reusable cache if an allocation later fails. The public failure/state contract must describe any change.
+
+**Architecture** Preserve the approved public contract and budget rules. **Compatibility** Preserve approved API shape and documented behavior, with any contract changes explicitly approved. **Migration** No mandatory migration expected for a corrective change.
+
+**Proposed validation** Repeat allocator event recording through C tensor copy and ordinary NumC allocation, including actual peak, normal/stress GC and injected allocation faults.
+
+**Acceptance** Actual live payload/cache stays within the cap throughout both original paths. Counters and documented ownership agree after success and failure.
+
+**Release effect** Yes for merge and stable tensor budget accounting. **Owner approval** Routine corrective work within contract. **Status** Open.
+
+**Related findings** SAFE-0003.
+
+- Cycle 002, 2026-11-30, `2dedb67c3a01290f8b368f8b0b62d8f35063a555`. First recorded by the independent board.
+
+## HPC-0005
+
+### Asymmetric MPI halo exchange can hang on a single host
+
+Reliability defect · High severity · High confidence · Medium implementation complexity.
+
+**Origin** High-Performance Computing and Resource Optimization.
+**First recorded** 2026-11-30, cycle 002, `2dedb67c3a01290f8b368f8b0b62d8f35063a555`.
+**Components** dist.spmv, halo transport, Open MPI.
+
+**Expected** Both ranks complete a valid triangular distributed 2×2 matrix-vector product and obtain local components 8 and -8.
+
+**Observed** Baseline and candidate hang on the rank expecting one value; a send-only rank returns -8. Distinct-buffer controls with the same collective counts complete.
+
+**Impact** A valid scientific job can hang even on a qualifying single-host deployment.
+
+**Evidence** Experimentally reproduced with traced scope. [HPC](cycles/002/HPC.md) · [SUMMARY](cycles/002/SUMMARY.md)
+
+**Source locations** src/dist.c:470–500 halo buffers, Open MPI 5.0.7 libnbc pointer alias in-place check.
+
+**Recommended work** Preserve distinct valid send/receive buffer locations for asymmetric and zero-count participants, and enter the collective consistently.
+
+**Alternatives** Use a transport abstraction or bounded point-to-point plan with equivalent completion guarantees..
+
+**Trade-offs** Changes must preserve halo bounds, empty participants, progress and cancellation semantics.
+
+**Architecture** Preserve the approved public contract and budget rules. **Compatibility** Preserve approved API shape and documented behavior, with any contract changes explicitly approved. **Migration** No mandatory migration expected for a corrective change.
+
+**Proposed validation** Exercise one-way, isolated and bidirectional exchanges with exact oracle, hard deadline and existing two- and four-rank regressions.
+
+**Acceptance** Both ranks return exact expected results within the deadline with boxed, packed and mixed ingress. Document provider scope; physical multi-node remains owner-deferred.
+
+**Release effect** Yes for merge and qualified optional single-host MPI. **Owner approval** Routine corrective work within contract. **Status** Open.
+
+**Related findings** HPC-0003.
+
+- Cycle 002, 2026-11-30, `2dedb67c3a01290f8b368f8b0b62d8f35063a555`. First recorded by the independent board.
+
+## HPC-0006
+
+### Verified dense LSQR remains above the roadmap performance target
+
+Performance defect · Medium severity · High confidence · High implementation complexity.
+
+**Origin** High-Performance Computing and Resource Optimization.
+**First recorded** 2026-11-30, cycle 002, `2dedb67c3a01290f8b368f8b0b62d8f35063a555`.
+**Components** LSQR, compensated transpose, least-squares verification.
+
+**Expected** An unexplained median regression above 10% is investigated at equivalent accuracy and work.
+
+**Observed** Eight 160×64 dense solves take 47.6 ms median on candidate and 10.8 ms on exact baseline, 4.43×, with 40 iterations and verified accuracy on both.
+
+**Impact** Ordinary scientific solves now cost substantially more on the measured host even at equal solution quality.
+
+**Evidence** Experimentally reproduced with traced scope. [SUMMARY](cycles/002/SUMMARY.md)
+
+**Source locations** src/linop.c transpose paths, src/least_squares.c residual evaluation.
+
+**Recommended work** Keep credible certification and optimize or document an evidence-backed exception approved at release qualification.
+
+**Alternatives** Use a fast checked path with selective fallback for ill-conditioned or cancellation-sensitive iterations..
+
+**Trade-offs** Some extra cost is warranted for correctness. Equivalence and workspace must be measured before changing iteration or tolerance policy.
+
+**Architecture** Preserve the approved public contract and budget rules. **Compatibility** Preserve approved API shape and documented behavior, with any contract changes explicitly approved. **Migration** No mandatory migration expected for a corrective change.
+
+**Proposed validation** Repeat alternating pinned runs at exact baseline/candidate, include ordinary/cancellation and multiple shapes, record accuracy and resource overhead.
+
+**Acceptance** Meet the documented target on qualified hardware or record the justified, measured exception without weakening correctness.
+
+**Release effect** Open for performance qualification; roadmap allows a documented justified exception. **Owner approval** Routine corrective work within contract. **Status** Open.
+
+**Related findings** NUM-0002.
+
+- Cycle 002, 2026-11-30, `2dedb67c3a01290f8b368f8b0b62d8f35063a555`. First recorded by the independent board.
+
+## HPC-0007
+
+### Empty GEMM leaves previous worker observation despite a stale documentation promise
+
+Documentation defect · Low severity · High confidence · Low implementation complexity.
+
+**Origin** High-Performance Computing and Resource Optimization.
+**First recorded** 2026-11-30, cycle 002, `2dedb67c3a01290f8b368f8b0b62d8f35063a555`.
+**Components** compute.cpu, empty eager GEMM.
+
+**Expected** The worker observation documents when an empty product updates its value.
+
+**Observed** The current field retains unknown or the previous two-worker product. The existing prose says an empty eager product records one.
+
+**Impact** Pre-freeze callers can misread a stale worker observation as pertaining to the latest empty call.
+
+**Evidence** Experimentally reproduced with traced scope. [HPC](cycles/002/HPC.md) · [SUMMARY](cycles/002/SUMMARY.md)
+
+**Source locations** research/implemented/transforms-and-kernels.md:76, src/dense_gemm.c worker observation.
+
+**Recommended work** Document last executed nonempty packed product semantics or explicitly represent the empty event.
+
+**Alternatives** Update the field on an empty product with a distinct no-work value..
+
+**Trade-offs** A documentation clarification preserves callers; an explicit value is clearer but changes what a caller observes.
+
+**Architecture** Preserve the approved public contract and budget rules. **Compatibility** Preserve approved API shape and documented behavior, with any contract changes explicitly approved. **Migration** No mandatory migration expected for a corrective change.
+
+**Proposed validation** Run empty-first and nonempty-then-empty cases in native and CBLAS configurations.
+
+**Acceptance** Documentation and observed worker-field state agree in both sequences.
+
+**Release effect** No. **Owner approval** Routine corrective work within contract. **Status** Open.
+
+**Related findings** HPC-0001.
+
+- Cycle 002, 2026-11-30, `2dedb67c3a01290f8b368f8b0b62d8f35063a555`. First recorded by the independent board.
+
+## LANG-0004
+
+### Host-directed rounding changes inexact source literal values
+
+Language consistency defect · Medium severity · High confidence · Medium implementation complexity.
+
+**Origin** Programming Language and Compiler Engineering.
+**First recorded** 2026-11-30, cycle 002, `2dedb67c3a01290f8b368f8b0b62d8f35063a555`.
+**Components** source lexer, host FENV, embedding.
+
+**Expected** Embedding documentation specifies how inexact source literals round under a caller-directed mode.
+
+**Observed** The exact midpoint 1+2^-53 decodes to 1 with FE_DOWNWARD and the next value with FE_UPWARD in both revisions. Machine text independently ties to even and preserves ambient mode.
+
+**Impact** Identical source can translate to different Float64 bits when host-directed arithmetic is otherwise intentional.
+
+**Evidence** Experimentally reproduced with traced scope. [LANGUAGE](cycles/002/LANGUAGE.md) · [SUMMARY](cycles/002/SUMMARY.md)
+
+**Source locations** src/lexer.c decimal conversion, src/numeric_locale.c numeric_strtod.
+
+**Recommended work** Define nearest-even for source literals while preserving caller fenv, or explicitly specify ambient rounding.
+
+**Alternatives** Qualify only the default-nearest source semantics for 1.0 and document the ambient limit..
+
+**Trade-offs** A fixed conversion simplifies reproducibility. Directed-mode users may expect arithmetic and parsing to follow the same policy.
+
+**Architecture** Preserve the approved public contract and budget rules. **Compatibility** Preserve approved API shape and documented behavior, with any contract changes explicitly approved. **Migration** No mandatory migration expected for a corrective change.
+
+**Proposed validation** Repeat the exact midpoint and neighboring decimals in static and shared C embedding with bit/flag checks.
+
+**Acceptance** Approved semantics are documented and independently reproduced across supported embedding configurations.
+
+**Release effect** No for default-nearest qualification; document or decide before freeze. **Owner approval** Required. **Status** Awaiting owner decision.
+
+**Related findings** LANG-0001.
+
+- Cycle 002, 2026-11-30, `2dedb67c3a01290f8b368f8b0b62d8f35063a555`. First recorded by the independent board.
+
+## DX-0005
+
+### Default clean build embeds the checkout path in release binary identity
+
+Build reproducibility gap · Medium severity · High confidence · Medium implementation complexity.
+
+**Origin** Scientific Developer Experience, Documentation and Interoperability.
+**First recorded** 2026-11-30, cycle 002, `2dedb67c3a01290f8b368f8b0b62d8f35063a555`.
+**Components** C11 build, packaging, replay artifact identity.
+
+**Expected** The canonical release build recipe has independent reproducible artifact evidence from isolated source paths.
+
+**Observed** Same source and default flags produce distinct ELF hashes; the embedded debug compile directory differs between archive and checkout builds.
+
+**Impact** Default binaries lack stable artifact identity across source directory moves.
+
+**Evidence** Experimentally reproduced with traced scope. [DEVELOPER_EXPERIENCE](cycles/002/DEVELOPER_EXPERIENCE.md) · [SUMMARY](cycles/002/SUMMARY.md)
+
+**Source locations** Makefile default debug flags, ELF DW_AT_comp_dir.
+
+**Recommended work** Specify and validate a canonical release recipe with mapped build prefixes or separate debug delivery.
+
+**Alternatives** Use assembly or strip controls only when their exact provenance and compatibility are specified..
+
+**Trade-offs** Debug path trade-offs should preserve usable release diagnostics and a repeatable artifact definition.
+
+**Architecture** Preserve the approved public contract and budget rules. **Compatibility** Preserve approved API shape and documented behavior, with any contract changes explicitly approved. **Migration** No mandatory migration expected for a corrective change.
+
+**Proposed validation** Build the same pinned source twice from separate directories using the canonical recipe; compare executable, header, libraries and package digests.
+
+**Acceptance** Reproducible artifacts for declared platforms match under agreed build inputs, or any intentionally variable fields are explicitly defined and justified.
+
+**Release effect** Yes for the reproducible-build release gate; no independent merge blocker. **Owner approval** Routine corrective work within contract. **Status** Open.
+
+**Related findings** DX-0001.
+
+- Cycle 002, 2026-11-30, `2dedb67c3a01290f8b368f8b0b62d8f35063a555`. First recorded by the independent board.

@@ -1,0 +1,8 @@
+test_protocol_state_diagnostics_and_cell_lifetime (notebook_imladris.ArdaNotebookTests.test_protocol_state_diagnostics_and_cell_lifetime) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 2.783s
+
+OK
+notebook peak sample RSS: 49004544..49152000 bytes
+notebook VM heap after warmup: 46639..46639 bytes
