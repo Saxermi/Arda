@@ -20,6 +20,12 @@ def main(prefix):
             return subprocess.run(args, cwd=caller, env=env, check=True, capture_output=True,
                                   text=True, timeout=20).stdout.strip()
 
+        if sys.platform.startswith("linux"):
+            inventory = (Path(__file__).resolve().parents[1] / "docs/reviews/evidence"
+                         / "cycle-003/candidate.exports").read_text().splitlines()
+            symbols = run("nm", "-D", "--defined-only", lib / "libarda.so")
+            assert sorted(line.split()[-1] for line in symbols.splitlines()) == sorted(inventory)
+
         version = run(binary, "--version").split()[-1]
         (caller / "arda.toml").write_text('[project]\nentry="main.arda"\n')
         (caller / "main.arda").write_text("let x=2\nprint(x*x)\n")

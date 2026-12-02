@@ -216,6 +216,69 @@ catch err:
         self.assertEqual(result[2:], ["law nae", "nae law", "law law", "input_mismatch",
                                       "verification"])
 
+    def test_bound_linear_replay(self):
+        self.file("data.txt", "fixture")
+        setup = """import compute as c
+import experiment as e
+import solver as s
+import numc as n
+let files = {"data":{"path":"data.txt","max_bytes":16}}
+let options = {"bind_problem":true,"tol":1e-10}
+let a = n.array([[3,0]])
+let b = n.array([3])
+def check(matrix,rhs,x):
+    return s.verify(matrix,rhs,n.array(x),options)["verification"]
+"""
+        self.file("record.arda", setup + """
+let ref = e.replay_record(c.manifest(files),check(a,b,[1,0]))
+e.save("ref.exp",ref)
+print(ref["schema"])
+""")
+        self.assertEqual(self.arda("run", "record.arda", "--gc-stress").stdout, b"2\n")
+        self.file("repeat.arda", setup + """
+let ref = e.load("ref.exp")
+let near = check(a,b,[1,1e-11])
+print(near["result_f64"] != ref["verification"]["result_f64"])
+for receipt in [near,check(a,b,[1,1]),check(n.array([[1,0]]),b,[3,0]),
+                check(a,n.array([6]),[2,0]),s.verify(a,b,n.array([1,0]))["verification"]]:
+    print(e.check_replay(ref,files,receipt)["numerically_verified"])
+""")
+        # A second configured executable can consume the first build's persisted record.
+        reader = os.environ.get("ARDA_REPLAY_READER", BIN)
+        run = subprocess.run([reader, "run", "repeat.arda", "--gc-stress"], cwd=self.root,
+                             capture_output=True, check=True, timeout=25)
+        self.assertEqual(run.stdout.splitlines(), [b"nae", b"nae"] + [b"law"] * 4)
+
+    def test_bound_receipt_logical_inputs_and_budget(self):
+        self.file("scope.arda", """import numc as n
+import sparse as sp
+import solver as s
+import tensor as t
+import linop as l
+let a = n.array([[3,0]])
+let b = n.array([3])
+let x = n.array([1,0])
+let opts = {"tol":1e-10,"bind_problem":true}
+def receipt(matrix):
+    return s.verify(matrix,b,x,opts)["verification"]
+let typed = t.view(t.array([0,3],"float64"),[1,2],[2,-1],1)
+let csr = sp.to_csr(sp.from_dense(a))
+let coo = sp.coo(1,2,[0],[0],[3])
+print(receipt(typed)["problem_sha256"]==receipt(a)["problem_sha256"])
+print(receipt(csr)["problem_sha256"]==receipt(coo)["problem_sha256"])
+print(receipt(csr)["problem_sha256"]!=receipt(a)["problem_sha256"])
+try:
+    s.verify(a,b,x,{"workspace_bytes":32,"bind_problem":true})
+catch err:
+    print(err["code"])
+try:
+    receipt(l.diagonal(n.array([3])))
+catch err:
+    print(err["code"])
+""")
+        self.assertEqual(self.arda("run", "scope.arda", "--gc-stress").stdout.splitlines(),
+                         [b"nae", b"nae", b"nae", b"memory_budget", b"unavailable"])
+
     def test_cancellation_cannot_pass_native_verified_export_or_replay(self):
         self.file("witness.arda", """import compute as c
 import experiment as e

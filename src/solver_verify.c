@@ -1,4 +1,5 @@
 #include "solver.h"
+#include "record_io.h"
 #include "poisson.h"
 #include "pde.h"
 #include "verification.h"
@@ -267,11 +268,13 @@ static ResidualSum product_row(const CheckedProduct *p, size_t i) {
             size_t band = (size_t)a->as.linop.upper + r - c;
             residual_product(&row, linop_dense_at(first, band, c), p->input[j], true);
         }
-    } else {
+    } else if (a->as.linop.kind == LINOP_TOEPLITZ) {
         const Obj *col = p->transpose ? second : first, *line = p->transpose ? first : second;
         for (size_t j = 0; j < n; j++)
             residual_product(&row, i >= j ? A(col).data[i - j] : A(line).data[j - i], p->input[j],
                              true);
+    } else {
+        row.error = INFINITY;
     }
     return row;
 }
@@ -636,32 +639,115 @@ static Check svd_check(VM *v, const LinopContext *ctx, LinearOperator op, Val si
                    fmaxl(norm_upper, fmaxl(lhs.upper, rhs.upper))};
 }
 
+/* Schema 2 encodes logical Float64 values in a fixed byte order. Dense
+ * storage strides are irrelevant. CSR hashes its canonical sparse layout. */
+static void hash_word(Sha256 *hash, uint64_t word) {
+    unsigned char bytes[8];
+    record_put_u64(bytes, word);
+    sha256_add(hash, bytes, sizeof bytes);
+}
+
+static uint64_t float_bits(double value) {
+    uint64_t bits;
+    memcpy(&bits, &value, sizeof bits);
+    return bits;
+}
+
+static Val problem_digest(VM *v, const LinopContext *ctx, size_t m, size_t n, const double *rhs) {
+    Sha256 hash = sha256_begin();
+    hash_word(&hash, ctx->csr ? 2 : 1);
+    hash_word(&hash, m);
+    hash_word(&hash, n);
+    if (ctx->csr) {
+        const Sparse *csr = &ctx->csr->as.sparse;
+        for (size_t i = 0; i <= m; i++)
+            hash_word(&hash, csr->offset[i]);
+        for (size_t i = 0; i < csr->nnz; i++) {
+            hash_word(&hash, csr->col[i]);
+            hash_word(&hash, float_bits(csr->values[i]));
+        }
+    } else {
+        for (size_t i = 0; i < m; i++)
+            for (size_t j = 0; j < n; j++)
+                hash_word(&hash, float_bits(linop_dense_at(ctx->op, i, j)));
+    }
+    for (size_t i = 0; i < m; i++)
+        hash_word(&hash, float_bits(rhs[i]));
+    unsigned char digest[SHA256_BYTES];
+    char text[SHA256_BYTES * 2 + 1];
+    sha256_finish(&hash, digest);
+    for (size_t i = 0; i < sizeof digest; i++)
+        snprintf(text + 2 * i, 3, "%02x", (unsigned)digest[i]);
+    return objval(string(v, text));
+}
+
+/* Immutable scalar snapshot survives serialization and cannot alias x. */
+static Val result_snapshot(VM *v, size_t n, const double *x) {
+    Obj *buf = buffer_new(v, 16 * n + 1);
+    char *text = (char *)buf->as.buffer.data;
+    const char digits[] = "0123456789abcdef";
+    for (size_t i = 0; i < n; i++) {
+        uint64_t bits = float_bits(x[i]);
+        for (int j = 15; j >= 0; j--) {
+            text[16 * i + j] = digits[bits & 15];
+            bits >>= 4;
+        }
+    }
+    text[16 * n] = 0;
+    Val result = objval(string(v, text));
+    solver_workspace_done(v, buf);
+    return result;
+}
+
 Val solver_verify(VM *v, int which, int argc, Val *args) {
     if (which == 3)
         return requirements(v, args[0]);
     Obj *object = solver_operator(v, args[0]);
+    if (object->type == O_LINOP) {
+        switch (object->as.linop.kind) {
+        case LINOP_DIAGONAL:
+        case LINOP_BANDED:
+        case LINOP_TOEPLITZ:
+        case LINOP_KRON:
+        case LINOP_LOWRANK:
+        case LINOP_POISSON:
+        case LINOP_CARTESIAN:
+            break;
+        default:
+            vmerror_kind(v, "unavailable", "unsupported verification operator");
+        }
+    }
     int needed = which == 2 ? 4 : 3;
     Val settings = argc > needed ? args[needed] : nil();
-    Entry *criterion = NULL, *absolute = NULL;
+    Entry *criterion = NULL, *absolute = NULL, *binding = NULL;
     if (isobj(settings, O_MAP)) {
         Table *table = &settings.o->as.map.tab;
-        if (which == 0)
+        if (which == 0) {
             absolute = tablefind(table, "atol");
-        else
+            binding = tablefind(table, "bind_problem");
+        } else
             criterion = tablefind(table, "normwise");
     }
     if (criterion && criterion->val.t != V_BOOL)
         vmerror_kind(v, "type", "normwise verification option must be Boolean");
+    if (binding && binding->val.t != V_BOOL)
+        vmerror_kind(v, "type", "bind_problem must be Boolean");
+    bool bound = binding && binding->val.n;
+    if (bound && object->type == O_LINOP)
+        vmerror_kind(v, "unavailable", "bound verification requires an explicit matrix");
     bool normwise = criterion && criterion->val.n;
     double atol = absolute ? asnum(v, absolute->val) : 0;
     if (!isfinite(atol) || atol < 0)
         vmerror_kind(v, "domain", "verification atol must be finite and nonnegative");
-    SolverOptions opts = solver_options_with_extra(v, settings, !!criterion + !!absolute);
+    SolverOptions opts =
+        solver_options_with_extra(v, settings, !!criterion + !!absolute + !!binding);
     check_options(v, settings, opts, which);
     size_t m, n;
     linop_shape(v, object, &m, &n);
     if (!m || !n || m > ARDA_MAX_ELEMENTS || n > ARDA_MAX_ELEMENTS || (which == 1 && m != n))
         vmerror_kind(v, "shape", "invalid verification operator dimensions");
+    if (bound && n > 32768)
+        vmerror_kind(v, "memory_budget", "bound verification supports up to 32768 result values");
     bool complex = which == 1 && (isobj(args[1], O_COMPLEX) || isobj(args[2], O_MAP));
     size_t count = which == 0 ? 2 * m + n : which == 2 ? 2 * (m + n) : (complex ? 4 : 2) * n;
     size_t column_bytes = which == 2 && object->type == O_SPARSE ? n * sizeof(ResidualSum) : 0;
@@ -677,6 +763,8 @@ Val solver_verify(VM *v, int which, int argc, Val *args) {
             extra =
                 n * n * sizeof(double) + n * (sizeof(double) + sizeof(long double) + sizeof(int));
     }
+    if (bound)
+        extra += 16 * n + 1;
     if (extra > opts.workspace_limit || bytes > opts.workspace_limit - extra ||
         op_bytes > opts.workspace_limit - extra - bytes)
         vmerror_kind(v, "memory_budget", "condition estimation exceeds solver workspace_bytes");
@@ -708,6 +796,11 @@ Val solver_verify(VM *v, int which, int argc, Val *args) {
         residual = svd_check(v, &context, op, args[1], args[2], args[3], work,
                              columns ? (ResidualSum *)columns->as.buffer.data : NULL, out, a_scale,
                              normwise ? &alternative : NULL);
+    Val problem = nil(), snapshot = nil();
+    if (bound && (!zero_rhs || absolute)) {
+        problem = problem_digest(v, &context, m, n, work);
+        snapshot = result_snapshot(v, n, work + m);
+    }
     linop_close(v, &context);
     if (columns)
         solver_workspace_done(v, columns);
@@ -729,10 +822,15 @@ Val solver_verify(VM *v, int which, int argc, Val *args) {
                                 measured.upper <= threshold));
     /* The default zero-RHS result retains its legacy verdict. Exportable
      * verification of an absolute residual requires an explicit atol. */
-    sparse_result_field(v, out, "verification",
-                        zero_rhs && !absolute
-                            ? nil()
-                            : verification_receipt(v, checked, measured.value, measured.upper,
-                                                   threshold, "portable", 1));
+    Val receipt = zero_rhs && !absolute
+                      ? nil()
+                      : verification_receipt(v, checked, measured.value, measured.upper, threshold,
+                                             "portable", 1);
+    if (receipt.t != V_NIL && bound) {
+        sparse_result_field(v, receipt.o, "schema", integer(2));
+        sparse_result_field(v, receipt.o, "problem_sha256", problem);
+        sparse_result_field(v, receipt.o, "result_f64", snapshot);
+    }
+    sparse_result_field(v, out, "verification", receipt);
     return objval(out);
 }

@@ -43,7 +43,38 @@ class CpuKernelTests(unittest.TestCase):
               (info["last_packed_matmul_backend"]=="cblas")==external,
               (info["last_packed_matmul_threads"]==nil)==external,
               (info["last_packed_matmul_requested_threads"]==nil)==external)
-        """, "mun mun\n8 nae nae nae", stress=True)
+        let empty = t.matmul(t.zeros([2,0],"float64"),t.zeros([0,2],"float64"))
+        let strided = t.view(a,[8,8],[8,-1],7)
+        let fallback = t.matmul(strided,a)
+        print(t.at(empty,[0,0]),t.at(fallback,[0,0]),
+              c.cpu()["last_packed_matmul_backend"]==info["last_packed_matmul_backend"],
+              c.cpu()["last_packed_matmul_threads"]==info["last_packed_matmul_threads"])
+        """, "mun mun\n8 nae nae nae\n0 8 nae nae", stress=True)
+
+    def test_named_packed_plan_matches_eager_and_reports_workers(self):
+        self.run_code("""
+        import compute as c
+        import tensor as t
+        let a = t.array([1,2,3,4],"float64",[2,2])
+        let provider = c.matmul_kernel()=="cblas"
+        let kernel = "reference"
+        if provider:
+            kernel = "cblas"
+        c.matmul_kernel(kernel)
+        let eager = t.matmul(a,a)
+        let plan = c.plan("matmul",a,a,{"kernel":kernel})
+        let planned = c.execute(plan,a,a)
+        let workers = c.last_run()["threads"]
+        print(t.tolist(eager),t.tolist(planned),(workers==nil)==provider)
+        if not provider:
+            print(workers==1 and c.cpu()["last_packed_matmul_threads"]==1)
+        else:
+            print(c.cpu()["last_packed_matmul_threads"]==nil)
+        try:
+            c.plan("matmul",t.permute(a,[1,0]),a,{"kernel":kernel})
+        catch issue:
+            print(issue["code"])
+        """, "[[7, 10], [15, 22]] [[7, 10], [15, 22]] nae\nnae\nshape", stress=True)
 
     def test_fused_multiply_add_requires_explicit_selection(self):
         self.run_code("""
