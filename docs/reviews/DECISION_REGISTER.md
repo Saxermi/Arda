@@ -62,3 +62,23 @@ merge. The replay remains a 1.0 release requirement.
 [Physical replay procedure](EXTERNAL_VALIDATION.md#cross-machine-replay-in-the-physical-acceptance-campaign)
 
 [Inverse FFT contract](../../research/implemented/transforms-and-kernels.md#radix-2-fft-and-ifft) · [Literal contract](../PALANTIR_RUNTIME.md#float64-source-literals) · [External validation](EXTERNAL_VALIDATION.md)
+
+
+## Scoped 1.0 release
+
+**DEC-013.** The maintainer elected to proceed with the tested scope for
+1.0 and defer the following items because the required storage capacity
+and independent review and participant time are unavailable for the
+release window.
+
+| Item deferred from 1.0 acceptance | Publication scope |
+| --- | --- |
+| 80 GB file reduction and 100 GB fused ACE reduction | Publish the 20 GiB reduction and 2 GiB ACE measurements at their tested sizes. |
+| Real-data streaming comparison and full-size tiled file GEMM | Publish the synthetic workload results and the measured configuration limits. |
+| Six independent usability pilots | Report maintainer and implementation workflow results. Independent participant validation remains open. |
+| Remaining independent corrective checks and fresh independent readiness review | Record the maintainer's release decision as a release-specific exception to the charter. Unverified findings remain open for independent follow-up. |
+| Additional physical systems, native platforms and multi-node MPI outside the tested scope | Report the completed cloud-to-physical-host replay and single-host MPI measurements. Qualification of additional configurations remains deferred. |
+
+This decision changes the pre-release disposition of these items.
+The [release gate](RELEASE_GATE.md) retains the final version, archive,
+artifact, installation and ABI checks before publication.
