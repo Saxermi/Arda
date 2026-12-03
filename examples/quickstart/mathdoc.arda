@@ -1,0 +1,10 @@
+import numc as nc
+
+def energy(mass, speed):
+    return 0.5 * mass * speed * speed
+
+print("Linear solve (LaTeX):", nc.solve.getTex())
+print("Kinetic energy (LaTeX):", energy.getTex())
+let cost = nc.matmul.getCost({"shape": [3, 2, 4]})
+print("Estimated scalar FLOPs:", cost["flops"])
+print("Output bytes:", cost["output_bytes"])

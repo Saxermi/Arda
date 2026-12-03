@@ -1,0 +1,19 @@
+import ad
+import numc as n
+import pde
+import plot
+import tensor as t
+
+let pi = 3.141592653589793
+let dx = 1.0 / 64
+let initial = n.sin(pi * n.linspace(dx, 1 - dx, 63))
+let grid = pde.grid([63], dx, "dirichlet")
+let result = pde.heat(grid, initial, 0.05, 0.5, 1.0 / 1024)
+let reference = ad.exp(-0.05 * pi * pi * 0.5) * initial
+let relative_error = n.norm(result["solution"] - reference) / n.norm(reference)
+if relative_error > 0.001:
+    raise {"code":"verification", "message":"diffusion error exceeded 0.001"}
+
+print("CFL:", result["cfl"], "relative L2 error:", relative_error)
+t.save("temperature.atn", t.array(n.tolist(result["solution"]), "float64"))
+plot.svg("line", "temperature.atn", "temperature.svg")
