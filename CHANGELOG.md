@@ -2,7 +2,16 @@
 
 All notable changes to Arda are recorded here. Planned features are documented in [ROADMAP.md](ROADMAP.md), not listed as implemented.
 
-## Unreleased
+## 1.0.0
+
+Arda 1.0.0 defines the supported language, numerical API, file formats, and
+C ABI 1 in the [stable API inventory](docs/reviews/STABLE_API_0.29.md).
+Read the [release gate](docs/reviews/RELEASE_GATE.md) for qualification scope
+and the [validation report](docs/reviews/evidence/results/release-validation.md)
+for measurements on prior revisions. Refresh version-bound experiment
+manifests and replay references when upgrading.
+
+- Add runnable English quickstart examples for heat diffusion and MathDoc, with a CPU Poisson PINN linked from the README.
 
 - Add opt-in schema-2 linear replay receipts, freeze the reviewed ELF exports, and document planner and CPU backend contracts.
 

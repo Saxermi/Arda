@@ -2,9 +2,9 @@
 
 Arda is a research-driven, CPU-first programming language for scientific computing. It is designed for students running numerical projects on ordinary laptops, including systems with limited RAM or without a dedicated GPU. Use it to solve equations, simulate physical systems, and inspect the mathematical assumptions and numerical checks behind a result.
 
-The standalone C11 runtime includes numerical arrays, sparse and matrix-free operators, simulation tools, and selected file-backed kernels with explicit workspace budgets. The public development build reports **0.27.4**. The [1.0 release gate](docs/reviews/RELEASE_GATE.md) tracks the remaining qualification for **Arda 1.0.0**.
+The standalone C11 runtime includes numerical arrays, sparse and matrix-free operators, simulation tools, and selected file-backed kernels with explicit workspace budgets.
 
-[Quick start](#quick-start) · [Examples](#examples) · [Numerical contracts](#what-runs-on-the-portable-build) · [Develop](#develop-and-embed) · [Release scope](#release-scope)
+[Quick start](#quick-start) · [Examples](#examples) · [Numerical contracts](#what-runs-on-the-portable-build) · [Develop](#develop-and-embed) · [Arda 1.0.0](#arda-100)
 
 ## Quick start
 
@@ -115,13 +115,23 @@ Install into a user-writable prefix with `make install PREFIX="$HOME/.local"`. T
 | Public C and Python interfaces | [include/arda.h](include/arda.h) · [python](python) |
 | Examples and algorithm references | [examples](examples) · [research](research) |
 
-## Release scope
+## Arda 1.0.0
+
+Arda 1.0.0 defines the supported language, tools, numerical APIs, and C ABI 1
+in the [stable API inventory](docs/reviews/STABLE_API_0.29.md). See the
+[changelog](CHANGELOG.md#100) for changes and upgrade notes.
 
 The [published validation report](docs/reviews/evidence/results/release-validation.md) identifies the tested revision, configurations and workload sizes. It covers portable and sanitizer checks, optional CPU backends, single-host MPI, replay between two machines, and synthetic 20 GiB statistics and reduction under a 128 MiB process address-space limit. The measurements apply to those workloads and configurations.
 
 The [1.0 API inventory](docs/reviews/STABLE_API_0.29.md) defines compatibility at the level of documented entry points, representations and configurations. Full-size storage trials, additional platforms, multi-node MPI qualification and the remaining independent review and usability work are deferred under the [scoped release decision](docs/reviews/DECISION_REGISTER.md#scoped-10-release). Before publishing 1.0, the release gate requires checks of the exact archive, installation and ABI.
 
-Post-1.0 work can extend qualification to more platforms and larger file workloads, improve developer workflows, and gather independent feedback on the tutorials. See the [roadmap](ROADMAP.md) for development milestones. Valinor is the development codename for the 0.29 release-candidate milestone.
+## Toward Arda 2.0
+
+Priorities after 1.0 include broader platform and storage qualification,
+independent feedback on the learning workflows, and more opportunities to
+run scientific problems with bounded working memory. The
+[development roadmap](ROADMAP.md) tracks proposals and their evidence goals.
+Valinor is the development codename for the 0.29 release-candidate milestone.
 
 Run only trusted programs. Standalone scripts can access files with the process's permissions. Solver convergence and numerical error depend on the problem, representation and criterion. [Runtime and resource contracts](docs/PALANTIR_RUNTIME.md)
 

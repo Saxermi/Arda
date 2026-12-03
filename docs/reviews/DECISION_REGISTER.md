@@ -82,3 +82,15 @@ release window.
 This decision changes the pre-release disposition of these items.
 The [release gate](RELEASE_GATE.md) retains the final version, archive,
 artifact, installation and ABI checks before publication.
+
+## Arda 1.0 API and release name
+
+**DEC-014.** The maintainer approved the documented stable API scope for
+Arda 1.0. The compatibility commitment applies to the supported
+combinations in the inventory, including C ABI 1 and the reviewed ELF
+export allowlist. Experimental tiers and deferred configurations keep
+their documented status under DEC-013.
+
+The public release name is **Arda 1.0.0**. **Valinor** remains the
+development codename of the 0.29 milestone in the roadmap.
+[Stable API inventory](STABLE_API_0.29.md) · [Release gate](RELEASE_GATE.md)
