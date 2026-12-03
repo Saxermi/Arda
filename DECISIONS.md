@@ -850,3 +850,14 @@ adjoints have been staged and keeps the existing live-buffer admission
 and reuse strategy. Simulating the sweep in a preflight could predict
 budget rejection and would still need cleanup for an error during the
 sweep. [Retained backward contract](docs/VILYA_RUNTIME.md#memory-efficient-backward-and-checkpoints)
+
+## Arda 1.0 review contracts
+
+The maintainer selected versioned, opt-in linear replay binding (ARCH-0003),
+the existing packed-vector planner scope with fail-closed verification
+(ARCH-0005), the reviewed ELF allowlist (FREEZE-0001), and scoped CPU
+backend parity with actual-or-unknown worker telemetry (FREEZE-0002).
+The ABI inventory counts 35 public function names and the ARDA_1 version
+node. The public header and optional FFI entry remain at ABI 1.
+[Operator and backend scope](docs/reviews/STABLE_API_0.29.md#frozen-operator-and-cpu-backend-scope)
+and [replay semantics](docs/IMLADRIS_TOOLS.md#bound-linear-replay-schema-2).

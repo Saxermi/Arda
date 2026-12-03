@@ -337,7 +337,7 @@ its work locally and leaves job submission explicit.
 ### Versioned scientific replay records
 
 `experiment.replay_record(manifest, verification[, options])` creates an
-`arda.replay` version 1 record. Build the input manifest with
+`arda.replay` record with the live receipt’s schema (1 by default). Build the input manifest with
 `compute.manifest` and obtain a live receipt by recomputing the workflow's
 numerical criterion. Include the program and scientific input files in
 the manifest. The replay record copies the input manifest and the declared
@@ -372,6 +372,35 @@ must run the intended workflow, associate the result with its input
 manifest and select a criterion that can distinguish incorrect outputs.
 A run record does not execute code, authenticate archived observations,
 or qualify another machine.
+
+
+#### Bound linear replay (schema 2)
+
+Pass `{"bind_problem":true,"tol":1e-10}` to `solver.verify(A,b,x,...)` and
+use its native verification receipt in the usual record and check calls.
+Zero RHS requires an explicit `atol` for an exportable absolute receipt.
+Schema 1 measures the residual and checks the file manifest independently.
+Schema 2 also identifies the explicit matrix and RHS actually read by the verifier
+and snapshots every checked Float64 solution component. The saved reference
+must come from a trusted run of the intended workflow. File provenance and
+the association between a program and a MathDoc report remain caller responsibilities.
+
+Problem SHA-256 covers a dense/CSR tag, dimensions, logical row-major dense
+entries or canonical CSR offsets and (column,value) pairs, followed by RHS
+values. Each word uses eight little-endian bytes. Dense NumC and typed views
+with identical logical bits compare equally. Sparse verification uses the
+canonicalized input. The tags deliberately distinguish dense and sparse runs.
+Hashing adds one linear pass through the representation and RHS. An immutable
+hex string stores the checked result at 16 characters per element, capped at
+32,768 components, with charged encoding scratch. Structured, spectral and
+distributed verification continue to emit measurement-only receipts.
+
+Bound replay requires two passing bounded residuals at the same criterion
+and threshold, an exact problem digest match, and, for every component,
+`abs(x_ref-x_run) <= threshold * max(1,abs(x_ref),abs(x_run))`.
+A different solution of a singular system can pass its own residual and
+still fail replay. Build and worker identity comparisons are reported
+separately. Legacy readers can continue producing and consuming schema 1.
 
 
 ## Validation

@@ -83,3 +83,29 @@ These implementations await independent re-review.
 Keep accelerator and LLVM JIT/AOT coverage, broad model inference and training,
 unqualified MPI deployments, and research solvers under their scoped
 development tiers. The default build remains a portable CPU build.
+
+## Frozen operator and CPU backend scope
+
+| Representation | Direct apply / transpose | Planned apply | Linear residual verification |
+| --- | --- | --- | --- |
+| Rank-two NumC or Float64 typed matrix | Yes | Unavailable | Yes, including bound replay |
+| COO | Yes, with conversion | Unavailable | Yes, with conversion |
+| Canonical CSR | Yes | Packed rank-one Float64 RHS, including mapped storage | Yes, including bound replay |
+| Diagonal, banded, Toeplitz, low-rank, Kronecker, Poisson and Cartesian | Yes | Packed rank-one Float64 RHS | Measurement-only, subject to the selected criterion |
+
+Direct apply supports matching rank-one and rank-two NumC or typed operands,
+including legal negative and zero strides. Verification consumes vectors.
+Planned apply checks the saved buffer version and current workspace and output
+budget. Negative- or zero-stride nonpacked vectors are outside its contract.
+Unknown structured verifier kinds fail closed. Spectral normwise criteria
+additionally require a supported operator-scale estimate.
+
+Packed eager GEMM uses the selected available native kernel or CBLAS in a
+provider build. Small native calls run serially. OpenMP reports the actual
+team, which a runtime limit can reduce below the request. CBLAS reports
+unknown requested and observed teams. Empty and generic strided eager calls
+preserve the last packed observation. Planned strided GEMM supports tiled
+execution. An explicit packed backend requires packed operands. In CBLAS builds
+the automatic planner retains the tiled path and an explicit CBLAS plan
+uses provider-controlled threading. Compare products at the workload’s
+accuracy target, including when explicit FMA changes rounding.

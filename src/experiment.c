@@ -395,7 +395,7 @@ static Val replay_record(VM *v, Val manifest, Val verification, Val config) {
     put(v, run, "ranks", eager ? integer(1) : field(verification, "ranks"));
 
     put(v, record, "kind", objval(string(v, "arda.replay")));
-    put(v, record, "schema", integer(1));
+    put(v, record, "schema", field(verification, "schema"));
     put(v, record, "arda_version", objval(string(v, ARDA_VERSION)));
     put(v, record, "executable_sha256", executable_digest(v));
     put(v, record, "build", build_configuration(v));
@@ -453,14 +453,50 @@ static bool passed(Val receipt) {
            residual.n >= 0 && residual.n <= bound.n && bound.n <= tolerance.n;
 }
 
+static bool read_f64(const char *text, double *value) {
+    uint64_t bits = 0;
+    for (int i = 0; i < 16; i++) {
+        char c = text[i];
+        if (c >= '0' && c <= '9')
+            bits = (bits << 4) | (unsigned)(c - '0');
+        else if (c >= 'a' && c <= 'f')
+            bits = (bits << 4) | (unsigned)(c - 'a' + 10);
+        else
+            return false;
+    }
+    memcpy(value, &bits, sizeof bits);
+    return isfinite(*value);
+}
+
+static bool equivalent_results(Val expected, Val actual, double tolerance) {
+    Val a = field(expected, "result_f64"), b = field(actual, "result_f64");
+    if (!isobj(a, O_STRING) || !isobj(b, O_STRING))
+        return false;
+    const char *left = a.o->as.str.s, *right = b.o->as.str.s;
+    size_t len = strlen(right);
+    if (!len || len % 16 || strlen(left) != len)
+        return false;
+    for (size_t i = 0; i < len; i += 16) {
+        double x, y;
+        if (!read_f64(left + i, &x) || !read_f64(right + i, &y))
+            return false;
+        long double scale = fmax(1, fmax(fabs(x), fabs(y)));
+        if (fabsl((long double)x - y) / scale > tolerance)
+            return false;
+    }
+    return true;
+}
+
 static Val check_replay(VM *v, Val reference, Val paths, Val verification, Val config) {
     Val schema = field(reference, "schema"), version = field(reference, "arda_version");
-    if (!named(field(reference, "kind"), "arda.replay") || schema.t != V_INT || schema.i != 1 ||
+    if (!named(field(reference, "kind"), "arda.replay") || schema.t != V_INT || (schema.i != 1 && schema.i != 2) ||
         !isobj(version, O_STRING))
         vmerror_kind(v, "replay_format", "unsupported experiment replay record");
     if (!named(version, ARDA_VERSION))
         vmerror_kind(v, "version_mismatch", "replay requires Arda %s", version.o->as.str.s);
     Val expected = field(reference, "verification"), prior_run = field(reference, "runtime");
+    if (!same_scalar(schema, field(expected, "schema")))
+        vmerror_kind(v, "replay_format", "inconsistent verification schema");
     Val prior_hash = field(reference, "executable_sha256");
     if (!named(field(expected, "kind"), "arda.verification") || !isobj(prior_run, O_MAP) ||
         !isobj(field(reference, "build"), O_MAP) ||
@@ -486,6 +522,12 @@ static Val check_replay(VM *v, Val reference, Val paths, Val verification, Val c
                        same_scalar_map(field(reference, "backend_options_declared"),
                                        field(actual, "backend_options_declared"), NULL);
     bool verified = same_criterion && passed(expected) && passed(verification);
+    if (schema.i == 2) {
+        Val problem = field(expected, "problem_sha256");
+        verified = verified && sha256_hex(problem) &&
+                   same_scalar(problem, field(verification, "problem_sha256")) &&
+                   equivalent_results(expected, verification, field(expected, "tolerance").n);
+    }
     Obj *report = newobj(v, O_MAP);
     put(v, report, "inputs_checked", field(inputs, "inputs_checked"));
     put(v, report, "same_executable", digest_match);

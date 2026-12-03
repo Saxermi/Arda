@@ -2345,7 +2345,7 @@
       "proposed_validation": "Run exact cancellation, analytic and adjoint checks, signed-stride seeds and budget-edge tests.",
       "acceptance_criteria": "The exact witness returns two and the supported VJP and budget controls pass.",
       "owner_approval_required": false,
-      "status": "Partially resolved",
+      "status": "Merged; independent retained-backward verification pending",
       "history": [
         {
           "cycle": "003",
@@ -2358,11 +2358,18 @@
           "date": "2026-12-01",
           "revision": "8ea98abaf06c1b7cbad92488668bb328ddce45b6",
           "event": "Direct fixed and explicit CSR VJP verified, with signed strides and immediate 63/64-byte recovery. Retained backward introduced ARCH-0006, which must pass before closure."
+        },
+        {
+          "cycle": "003",
+          "date": "2026-12-02",
+          "revision": "61e88079edff6e796d3c3778e2fe257e544ca224",
+          "event": "PR #18 merged the retained-backward correction from a290ba1. Independent verification of this correction remains open."
         }
       ],
       "implementation_references": [
         "ee08513",
-        "3937cab"
+        "3937cab",
+        "cycles/003/ARCH-0006_RESULTS.md"
       ],
       "independent_verification": [
         "Cycle 003 re-review at 8ea98abaf06c1b7cbad92488668bb328ddce45b6. Direct fixed and explicit CSR VJP verified, with signed strides and immediate 63/64-byte recovery. Retained backward introduced ARCH-0006, which must pass before closure."
@@ -2418,16 +2425,24 @@
       "proposed_validation": "Exercise receipt substitution, correct cross-build replay and distinct MathDoc provenance.",
       "acceptance_criteria": "The owner approves the release claim. A bound mode rejects substitution while genuine equivalent results pass.",
       "owner_approval_required": true,
-      "status": "Awaiting owner decision",
+      "status": "Implemented on review branch; independent verification pending",
       "history": [
         {
           "cycle": "003",
           "date": "2026-12-01",
           "revision": "4b0abe58d07e3c8293bcfee7cb15c772aa253a2b",
           "event": "Recorded in the independent post-merge review."
+        },
+        {
+          "cycle": "003",
+          "date": "2026-12-02",
+          "revision": "local review branch from 61e8807",
+          "event": "Choice 1B. Local explicit-matrix schema-2 receipt and portable/OpenMP/CBLAS replay controls passed."
         }
       ],
-      "implementation_references": [],
+      "implementation_references": [
+        "RELEASE_GATE.md (current review branch)"
+      ],
       "independent_verification": []
     },
     {
@@ -2553,16 +2568,24 @@
       "proposed_validation": "Check positive and negative layout cases, mutation, exact budgets and unsupported verification.",
       "acceptance_criteria": "The approved capabilities and refusal behavior match observed execution and documentation.",
       "owner_approval_required": true,
-      "status": "Awaiting owner decision",
+      "status": "Implemented on review branch; independent verification pending",
       "history": [
         {
           "cycle": "003",
           "date": "2026-12-01",
           "revision": "4b0abe58d07e3c8293bcfee7cb15c772aa253a2b",
           "event": "Recorded in the independent post-merge review."
+        },
+        {
+          "cycle": "003",
+          "date": "2026-12-02",
+          "revision": "local review branch from 61e8807",
+          "event": "Choice 2A. The packed planner boundary is documented, the composition fixture matched, and unsupported structured verifier dispatch fails closed."
         }
       ],
-      "implementation_references": [],
+      "implementation_references": [
+        "RELEASE_GATE.md (current review branch)"
+      ],
       "independent_verification": []
     },
     {
@@ -2614,16 +2637,24 @@
       "proposed_validation": "Run the one-byte-short and exact-cap cases under normal and stress GC and focused sanitizers. Add an existing gradient and rejected consume:true control. Retain direct VJP and sparse-product recovery coverage.",
       "acceptance_criteria": "The catch handler sees zero added live bytes, and the retry at the measured threshold returns [9] immediately without explicit collection. Prior gradients and the tape survive rejection.",
       "owner_approval_required": false,
-      "status": "Open",
+      "status": "Merged; independent retained-backward verification pending",
       "history": [
         {
           "cycle": "003",
           "date": "2026-12-01",
           "revision": "8ea98abaf06c1b7cbad92488668bb328ddce45b6",
           "event": "New blocker reproduced during independent re-review. The production baseline succeeds at both caps."
+        },
+        {
+          "cycle": "003",
+          "date": "2026-12-02",
+          "revision": "61e88079edff6e796d3c3778e2fe257e544ca224",
+          "event": "PR #18 merged the retained-backward correction from a290ba1. Independent verification of this correction remains open."
         }
       ],
-      "implementation_references": [],
+      "implementation_references": [
+        "cycles/003/ARCH-0006_RESULTS.md"
+      ],
       "independent_verification": []
     },
     {
@@ -2677,16 +2708,24 @@
       "proposed_validation": "Verify old-header consumers, native and C/Python ingress controls and the published layout and export manifest.",
       "acceptance_criteria": "The owner approves the inventory and exact release artifacts pass the contract checks.",
       "owner_approval_required": true,
-      "status": "Awaiting owner decision",
+      "status": "Implemented on review branch; independent verification pending",
       "history": [
         {
           "cycle": "003",
           "date": "2026-12-01",
           "revision": "4b0abe58d07e3c8293bcfee7cb15c772aa253a2b",
           "event": "Recorded in the independent post-merge review."
+        },
+        {
+          "cycle": "003",
+          "date": "2026-12-02",
+          "revision": "local review branch from 61e8807",
+          "event": "Choice 3B. Explicit allowlist matched all 36 reviewed ELF entries and relocated and historical-header consumers passed."
         }
       ],
-      "implementation_references": [],
+      "implementation_references": [
+        "RELEASE_GATE.md (current review branch)"
+      ],
       "independent_verification": []
     },
     {
@@ -2738,16 +2777,24 @@
       "proposed_validation": "Check empty, small, packed and strided cases with matched results and observed, unknown or explicitly unavailable fields.",
       "acceptance_criteria": "Qualification documents only tested configurations, with matching arithmetic, budget and fallback controls.",
       "owner_approval_required": false,
-      "status": "Open",
+      "status": "Implemented on review branch; independent verification pending",
       "history": [
         {
           "cycle": "003",
           "date": "2026-12-01",
           "revision": "4b0abe58d07e3c8293bcfee7cb15c772aa253a2b",
           "event": "Recorded in the independent post-merge review."
+        },
+        {
+          "cycle": "003",
+          "date": "2026-12-02",
+          "revision": "local review branch from 61e8807",
+          "event": "Choice 4A. Existing paths retained. Named native, OpenMP and reference CBLAS/LAPACK backend parity checks passed on one host."
         }
       ],
-      "implementation_references": [],
+      "implementation_references": [
+        "RELEASE_GATE.md (current review branch)"
+      ],
       "independent_verification": []
     }
   ]

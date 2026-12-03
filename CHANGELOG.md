@@ -4,6 +4,8 @@ All notable changes to Arda are recorded here. Planned features are documented i
 
 ## Unreleased
 
+- Add opt-in schema-2 linear replay receipts, freeze the reviewed ELF exports, and document planner and CPU backend contracts.
+
 - Release staged retained-backward buffers before reporting a budget or sweep failure.
 - Require a bounded residual for Krylov, mixed refinement, multigrid and distributed PCG convergence.
 - Compensate reverse CSR contractions and release failed sparse product buffers before exception handlers run.

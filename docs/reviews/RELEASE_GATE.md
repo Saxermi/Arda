@@ -1,5 +1,34 @@
 # Arda 1.0 release gate
 
+**Current main and review branch (2 December 2026).** PR #18 merged at
+`61e88079edff6e796d3c3778e2fe257e544ca224`. It includes the ARCH-0001,
+ARCH-0002 and ARCH-0004 corrections and the ARCH-0006 retained-backward fix
+at `a290ba1`. Earlier independent results cover the direct CSR VJP, solver
+and sparse cleanup cases. The retained-backward correction has implementation
+evidence. Independent qualification of that correction remains open.
+
+The maintainer chose 1B, 2A, 3B and 4A. On the local review branch the
+explicit-matrix bound replay regression passed across portable and OpenMP
+builds and from reference CBLAS/LAPACK to portable on one Debian x86-64 host.
+The planner composition fixture matched its reviewed transcript. Named GEMM
+and worker probes passed in those three configurations. All 36 ELF entries
+matched the reviewed inventory. Relocated CLI, static/shared C and Python
+consumers passed, including a shared consumer compiled with the Cycle 002
+header (`bb42a11`). A static internal C probe injected an unknown operator
+kind and received `unavailable` before operand access. The portable unittest
+suite ran 447 tests with four skips (two affinity checks, optional OpenCL and
+LLVM). The focused OpenMP and reference CBLAS/LAPACK suites each ran 25
+tests with two affinity skips. The focused ASan/UBSan suite passed all 19
+tests with leak detection disabled because the sandbox prevents leak tracing.
+Generated-source checks passed. These branch checks await independent review.
+
+**Release qualification remains open.** The physical laptop campaign,
+cross-machine bound replay, full-size Beyond-RAM cases, sustained
+matched-accuracy timings, independent usability pilots and final release
+archive and independent qualification are outstanding.
+
+### Historical gate decisions
+
 **Cycle 003 independent re-review · HOLD for merge and NO-GO for 1.0 at `8ea98abaf06c1b7cbad92488668bb328ddce45b6`.** ARCH-0001 and ARCH-0004 passed. The direct ARCH-0002 CSR VJP passed. Correct and independently verify the new retained-backward recovery regression, ARCH-0006, before merge. Repeat the scoped timing comparison in the physical laptop campaign. [Independent verdicts](cycles/003/INDEPENDENT_REREVIEW.md) · [Corrective handoff](cycles/003/RETURN_TO_IMPLEMENTATION.md) · [Physical timing follow-up](EXTERNAL_VALIDATION.md#cycle-003-matched-accuracy-timing-on-the-laptop)
 
 **Cycle 003 post-merge review · NO-GO at `4b0abe58d07e3c8293bcfee7cb15c772aa253a2b`.** Independently verify corrections for solver convergence (ARCH-0001), fixed-CSR autodiff (ARCH-0002) and sparse-budget recovery (ARCH-0004) before the physical campaign. Replay and planner scope and final API/ABI approval remain owner decisions. [Review and evidence](cycles/003/SUMMARY.md) · [Implementation handoff](cycles/003/IMPLEMENTATION_HANDOFF.md)

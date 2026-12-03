@@ -35,13 +35,13 @@ Generated from [findings.json](findings.json). Record changes in the structured 
 | [LANG-0004](#lang-0004) · Host-directed rounding changes inexact source literal values | Medium | No for default-nearest qualification; document or decide before freeze | Resolved and independently verified |
 | [DX-0005](#dx-0005) · Default clean build embeds the checkout path in release binary identity | Medium | Yes for the reproducible-build release gate; no independent merge blocker | Resolved and independently verified |
 | [ARCH-0001](#arch-0001) · Solver convergence can contradict bounded verification | High | Yes for the documented 1.0 workflow | Resolved and independently verified |
-| [ARCH-0002](#arch-0002) · Fixed-CSR VJP loses an exactly representable gradient | High | Yes for the documented 1.0 workflow | Partially resolved |
-| [ARCH-0003](#arch-0003) · Replay can accept a receipt for a different problem | High | Owner decision before the replay claim freezes | Awaiting owner decision |
+| [ARCH-0002](#arch-0002) · Fixed-CSR VJP loses an exactly representable gradient | High | Yes for the documented 1.0 workflow | Merged; independent retained-backward verification pending |
+| [ARCH-0003](#arch-0003) · Replay can accept a receipt for a different problem | High | Owner decision before the replay claim freezes | Implemented on review branch; independent verification pending |
 | [ARCH-0004](#arch-0004) · Failed sparse output can consume the fallback tensor budget | High | Yes for the documented 1.0 workflow | Resolved and independently verified |
-| [ARCH-0005](#arch-0005) · Operator capability and verifier dispatch can drift across paths | Medium | Owner decision on planner scope before freeze | Awaiting owner decision |
-| [ARCH-0006](#arch-0006) · Retained CSR backward leaves staged gradients charged on budget rejection | High | Yes for merge and the 1.0 retained backward workflow | Open |
-| [FREEZE-0001](#freeze-0001) · Approve the exact public ABI and ingress contracts | Medium | Owner sign-off before the public API and ABI freeze | Awaiting owner decision |
-| [FREEZE-0002](#freeze-0002) · Pin backend policy and worker observation semantics | Medium | Contract coverage for named providers. Broader consolidation is post-1.0 | Open |
+| [ARCH-0005](#arch-0005) · Operator capability and verifier dispatch can drift across paths | Medium | Owner decision on planner scope before freeze | Implemented on review branch; independent verification pending |
+| [ARCH-0006](#arch-0006) · Retained CSR backward leaves staged gradients charged on budget rejection | High | Yes for merge and the 1.0 retained backward workflow | Merged; independent retained-backward verification pending |
+| [FREEZE-0001](#freeze-0001) · Approve the exact public ABI and ingress contracts | Medium | Owner sign-off before the public API and ABI freeze | Implemented on review branch; independent verification pending |
+| [FREEZE-0002](#freeze-0002) · Pin backend policy and worker observation semantics | Medium | Contract coverage for named providers. Broader consolidation is post-1.0 | Implemented on review branch; independent verification pending |
 
 ## LANG-0001
 
@@ -1347,13 +1347,14 @@ Numerical correctness defect · High severity · High confidence · Medium imple
 
 **Acceptance** The exact witness returns two and the supported VJP and budget controls pass.
 
-**Release effect** Yes for the documented 1.0 workflow. **Owner approval** Routine corrective work within contract. **Status** Partially resolved.
+**Release effect** Yes for the documented 1.0 workflow. **Owner approval** Routine corrective work within contract. **Status** Merged; independent retained-backward verification pending.
 
 **Related findings** COH-0001.
 
 - Cycle 003, 2026-12-01, `4b0abe58d07e3c8293bcfee7cb15c772aa253a2b`. Recorded in the independent post-merge review.
 - Cycle 003, 2026-12-01, `8ea98abaf06c1b7cbad92488668bb328ddce45b6`. Direct fixed and explicit CSR VJP verified, with signed strides and immediate 63/64-byte recovery. Retained backward introduced ARCH-0006, which must pass before closure.
-- Implementation. ee08513 · 3937cab
+- Cycle 003, 2026-12-02, `61e88079edff6e796d3c3778e2fe257e544ca224`. PR #18 merged the retained-backward correction from a290ba1. Independent verification of this correction remains open.
+- Implementation. ee08513 · 3937cab · cycles/003/ARCH-0006_RESULTS.md
 - Independent verification. Cycle 003 re-review at 8ea98abaf06c1b7cbad92488668bb328ddce45b6. Direct fixed and explicit CSR VJP verified, with signed strides and immediate 63/64-byte recovery. Retained backward introduced ARCH-0006, which must pass before closure.
 
 ## ARCH-0003
@@ -1388,11 +1389,13 @@ Scientific provenance scope · High severity · High confidence · Medium implem
 
 **Acceptance** The owner approves the release claim. A bound mode rejects substitution while genuine equivalent results pass.
 
-**Release effect** Owner decision before the replay claim freezes. **Owner approval** Required. **Status** Awaiting owner decision.
+**Release effect** Owner decision before the replay claim freezes. **Owner approval** Required. **Status** Implemented on review branch; independent verification pending.
 
 **Related findings** DX-0004, COH-0002.
 
 - Cycle 003, 2026-12-01, `4b0abe58d07e3c8293bcfee7cb15c772aa253a2b`. Recorded in the independent post-merge review.
+- Cycle 003, 2026-12-02, `local review branch from 61e8807`. Choice 1B. Local explicit-matrix schema-2 receipt and portable/OpenMP/CBLAS replay controls passed.
+- Implementation. RELEASE_GATE.md (current review branch)
 
 ## ARCH-0004
 
@@ -1467,11 +1470,13 @@ Architecture and integration scope · Medium severity · High confidence · Medi
 
 **Acceptance** The approved capabilities and refusal behavior match observed execution and documentation.
 
-**Release effect** Owner decision on planner scope before freeze. **Owner approval** Required. **Status** Awaiting owner decision.
+**Release effect** Owner decision on planner scope before freeze. **Owner approval** Required. **Status** Implemented on review branch; independent verification pending.
 
 **Related findings** COH-0001.
 
 - Cycle 003, 2026-12-01, `4b0abe58d07e3c8293bcfee7cb15c772aa253a2b`. Recorded in the independent post-merge review.
+- Cycle 003, 2026-12-02, `local review branch from 61e8807`. Choice 2A. The packed planner boundary is documented, the composition fixture matched, and unsupported structured verifier dispatch fails closed.
+- Implementation. RELEASE_GATE.md (current review branch)
 
 ## ARCH-0006
 
@@ -1505,11 +1510,13 @@ Runtime ownership regression · High severity · High confidence · Medium imple
 
 **Acceptance** The catch handler sees zero added live bytes, and the retry at the measured threshold returns [9] immediately without explicit collection. Prior gradients and the tape survive rejection.
 
-**Release effect** Yes for merge and the 1.0 retained backward workflow. **Owner approval** Routine corrective work within contract. **Status** Open.
+**Release effect** Yes for merge and the 1.0 retained backward workflow. **Owner approval** Routine corrective work within contract. **Status** Merged; independent retained-backward verification pending.
 
 **Related findings** ARCH-0002.
 
 - Cycle 003, 2026-12-01, `8ea98abaf06c1b7cbad92488668bb328ddce45b6`. New blocker reproduced during independent re-review. The production baseline succeeds at both caps.
+- Cycle 003, 2026-12-02, `61e88079edff6e796d3c3778e2fe257e544ca224`. PR #18 merged the retained-backward correction from a290ba1. Independent verification of this correction remains open.
+- Implementation. cycles/003/ARCH-0006_RESULTS.md
 
 ## FREEZE-0001
 
@@ -1543,11 +1550,13 @@ API and ABI freeze · Medium severity · High confidence · Medium implementatio
 
 **Acceptance** The owner approves the inventory and exact release artifacts pass the contract checks.
 
-**Release effect** Owner sign-off before the public API and ABI freeze. **Owner approval** Required. **Status** Awaiting owner decision.
+**Release effect** Owner sign-off before the public API and ABI freeze. **Owner approval** Required. **Status** Implemented on review branch; independent verification pending.
 
 **Related findings** DX-0001, SAFE-0003.
 
 - Cycle 003, 2026-12-01, `4b0abe58d07e3c8293bcfee7cb15c772aa253a2b`. Recorded in the independent post-merge review.
+- Cycle 003, 2026-12-02, `local review branch from 61e8807`. Choice 3B. Explicit allowlist matched all 36 reviewed ELF entries and relocated and historical-header consumers passed.
+- Implementation. RELEASE_GATE.md (current review branch)
 
 ## FREEZE-0002
 
@@ -1581,8 +1590,10 @@ Backend maintainability · Medium severity · High confidence · Medium implemen
 
 **Acceptance** Qualification documents only tested configurations, with matching arithmetic, budget and fallback controls.
 
-**Release effect** Contract coverage for named providers. Broader consolidation is post-1.0. **Owner approval** Routine corrective work within contract. **Status** Open.
+**Release effect** Contract coverage for named providers. Broader consolidation is post-1.0. **Owner approval** Routine corrective work within contract. **Status** Implemented on review branch; independent verification pending.
 
 **Related findings** HPC-0001, HPC-0007.
 
 - Cycle 003, 2026-12-01, `4b0abe58d07e3c8293bcfee7cb15c772aa253a2b`. Recorded in the independent post-merge review.
+- Cycle 003, 2026-12-02, `local review branch from 61e8807`. Choice 4A. Existing paths retained. Named native, OpenMP and reference CBLAS/LAPACK backend parity checks passed on one host.
+- Implementation. RELEASE_GATE.md (current review branch)
