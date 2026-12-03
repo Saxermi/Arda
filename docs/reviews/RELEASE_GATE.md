@@ -1,5 +1,33 @@
 # Arda 1.0 release gate
 
+## Current disposition for a scoped 1.0 release
+
+The maintainer elected to defer full-size storage qualification and the
+remaining independent review and usability campaign until after 1.0.
+This is a release-specific exception to the independent review requirement
+in the charter. The historical review verdicts remain in the record.
+The release may describe the tested configurations and measured workload
+sizes. Claims about deferred configurations and sizes require further
+evidence. [Decision DEC-013](DECISION_REGISTER.md#scoped-10-release)
+and [validation results](evidence/results/release-validation.md).
+
+The 20 GiB synthetic statistics and reduction cases passed under a 128 MiB
+address-space limit with swap disabled. The 2 GiB ACE case passed its
+independent numerical reference. The schema-2 replay passed between two
+machines on relocated portable installations. The local MPI suite passed
+all 28 cases, including the SciPy comparison. Portable and sanitized
+10-minute runtime tests passed for the checkpoint workflow. The required
+independent review remains deferred under the maintainer exception.
+
+Before publication, pin the exact release version and commit, build the
+intended public artifacts from a clean archive, and record archive and
+artifact checksums. Exercise the advertised installation and ABI from the
+release artifact, and repeat the relevant checks for changes since the
+tested revision. Record the final maintainer decision. These release
+artifact checks remain open.
+
+### Historical implementation status
+
 **Current main and review branch (2 December 2026).** PR #18 merged at
 `61e88079edff6e796d3c3778e2fe257e544ca224`. It includes the ARCH-0001,
 ARCH-0002 and ARCH-0004 corrections and the ARCH-0006 retained-backward fix
