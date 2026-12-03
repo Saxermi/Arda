@@ -1,9 +1,13 @@
-# Arda 0.29 stable API inventory draft
+# Arda 1.0 stable API inventory
 
-The owner has approved the decision scopes below. This inventory records the proposed 1.0 scope and the
-storage combinations presently exercised by implementation tests. The release
-candidate still needs independent verification and qualification from its exact
-archive. Optional configurations are qualified separately. [Current release gate](RELEASE_GATE.md)
+This inventory records the maintainer-approved compatibility scope for
+Arda 1.0. It covers the listed entry points, documented representations,
+numerical criteria, error contracts and ownership rules. Optional providers
+and platforms have separate qualification limits. Final archive and
+artifact checks remain open under the release gate. DEC-013 records the
+qualification deferred from 1.0.
+[Scope approval](DECISION_REGISTER.md#arda-10-api-and-release-name) ·
+[Current release gate](RELEASE_GATE.md)
 
 ## Language, CLI and embedding
 
@@ -38,35 +42,33 @@ archive. Optional configurations are qualified separately. [Current release gate
 ## Resources, formats and compatibility
 
 - **Accounting.** Managed bytes cover the VM's published object accounting and are enforced at instruction boundaries. Tensor buffers, active workspaces, cached workspace, mappings, sparse payload, external-provider allocations, process RSS and disk usage have distinct meanings. The tensor cap includes live owned payload, reservations and retained cache. A payload allocation evicts any idle workspace that would otherwise exceed the cap. Applicable operation limits and tensor/sparse budgets include declared temporary buffers and outputs where documented. No one counter is a process resident-memory cap.
-- **File compatibility.** `ARDATEN1` files have fixed little-endian headers, dtype and dimensions plus validated payload ranges. Matrix Market support is the documented real coordinate subset with canonicalization on read. Manifest, lock, experiment, checkpoint and MathDoc records each have their own schema and supported reader. An input receipt checks the stated inputs and version. An additive versioned replay record captures executable identity when available, build features, backend, declared options, worker evidence and a live numerical receipt. Comparison rechecks caller-approved inputs and reports identity separately from numerical criteria. Numerical replay requires bounded residual evidence in the reference and live receipt.
+- **File compatibility.** `ARDATEN1` files have fixed little-endian headers, dtype and dimensions plus validated payload ranges. Matrix Market support is the documented real coordinate subset with canonicalization on read. Manifest, lock, experiment, checkpoint and MathDoc records each have their own schema and supported reader. An input receipt checks the stated inputs and version. An additive versioned replay record captures executable identity when available, build features, backend, declared options, worker evidence and a live numerical receipt. Comparison rechecks caller-approved inputs and reports identity separately from numerical criteria. Schema 1 covers a bounded measurement. Opt-in schema 2 also binds supported explicit linear problems to the checked solution. Reproduction and replay require the exact recorded Arda version. Generate fresh manifests and replay references when upgrading to 1.0.
 - **Scientific reports.** AMDE static queries run without calling the inspected function. Native and compiler support varies by detail level. `mathdoc.export(require_verified:true)` checks the supplied residual, tolerance and verification flag when present. Native verifiers issue a common receipt with recomputed measurement provenance, and legacy maps continue to report caller-supplied provenance. Distributed verification requires collective agreement on the operator and thresholds.
 - **Text.** `text.format_float64` and `text.parse_float64` round-trip binary64 including signed zero and subnormals. Compact display keeps about 15 significant digits. The machine spellings for nonfinite results are `inf`, `-inf` and `nan`. NaN payloads are outside this guarantee. [Machine text contract](../PALANTIR_RUNTIME.md#float64-machine-text)
 - **Packaging.** Keep the release-matched runtime, developer tools, C header and ABI libraries together in one relocatable prefix. Match the shared library ABI and retain required backend dependencies. The opt-in reproducible build recipe is qualified locally for the recorded portable Linux toolchain. Each advertised platform needs a clean archive build and external consumer tests.
-- **Compatibility proposal.** Once approved, tie stability to the listed entry points and documented input combinations. Use semantic versioning after 1.0. Patch releases may correct numerical errors within the documented criterion. Additive entries require a compatible minor release; incompatible language, status, ABI, schema or ownership changes need migration and a major version. Existing pre-freeze programs may need the documented `not` and comparison migration.
+- **Compatibility policy.** Stability applies to the listed entry points and documented input combinations. Arda follows semantic versioning from 1.0. Patch releases may correct numerical errors within the documented criterion. Additive entries require a compatible minor release; incompatible language, status, ABI, schema or ownership changes need migration and a major version. Existing pre-freeze programs may need the documented `not` and comparison migration.
 
 ### ABI freeze and evidence
 
-The public declarations are in `include/arda.h`. Keep the ABI version,
-status and dtype values, and published structure layouts stable within the
-frozen ABI. On Linux, the current shared library uses the `ARDA_1` symbol
-version. Ownership and callback rules for borrowed and pinned memory belong
+The public declarations are in `include/arda.h`. The ABI version, status
+and dtype values, and published structure layouts are stable within ABI 1.
+On Linux, the shared library uses `ARDA_1` and the explicit allowlist of
+35 public functions. Ownership and callback rules for borrowed and pinned memory belong
 to the ABI contract. A compatible declaration alone is insufficient when
 the consumer embeds a different C ABI or optional dynamic dependency.
 
-Current independent coverage includes relocated static and shared C
-consumers on Debian x86-64, Python embedding and installed tooling.
-Clean Ubuntu 24.04 LTS x86-64 container installation and relocation
-passed the documented checks and await independent verification. The
-owner's approval of the final inventory remains open. Native ARM64
-qualification is deferred and nonblocking for 1.0 under DEC-012.
-The owner approved nearest-even source literal decoding and signed
-binary64 inverse FFT output overflow under DEC-010 and DEC-011.
-These implementations await independent re-review.
+Recorded coverage includes relocated static and shared C consumers,
+Python embedding and installed tooling. The 1.0 release gate tracks the
+checks for the exact publication artifacts. Native ARM64 qualification
+remains deferred under DEC-012. DEC-013 records the remaining independent
+qualification deferrals.
 [Public header](../../include/arda.h) · [ABI linker map](../../include/libarda.map) · [Original installation review](cycles/002/DEVELOPER_EXPERIENCE.md) · [Ubuntu follow-up](evidence/results/dx-followup-002.md)
 
 ## Approved decision scopes
 
-| Decision | Implementation status |
+The table preserves the status recorded during the earlier review cycles. See the release gate for current qualification.
+
+| Decision | Status at review |
 | --- | --- |
 | DEC-002 · LANG-0003 | Cycle 002 verified explicit Float64 machine text, including floating-point environment restoration. |
 | DEC-003 · NUM-0003 and COH-0002 | Cycle 002 verified the opt-in normwise criteria. The bounded native receipt and distributed correction await re-review under QA-0002. |
